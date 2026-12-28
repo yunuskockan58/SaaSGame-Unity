@@ -120,4 +120,48 @@ namespace SaaSGame.Core
         public static double Snapped(double value, double step)
             => step == 0.0 ? value : Math.Round(value / step) * step;
     }
+
+    /// <summary>GDScript Dictionary.get(key, default) and safe typed accessors.</summary>
+    public static class DictExtensions
+    {
+        public static object GetOrDefault(this Dictionary<string, object> dict, string key, object defaultValue = null)
+            => dict != null && dict.TryGetValue(key, out var val) && val != null ? val : defaultValue;
+
+        public static T GetOrDefault<T>(this Dictionary<string, object> dict, string key, T defaultValue = default)
+        {
+            if (dict == null || !dict.TryGetValue(key, out var val) || val == null)
+                return defaultValue;
+            if (val is T typed)
+                return typed;
+            try
+            {
+                return (T)Convert.ChangeType(val, typeof(T));
+            }
+            catch
+            {
+                return defaultValue;
+            }
+        }
+
+        public static int GetInt(this Dictionary<string, object> dict, string key, int defaultValue = 0)
+            => dict.GetOrDefault(key, defaultValue);
+
+        public static long GetLong(this Dictionary<string, object> dict, string key, long defaultValue = 0)
+            => dict.GetOrDefault(key, defaultValue);
+
+        public static double GetDouble(this Dictionary<string, object> dict, string key, double defaultValue = 0.0)
+            => dict.GetOrDefault(key, defaultValue);
+
+        public static bool GetBool(this Dictionary<string, object> dict, string key, bool defaultValue = false)
+            => dict.GetOrDefault(key, defaultValue);
+
+        public static string GetString(this Dictionary<string, object> dict, string key, string defaultValue = "")
+            => dict != null && dict.TryGetValue(key, out var val) && val != null ? val.ToString() : defaultValue;
+
+        public static Dictionary<string, object> GetDict(this Dictionary<string, object> dict, string key)
+            => dict != null && dict.TryGetValue(key, out var val) && val is Dictionary<string, object> d ? d : new Dictionary<string, object>();
+
+        public static List<object> GetList(this Dictionary<string, object> dict, string key)
+            => dict != null && dict.TryGetValue(key, out var val) && val is List<object> l ? l : new List<object>();
+    }
 }

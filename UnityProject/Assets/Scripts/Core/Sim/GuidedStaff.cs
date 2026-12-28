@@ -4,7 +4,7 @@ using SaaSGame.Core;
 
 namespace SaaSGame.Core.Sim
 {
-    public static class GuidedStaff
+    public class GuidedStaff
     {
         // Immutable roster taken when a guided period opens. Wages accrue even for
         // unseated staff; only people with a station can perform an assigned shift.
