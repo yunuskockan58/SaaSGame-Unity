@@ -59,6 +59,28 @@ namespace SaaSGame.Core
         public static bool operator !=(Int3 a, Int3 b) => !a.Equals(b);
     }
 
+    /// <summary>Godot Color replacement (UnityEngine-free).</summary>
+    public readonly struct ColorRgba : IEquatable<ColorRgba>
+    {
+        public readonly float R;
+        public readonly float G;
+        public readonly float B;
+        public readonly float A;
+
+        public ColorRgba(float r, float g, float b, float a = 1f)
+        {
+            R = r;
+            G = g;
+            B = b;
+            A = a;
+        }
+
+        public bool Equals(ColorRgba other) => R == other.R && G == other.G && B == other.B && A == other.A;
+        public override bool Equals(object obj) => obj is ColorRgba other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(R, G, B, A);
+        public override string ToString() => $"({R}, {G}, {B}, {A})";
+    }
+
     /// <summary>Godot print / push_warning / push_error adapter for Core.</summary>
     public static class LogAdapter
     {
