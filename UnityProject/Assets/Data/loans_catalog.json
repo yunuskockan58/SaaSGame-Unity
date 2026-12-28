@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "rules": {
+    "max_active": 1,
+    "late_penalty_pct": 15,
+    "late_trust_penalty": 4,
+    "default_streak": 3,
+    "default_trust_penalty": 8,
+    "default_ban_workdays": 10,
+    "early_payoff_fee_pct": 4
+  },
+  "packages": [
+    {
+      "id": "emergency",
+      "name_tr": "Acil İşletme Kredisi",
+      "name_en": "Emergency Working Loan",
+      "gross": 1500,
+      "fee_pct": 5,
+      "fee": 75,
+      "net": 1425,
+      "interest_pct": 28,
+      "total_repay": 1920,
+      "installments": 12,
+      "daily": 160,
+      "min_trust": 0
+    },
+    {
+      "id": "growth",
+      "name_tr": "Büyüme Kredisi",
+      "name_en": "Growth Loan",
+      "gross": 3500,
+      "fee_pct": 6,
+      "fee": 210,
+      "net": 3290,
+      "interest_pct": 34,
+      "total_repay": 4690,
+      "installments": 20,
+      "daily": 235,
+      "min_trust": 65
+    }
+  ]
+}

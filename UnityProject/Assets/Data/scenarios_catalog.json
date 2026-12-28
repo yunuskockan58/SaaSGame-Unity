@@ -1,0 +1,16 @@
+{
+  "garage": {
+    "name": "Garaj Kurucusu", "difficulty": "Standart", "cash": 5000,
+    "days": 0, "monthly": 0
+  },
+  "turnaround": {
+    "name": "Kriz Devralma", "difficulty": "Zor", "cash": 2200,
+    "days": 10, "monthly": 0, "trust": 68, "satisfaction": 52,
+    "subscribers": 3, "backlog": 8, "role": "support", "candidate": 0,
+    "desk": [6, 5], "rack": [6, 2], "clean_day_trust": 3
+  },
+  "accelerator": {
+    "name": "Yatırımlı Hızlandırıcı", "difficulty": "Yüksek tempo", "cash": 12000,
+    "days": 20, "monthly": 120
+  }
+}

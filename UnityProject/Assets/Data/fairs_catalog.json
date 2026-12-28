@@ -1,0 +1,179 @@
+{
+	"schema": 1,
+	"upcoming_workdays": 10,
+	"tiers": ["skip", "visit", "booth"],
+	"fairs": [
+		{
+			"id": "spring_saas",
+			"quarter": 1,
+			"month": 3,
+			"start_day": 15,
+			"end_day": 19,
+			"name_tr": "Bahar SaaS Buluşması",
+			"name_en": "Spring SaaS Summit",
+			"desc_tr": "SaaS kurucuları ve KOBİ alıcılarının buluştuğu bölgesel yazılım fuarı.",
+			"desc_en": "Regional software summit connecting SaaS founders with SMB buyers.",
+			"options": {
+				"skip": {
+					"cost": 0,
+					"founder_hours": 0,
+					"trust_gain": 0,
+					"booking_leads": 0,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "",
+					"sat": 0
+				},
+				"visit": {
+					"cost": 65,
+					"founder_hours": 1,
+					"trust_gain": 2,
+					"booking_leads": 1,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "starter",
+					"sat": 76
+				},
+				"booth": {
+					"cost": 1200,
+					"founder_hours": 3,
+					"trust_gain": 6,
+					"booking_leads": 2,
+					"db_leads": 1,
+					"vps_leads": 0,
+					"lead_plan": "business",
+					"sat": 84
+				}
+			}
+		},
+		{
+			"id": "summer_cloud",
+			"quarter": 2,
+			"month": 6,
+			"start_day": 14,
+			"end_day": 18,
+			"name_tr": "Yaz Bulut & Altyapı Günleri",
+			"name_en": "Summer Cloud & Infra Expo",
+			"desc_tr": "Veri merkezi, VPS barındırma ve bulut mimarisi odaklı yaz etkinliği.",
+			"desc_en": "Summer expo focused on datacenters, VPS hosting, and cloud architecture.",
+			"options": {
+				"skip": {
+					"cost": 0,
+					"founder_hours": 0,
+					"trust_gain": 0,
+					"booking_leads": 0,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "",
+					"sat": 0
+				},
+				"visit": {
+					"cost": 75,
+					"founder_hours": 1,
+					"trust_gain": 2,
+					"booking_leads": 1,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "starter",
+					"sat": 76
+				},
+				"booth": {
+					"cost": 1550,
+					"founder_hours": 3,
+					"trust_gain": 7,
+					"booking_leads": 1,
+					"db_leads": 1,
+					"vps_leads": 1,
+					"lead_plan": "business",
+					"sat": 85
+				}
+			}
+		},
+		{
+			"id": "autumn_dev",
+			"quarter": 3,
+			"month": 9,
+			"start_day": 20,
+			"end_day": 24,
+			"name_tr": "Sonbahar Geliştirici Zirvesi",
+			"name_en": "Autumn Dev Summit",
+			"desc_tr": "Ürün ekipleri ve mühendislik liderleri için sonbahar konferansı.",
+			"desc_en": "Autumn conference for product teams and engineering leaders.",
+			"options": {
+				"skip": {
+					"cost": 0,
+					"founder_hours": 0,
+					"trust_gain": 0,
+					"booking_leads": 0,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "",
+					"sat": 0
+				},
+				"visit": {
+					"cost": 80,
+					"founder_hours": 1,
+					"trust_gain": 2,
+					"booking_leads": 1,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "business",
+					"sat": 78
+				},
+				"booth": {
+					"cost": 1950,
+					"founder_hours": 3,
+					"trust_gain": 7,
+					"booking_leads": 2,
+					"db_leads": 1,
+					"vps_leads": 0,
+					"lead_plan": "pro",
+					"sat": 86
+				}
+			}
+		},
+		{
+			"id": "winter_enterprise",
+			"quarter": 4,
+			"month": 11,
+			"start_day": 15,
+			"end_day": 19,
+			"name_tr": "Kış Kurumsal Teknoloji Fuarı",
+			"name_en": "Winter Enterprise Expo",
+			"desc_tr": "Kurumsal karar vericilerin yıllık tedarikçi seçtiği büyük kapanış fuarı.",
+			"desc_en": "Major year-end expo where enterprise buyers select annual vendors.",
+			"options": {
+				"skip": {
+					"cost": 0,
+					"founder_hours": 0,
+					"trust_gain": 0,
+					"booking_leads": 0,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "",
+					"sat": 0
+				},
+				"visit": {
+					"cost": 95,
+					"founder_hours": 1,
+					"trust_gain": 2,
+					"booking_leads": 1,
+					"db_leads": 0,
+					"vps_leads": 0,
+					"lead_plan": "business",
+					"sat": 78
+				},
+				"booth": {
+					"cost": 2400,
+					"founder_hours": 4,
+					"trust_gain": 8,
+					"booking_leads": 2,
+					"db_leads": 1,
+					"vps_leads": 1,
+					"lead_plan": "pro",
+					"sat": 88
+				}
+			}
+		}
+	]
+}

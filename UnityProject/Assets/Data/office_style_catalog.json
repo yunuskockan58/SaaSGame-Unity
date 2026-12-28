@@ -1,0 +1,147 @@
+{
+	"version": 1,
+	"defaults": {
+		"floor": "wood",
+		"wall": "sand",
+		"lighting": "neutral"
+	},
+	"floor": [
+		{
+			"id": "wood",
+			"name_tr": "Ahşap Parke",
+			"name_en": "Wood Parquet",
+			"swatch": "#b99d80",
+			"courtyard_colors": ["#b3997d", "#bca288", "#af957c", "#c4aa8c"],
+			"courtyard_roughness": 0.88,
+			"tile_colors": ["#566577", "#596a7d", "#546476"],
+			"tile_roughness": 0.88,
+			"wing_team_colors": ["#bd9f80", "#c2a58a", "#af947a"]
+		},
+		{
+			"id": "concrete",
+			"name_tr": "Endüstriyel Beton",
+			"name_en": "Industrial Concrete",
+			"swatch": "#7d858b",
+			"courtyard_colors": ["#7d858b", "#848c92", "#757d83", "#8a9298"],
+			"courtyard_roughness": 0.94,
+			"tile_colors": ["#5e666e", "#656d75", "#575f67"],
+			"tile_roughness": 0.94,
+			"wing_team_colors": ["#7b8389", "#838b91", "#737b81"]
+		},
+		{
+			"id": "carpet",
+			"name_tr": "Koyu Kurumsal Halı",
+			"name_en": "Corporate Carpet",
+			"swatch": "#3f5164",
+			"courtyard_colors": ["#3f5164", "#45586d", "#3a4b5d", "#4a5e73"],
+			"courtyard_roughness": 0.98,
+			"tile_colors": ["#334355", "#394a5d", "#2f3e4f"],
+			"tile_roughness": 0.98,
+			"wing_team_colors": ["#3e5063", "#45586c", "#38495b"]
+		},
+		{
+			"id": "stone",
+			"name_tr": "Açık Mermer-Taş",
+			"name_en": "Light Marble Stone",
+			"swatch": "#d2ccc1",
+			"courtyard_colors": ["#d2ccc1", "#cac4b8", "#d8d2c7", "#c4beb2"],
+			"courtyard_roughness": 0.42,
+			"tile_colors": ["#9c9d99", "#a6a7a3", "#949591"],
+			"tile_roughness": 0.45,
+			"wing_team_colors": ["#cdc7bc", "#d5cfc4", "#c3bdb1"]
+		}
+	],
+	"wall": [
+		{
+			"id": "sand",
+			"name_tr": "Sıcak Kum",
+			"name_en": "Warm Sand",
+			"swatch": "#dad0b9",
+			"preserve_original": true,
+			"back_color": "#dad0b9",
+			"side_color": "#b5c2b6",
+			"room_wall": "#516c78",
+			"wing_tint": "#ffffff"
+		},
+		{
+			"id": "slate",
+			"name_tr": "Modern Arduvaz",
+			"name_en": "Modern Slate",
+			"swatch": "#6f808c",
+			"preserve_original": false,
+			"back_color": "#74848f",
+			"side_color": "#697984",
+			"room_wall": "#435664",
+			"wing_tint": "#98a7b3"
+		},
+		{
+			"id": "sage",
+			"name_tr": "Adaçayı Yeşili",
+			"name_en": "Sage Green",
+			"swatch": "#8fa996",
+			"preserve_original": false,
+			"back_color": "#99b3a0",
+			"side_color": "#89a390",
+			"room_wall": "#46685a",
+			"wing_tint": "#b8d0bf"
+		},
+		{
+			"id": "navy",
+			"name_tr": "Gece Laciverti",
+			"name_en": "Midnight Navy",
+			"swatch": "#384e6e",
+			"preserve_original": false,
+			"back_color": "#3d5373",
+			"side_color": "#344968",
+			"room_wall": "#283b56",
+			"wing_tint": "#7c92b2"
+		}
+	],
+	"lighting": [
+		{
+			"id": "warm",
+			"name_tr": "Sıcak Masa",
+			"name_en": "Warm Desk",
+			"swatch": "#ffd399",
+			"sun_tint": "#ffe0b8",
+			"sun_energy": 1.05,
+			"ambient_tint": "#ffecd0",
+			"ambient_energy": 1.05,
+			"practical_tint": "#ffd090",
+			"practical_energy": 1.24,
+			"globe_energy": 1.22,
+			"accent_tint": "#ffe0b2",
+			"accent_energy": 1.18
+		},
+		{
+			"id": "neutral",
+			"name_tr": "Nötr Stüdyo",
+			"name_en": "Neutral Studio",
+			"swatch": "#f0f2ee",
+			"sun_tint": "#ffffff",
+			"sun_energy": 1.0,
+			"ambient_tint": "#ffffff",
+			"ambient_energy": 1.0,
+			"practical_tint": "#ffe3b3",
+			"practical_energy": 1.0,
+			"globe_energy": 1.0,
+			"accent_tint": "#ffffff",
+			"accent_energy": 1.0
+		},
+		{
+			"id": "cool",
+			"name_tr": "Soğuk Gece",
+			"name_en": "Cool Night",
+			"swatch": "#9ec5f8",
+			"sun_tint": "#b4d2ff",
+			"sun_energy": 0.93,
+			"ambient_tint": "#b8d0f4",
+			"ambient_energy": 0.95,
+			"practical_tint": "#bad8ff",
+			"practical_energy": 1.12,
+			"globe_energy": 1.10,
+			"accent_tint": "#b8d4ff",
+			"accent_energy": 1.12
+		}
+	]
+}

@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "tracks": ["hardware", "cloud"],
+  "generations": ["gen1", "gen2", "gen3"],
+  "catalog": {
+    "hardware": [
+      {
+        "id": "gen1",
+        "requires": "",
+        "name_tr": "1. Kuşak · Standart",
+        "name_en": "Gen 1 · Standard",
+        "announce_year": 2027,
+        "announce_month": 1,
+        "announce_day": 4,
+        "release_year": 2027,
+        "release_month": 1,
+        "release_day": 4,
+        "cost": 0,
+        "heat_mult": 1.0,
+        "power_mult": 1.0
+      },
+      {
+        "id": "gen2",
+        "requires": "gen1",
+        "name_tr": "2. Kuşak · Verimli",
+        "name_en": "Gen 2 · Efficient",
+        "announce_year": 2027,
+        "announce_month": 2,
+        "announce_day": 1,
+        "release_year": 2027,
+        "release_month": 4,
+        "release_day": 5,
+        "cost": 360,
+        "heat_mult": 0.86,
+        "power_mult": 0.85
+      },
+      {
+        "id": "gen3",
+        "requires": "gen2",
+        "name_tr": "3. Kuşak · Yeni Nesil",
+        "name_en": "Gen 3 · Next-Gen",
+        "announce_year": 2027,
+        "announce_month": 10,
+        "announce_day": 4,
+        "release_year": 2028,
+        "release_month": 1,
+        "release_day": 10,
+        "cost": 720,
+        "heat_mult": 0.72,
+        "power_mult": 0.70
+      }
+    ],
+    "cloud": [
+      {
+        "id": "gen1",
+        "requires": "",
+        "name_tr": "1. Kuşak · Temel Çekirdek",
+        "name_en": "Gen 1 · Base Core",
+        "announce_year": 2027,
+        "announce_month": 1,
+        "announce_day": 4,
+        "release_year": 2027,
+        "release_month": 1,
+        "release_day": 4,
+        "cost": 0,
+        "score_bonus": 0,
+        "dev_time_mult": 1.0,
+        "bug_reduction": 0
+      },
+      {
+        "id": "gen2",
+        "requires": "gen1",
+        "name_tr": "2. Kuşak · Modüler Bulut",
+        "name_en": "Gen 2 · Modular Cloud",
+        "announce_year": 2027,
+        "announce_month": 2,
+        "announce_day": 15,
+        "release_year": 2027,
+        "release_month": 4,
+        "release_day": 19,
+        "cost": 340,
+        "score_bonus": 5,
+        "dev_time_mult": 0.85,
+        "bug_reduction": 0
+      },
+      {
+        "id": "gen3",
+        "requires": "gen2",
+        "name_tr": "3. Kuşak · Akıllı Çekirdek",
+        "name_en": "Gen 3 · Smart Core",
+        "announce_year": 2027,
+        "announce_month": 10,
+        "announce_day": 18,
+        "release_year": 2028,
+        "release_month": 1,
+        "release_day": 24,
+        "cost": 700,
+        "score_bonus": 10,
+        "dev_time_mult": 0.75,
+        "bug_reduction": 1
+      }
+    ]
+  }
+}

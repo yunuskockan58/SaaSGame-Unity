@@ -1,0 +1,84 @@
+{
+	"schema": 1,
+	"order": ["office_std", "office_half_glass", "office_glass", "insulated_tech"],
+	"door_order": ["wood", "glass", "tech_steel"],
+	"door_types": {
+		"wood": {
+			"cost": 20,
+			"sound_insulation": 0.25,
+			"thermal_insulation": 0.20,
+			"prestige": 0,
+			"name_tr": "Standart Ahşap Kapı",
+			"name_en": "Wood Door",
+			"color": "#8B6B4A"
+		},
+		"glass": {
+			"cost": 45,
+			"sound_insulation": 0.35,
+			"thermal_insulation": 0.15,
+			"prestige": 1,
+			"name_tr": "Cam Ofis Kapısı",
+			"name_en": "Glass Door",
+			"color": "#88B9CA"
+		},
+		"tech_steel": {
+			"cost": 60,
+			"sound_insulation": 0.90,
+			"thermal_insulation": 0.95,
+			"prestige": 0,
+			"name_tr": "Yalıtımlı Çelik Kapı",
+			"name_en": "Insulated Steel Door",
+			"color": "#4E6272"
+		}
+	},
+	"types": {
+		"office_std": {
+			"cost": 25,
+			"sound_insulation": 0.25,
+			"thermal_insulation": 0.20,
+			"prestige": 0,
+			"glass_ratio": 0.0,
+			"kind": "office",
+			"cap_color": "#C49354",
+			"body_color": "#DDD3C1",
+			"name_tr": "Standart Ofis Duvarı",
+			"name_en": "Standard Wall"
+		},
+		"office_half_glass": {
+			"cost": 55,
+			"sound_insulation": 0.40,
+			"thermal_insulation": 0.35,
+			"prestige": 1,
+			"glass_ratio": 0.5,
+			"kind": "office",
+			"cap_color": "#5A6E78",
+			"body_color": "#D5DCE0",
+			"name_tr": "Yarı Cam Bölme",
+			"name_en": "Half-Glass Partition"
+		},
+		"office_glass": {
+			"cost": 90,
+			"sound_insulation": 0.50,
+			"thermal_insulation": 0.15,
+			"prestige": 2,
+			"glass_ratio": 1.0,
+			"kind": "office",
+			"cap_color": "#36414C",
+			"body_color": "#A8CDD9",
+			"name_tr": "Tam Cam Bölme",
+			"name_en": "Full Glass Partition"
+		},
+		"insulated_tech": {
+			"cost": 75,
+			"sound_insulation": 0.90,
+			"thermal_insulation": 0.95,
+			"prestige": 0,
+			"glass_ratio": 0.0,
+			"kind": "server",
+			"cap_color": "#2EA4DC",
+			"body_color": "#6E7F8F",
+			"name_tr": "Yalıtımlı Teknik Duvar",
+			"name_en": "Insulated Tech Wall"
+		}
+	}
+}

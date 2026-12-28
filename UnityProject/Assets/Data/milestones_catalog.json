@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "levels": [
+    {
+      "id": "boutique",
+      "tier": 1,
+      "order": 1,
+      "title_tr": "Butik Atölye",
+      "title_en": "Boutique Studio",
+      "summary_tr": "İlk istasyonu kur, müşteri tahsilatı yap ve ekibine birini kat.",
+      "summary_en": "Set up a station, get paid by a client and hire your first teammate.",
+      "route": "shop",
+      "requirements": [
+        {
+          "id": "station",
+          "label_tr": "Ulaşılabilir istasyon",
+          "label_en": "Reachable station",
+          "route": "shop",
+          "target": 1
+        },
+        {
+          "id": "invoice",
+          "label_tr": "İlk müşteri tahsilatı",
+          "label_en": "First client payment",
+          "route": "jobs",
+          "target": 1
+        },
+        {
+          "id": "staff",
+          "label_tr": "Ekip üyesi",
+          "label_en": "Team member",
+          "route": "team",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "startup",
+      "tier": 2,
+      "order": 2,
+      "title_tr": "İlk SaaS Girişimi",
+      "title_en": "SaaS Startup",
+      "summary_tr": "Randevu ürününü aç ve ilk abone gelirini elde et.",
+      "summary_en": "Launch Booking and receive your first subscription payment.",
+      "route": "subscribers",
+      "requirements": [
+        {
+          "id": "product",
+          "label_tr": "Randevu v1.0",
+          "label_en": "Booking v1.0",
+          "route": "jobs",
+          "target": 1
+        },
+        {
+          "id": "subscribers",
+          "label_tr": "Aktif abone",
+          "label_en": "Active subscriber",
+          "route": "subscribers",
+          "target": 1
+        },
+        {
+          "id": "saas_paid",
+          "label_tr": "SaaS tahsilatı",
+          "label_en": "Subscription payment",
+          "route": "finance",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "growth",
+      "tier": 3,
+      "order": 3,
+      "title_tr": "Büyüyen Ürün Şirketi",
+      "title_en": "Growing Product Company",
+      "summary_tr": "Ürünü geliştir; abone portföyünü veya yedekli DB hizmetini büyüt.",
+      "summary_en": "Improve Booking; grow your accounts or provide a backed-up DB service.",
+      "route": "subscribers",
+      "requirements": [
+        {
+          "id": "version",
+          "label_tr": "Randevu v1.5",
+          "label_en": "Booking v1.5",
+          "route": "jobs",
+          "target": 3
+        },
+        {
+          "id": "specialists",
+          "label_tr": "Aktif uzman",
+          "label_en": "Active specialists",
+          "route": "team",
+          "target": 2
+        },
+        {
+          "id": "market",
+          "label_tr": "Aboneler / yedekli DB",
+          "label_en": "Subscribers / backed-up DB",
+          "route": "subscribers",
+          "target": 3
+        }
+      ]
+    },
+    {
+      "id": "enterprise",
+      "tier": 4,
+      "order": 4,
+      "title_tr": "Kurumsal Bulut Sağlayıcısı",
+      "title_en": "Enterprise Cloud Provider",
+      "summary_tr": "Olgun ürün ve kurumsal hizmetleri borçsuz bir şirketle yürüt.",
+      "summary_en": "Run mature enterprise services with positive cash and no outstanding debt.",
+      "route": "managed",
+      "requirements": [
+        {
+          "id": "version",
+          "label_tr": "Randevu v2.0",
+          "label_en": "Booking v2.0",
+          "route": "jobs",
+          "target": 6
+        },
+        {
+          "id": "sla",
+          "label_tr": "Aktif %99,9 SLA",
+          "label_en": "Active 99.9% SLA",
+          "route": "managed",
+          "target": 1
+        },
+        {
+          "id": "db",
+          "label_tr": "Yönetilen DB müşterisi",
+          "label_en": "Managed DB customer",
+          "route": "managed",
+          "target": 1
+        },
+        {
+          "id": "backup",
+          "label_tr": "Yedekleme düzeyi",
+          "label_en": "Backup level",
+          "route": "infrastructure",
+          "target": 1
+        },
+        {
+          "id": "healthy",
+          "label_tr": "Pozitif kasa, sıfır borç",
+          "label_en": "Positive cash, no debt",
+          "route": "finance",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "resilient",
+      "tier": 5,
+      "order": 5,
+      "title_tr": "Dayanıklı Altyapı Lideri",
+      "title_en": "Resilient Infrastructure Leader",
+      "summary_tr": "Hizmeti koru, güven kazan ve SLA gününü ihlalsiz kapat.",
+      "summary_en": "Protect services, earn trust and close an SLA day without a breach.",
+      "route": "infrastructure",
+      "requirements": [
+        {
+          "id": "failover",
+          "label_tr": "Çoklu bölge",
+          "label_en": "Multi-zone failover",
+          "route": "infrastructure",
+          "target": 1
+        },
+        {
+          "id": "shield_or_network",
+          "label_tr": "Kalkan veya ağ uzmanı",
+          "label_en": "Shield or network specialist",
+          "route": "infrastructure",
+          "target": 1
+        },
+        {
+          "id": "trust",
+          "label_tr": "Müşteri güveni",
+          "label_en": "Customer trust",
+          "route": "subscribers",
+          "target": 80
+        },
+        {
+          "id": "clean_close",
+          "label_tr": "Koruma açıkken ihlalsiz SLA kapanışı",
+          "label_en": "Breach-free protected SLA close",
+          "route": "managed",
+          "target": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+ "period_hours":3,"quarter_periods":2,"term_periods":2,"energy_host":6,"support_unit":2,
+ "terms":{"enterprise_premium":170,"trust_discount_per_point":4,"trust_floor":-18,"credit_percent":75,"early_per_remaining_percent":35,"early_reputation":6},
+ "quarters":[
+  {"name":"Q1","demand":"cost","rival_price":230,"rival_service":75,"power_index":100},
+  {"name":"Q2","demand":"reliability","rival_price":265,"rival_service":90,"power_index":115},
+  {"name":"Q3","demand":"growth","rival_price":250,"rival_service":82,"power_index":125},
+  {"name":"Q4","demand":"budget","rival_price":220,"rival_service":76,"power_index":110}
+ ]
+}

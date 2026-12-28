@@ -1,0 +1,5 @@
+{
+ "hours":4,"annex":1200,"handoff":90,"office":70,"systems":65,"developer":85,"support_credit":90,"vendor_per_client":48,"prospect_cost":110,"prospect_fee":285,
+ "small":{"id":"small","hours":2,"cost":0,"fee":210,"late":45},
+ "projects":[{"id":"web","hours":2,"cost":100,"fee":430,"late":75},{"id":"workflow","hours":3,"cost":155,"fee":625,"late":110}]
+}

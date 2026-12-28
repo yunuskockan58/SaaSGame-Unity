@@ -1,0 +1,6 @@
+{
+ "id":"virtual-expo-2027","year":2027,"announcement":"Q1","event":"Q3","cutoff_period":4,
+ "competitor":{"name":"Aster Harbor Systems","score":8},
+ "prototype":{"fee":85,"score":5},"demo":{"fee":175,"hours":2,"pass":9},
+ "pilot":{"id":"expo_pilot_2027","fee":275,"min_service":90,"failure_reputation":2}
+}

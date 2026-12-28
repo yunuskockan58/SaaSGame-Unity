@@ -1,0 +1,4 @@
+{
+ "workers":{"owner":{"role":"system","hire":0,"night":0},"systems":{"role":"system","hire":220,"day":14,"night":35},"developer":{"role":"software","hire":260,"day":14,"night":35},"support":{"role":"support","hire":150,"day":9,"night":22},"network":{"role":"network","hire":360,"day":18,"night":45},"virtual":{"role":"virtualization","hire":480,"day":24,"night":60}},
+ "tasks":{"vm_support":{"role":"virtualization","critical":true,"target":5},"expo_check":{"role":"virtualization","critical":true,"target":5},"virt_rd":{"role":"virtualization","critical":true,"target":5},"monitor":{"role":"network","critical":false,"target":10},"deploy":{"role":"software","critical":false,"target":10},"validate":{"role":"virtualization","critical":true,"target":5},"restore":{"role":"system","critical":true,"target":5},"document":{"role":"system","critical":true,"target":5}}
+}

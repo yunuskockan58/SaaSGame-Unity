@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "racks": [
+    {"mesh": "rack_compact", "slots": 3, "daily_power": 3, "idle_heat": 0.80},
+    {"mesh": "rack_industrial", "slots": 6, "daily_power": 5, "idle_heat": 1.10}
+  ],
+  "coolers": [
+    {"mesh": "cooler_wall", "daily_power": 4, "wall_units": 1.0},
+    {"mesh": "cooler_floor", "daily_power": 8, "wall_units": 1.75}
+  ],
+  "burst": {"cost": 45, "slots": 3, "start": 540, "end": 570},
+  "thermal": {"ambient": 22.0, "warm": 34.0, "hot": 38.0, "booking_heat": 0.48, "db_heat": 0.72, "queue": 3, "systems_queue": 2},
+  "local_license_discount": 15,
+  "modular": {
+    "rack_u": {
+      "rack_compact": 4,
+      "rack_industrial": 8
+    },
+    "noc_screen_cost": 150,
+    "gen_upgrade_ratio": 0.45,
+    "modules": {
+      "server_1u": {
+        "u": 1,
+        "kind": "compute",
+        "mesh": "server_1u",
+        "cost": 160,
+        "daily_power": 4,
+        "idle_heat": 0.35,
+        "cpu_base": 4,
+        "cpu_step": 4,
+        "cpu_max": 12,
+        "cpu_step_cost": 85,
+        "ram_base": 32,
+        "ram_step": 32,
+        "ram_max": 128,
+        "ram_step_cost": 70,
+        "tb_base": 0,
+        "tb_step": 0,
+        "tb_max": 0,
+        "tb_step_cost": 0
+      },
+      "server_2u": {
+        "u": 2,
+        "kind": "compute",
+        "mesh": "server_2u",
+        "cost": 310,
+        "daily_power": 8,
+        "idle_heat": 0.65,
+        "cpu_base": 12,
+        "cpu_step": 5,
+        "cpu_max": 32,
+        "cpu_step_cost": 110,
+        "ram_base": 128,
+        "ram_step": 96,
+        "ram_max": 512,
+        "ram_step_cost": 95,
+        "tb_base": 0,
+        "tb_step": 0,
+        "tb_max": 0,
+        "tb_step_cost": 0
+      },
+      "nas_1u": {
+        "u": 1,
+        "kind": "storage",
+        "mesh": "server_1u",
+        "cost": 140,
+        "daily_power": 2,
+        "idle_heat": 0.15,
+        "cpu_base": 0,
+        "cpu_step": 0,
+        "cpu_max": 0,
+        "cpu_step_cost": 0,
+        "ram_base": 0,
+        "ram_step": 0,
+        "ram_max": 0,
+        "ram_step_cost": 0,
+        "tb_base": 4,
+        "tb_step": 4,
+        "tb_max": 16,
+        "tb_step_cost": 75
+      },
+      "ups_2u": {
+        "u": 2,
+        "kind": "ups",
+        "mesh": "server_2u",
+        "cost": 190,
+        "daily_power": 1,
+        "idle_heat": 0.10,
+        "cpu_base": 0,
+        "cpu_step": 0,
+        "cpu_max": 0,
+        "cpu_step_cost": 0,
+        "ram_base": 0,
+        "ram_step": 0,
+        "ram_max": 0,
+        "ram_step_cost": 0,
+        "tb_base": 0,
+        "tb_step": 0,
+        "tb_max": 0,
+        "tb_step_cost": 0,
+        "outage_reduction": 0.5
+      },
+      "switch_1u": {
+        "u": 1,
+        "kind": "switch",
+        "mesh": "server_1u",
+        "cost": 120,
+        "daily_power": 2,
+        "idle_heat": 0.12,
+        "cpu_base": 0,
+        "cpu_step": 0,
+        "cpu_max": 0,
+        "cpu_step_cost": 0,
+        "ram_base": 0,
+        "ram_step": 0,
+        "ram_max": 0,
+        "ram_step_cost": 0,
+        "tb_base": 0,
+        "tb_step": 0,
+        "tb_max": 0,
+        "tb_step_cost": 0,
+        "queue_bonus": 1
+      }
+    },
+    "services": {
+      "booking": {
+        "cpu": 2,
+        "ram": 16,
+        "tb": 1,
+        "critical": false,
+        "name_tr": "Randevu",
+        "name_en": "Booking"
+      },
+      "logpulse": {
+        "cpu": 6,
+        "ram": 16,
+        "tb": 1,
+        "critical": false,
+        "name_tr": "VeriAkış",
+        "name_en": "LogPulse"
+      },
+      "payshield": {
+        "cpu": 3,
+        "ram": 24,
+        "tb": 1,
+        "critical": true,
+        "name_tr": "ÖdemeKapısı",
+        "name_en": "PayShield"
+      },
+      "cloudvault": {
+        "cpu": 1,
+        "ram": 8,
+        "tb": 4,
+        "critical": false,
+        "name_tr": "BulutDepo",
+        "name_en": "CloudVault"
+      },
+      "managed_db": {
+        "cpu": 2,
+        "ram": 48,
+        "tb": 3,
+        "critical": true,
+        "name_tr": "Yönetilen DB",
+        "name_en": "Managed DB"
+      },
+      "vps": {
+        "cpu": 2,
+        "ram": 16,
+        "tb": 2,
+        "critical": false,
+        "name_tr": "VPS / VM",
+        "name_en": "VPS / VM"
+      }
+    }
+  }
+}

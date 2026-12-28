@@ -1,0 +1,1 @@
+{"room":"annex","cooler":"wall-ac-01","server":"rack-01","ambient":22,"limit":28,"grace":2,"credit":75,"hours":8,"equipment":{"wall-ac-01":{"room":"annex","kind":"cooler","cooling":5},"rack-01":{"room":"annex","kind":"server","idle_heat":1,"heat_per_active_service":2,"slots":2}}}

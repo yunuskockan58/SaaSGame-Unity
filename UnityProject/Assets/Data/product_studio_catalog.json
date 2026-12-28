@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "axes": ["ux", "perf", "security", "efficiency"],
+  "axis_labels": {
+    "ux": {"tr": "Kullanım Kolaylığı (UX)", "en": "User Experience (UX)"},
+    "perf": {"tr": "Hız ve Performans", "en": "Speed & Performance"},
+    "security": {"tr": "Güvenlik", "en": "Security"},
+    "efficiency": {"tr": "Verimlilik", "en": "Efficiency"}
+  },
+  "products": {
+    "booking": {
+      "ideal": {"ux": 40, "perf": 30, "security": 15, "efficiency": 15}
+    },
+    "logpulse": {
+      "ideal": {"ux": 15, "perf": 35, "security": 10, "efficiency": 40}
+    },
+    "payshield": {
+      "ideal": {"ux": 15, "perf": 25, "security": 45, "efficiency": 15}
+    },
+    "cloudvault": {
+      "ideal": {"ux": 15, "perf": 30, "security": 35, "efficiency": 20}
+    }
+  },
+  "features": [
+    {
+      "id": "mobile_ui",
+      "name_tr": "Mobil Arayüz",
+      "name_en": "Mobile UI",
+      "value": 6,
+      "dev_days": 1,
+      "dev_cost": 140,
+      "dev_hours": 1,
+      "cpu": 0,
+      "heat": 0,
+      "bug_risk": 2,
+      "demand_bonus": 1
+    },
+    {
+      "id": "two_factor",
+      "name_tr": "2FA Güvenlik",
+      "name_en": "Two-Factor Auth",
+      "value": 8,
+      "dev_days": 1,
+      "dev_cost": 160,
+      "dev_hours": 1,
+      "cpu": 1,
+      "heat": 0,
+      "bug_risk": 2,
+      "demand_bonus": 0
+    },
+    {
+      "id": "live_reports",
+      "name_tr": "Canlı Raporlar",
+      "name_en": "Live Reports",
+      "value": 9,
+      "dev_days": 1,
+      "dev_cost": 200,
+      "dev_hours": 1,
+      "cpu": 1,
+      "heat": 1,
+      "bug_risk": 3,
+      "demand_bonus": 1
+    },
+    {
+      "id": "open_api",
+      "name_tr": "Açık API",
+      "name_en": "Open API",
+      "value": 10,
+      "dev_days": 2,
+      "dev_cost": 280,
+      "dev_hours": 2,
+      "cpu": 2,
+      "heat": 1,
+      "bug_risk": 4,
+      "demand_bonus": 1
+    },
+    {
+      "id": "auto_scale",
+      "name_tr": "Otomatik Ölçek",
+      "name_en": "Auto Scaling",
+      "value": 11,
+      "dev_days": 2,
+      "dev_cost": 340,
+      "dev_hours": 2,
+      "cpu": -1,
+      "heat": 1,
+      "bug_risk": 3,
+      "demand_bonus": 0
+    },
+    {
+      "id": "multi_lang",
+      "name_tr": "Çoklu Dil",
+      "name_en": "Multi-Language",
+      "value": 7,
+      "dev_days": 1,
+      "dev_cost": 120,
+      "dev_hours": 1,
+      "cpu": 0,
+      "heat": 0,
+      "bug_risk": 1,
+      "demand_bonus": 1
+    }
+  ],
+  "rules": {
+    "base_fit_max": 60,
+    "fit_diff_scale": 160,
+    "feature_value_cap": 30,
+    "base_dev_days": 2,
+    "base_dev_cost": 150,
+    "base_dev_hours": 2,
+    "polish_cost_per_day": 120,
+    "polish_extra_hours": 1,
+    "version_decay_per_gen": 20,
+    "base_bugs": 2,
+    "bug_penalty_per_bug": 4,
+    "ship_now_extra_penalty": 8,
+    "polish_min_days": 1,
+    "polish_max_days": 2,
+    "polish_bug_threshold": 6,
+    "polish_bug_keep_ratio": 0.2,
+    "polish_score_bonus": 12,
+    "high_score_threshold": 80,
+    "low_score_threshold": 55,
+    "high_score_trust_bonus": 3,
+    "low_score_trust_penalty": 3,
+    "high_score_sat_bonus": 8,
+    "low_score_sat_penalty": 6,
+    "max_demand_bonus": 2,
+    "max_history": 20
+  }
+}

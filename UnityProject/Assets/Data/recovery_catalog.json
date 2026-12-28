@@ -1,0 +1,6 @@
+{
+ "block_gb":100,"archive_gb":140,"block_cost":175,"archive_cost":90,"standby_cost":210,
+ "link":{"basic":6,"wide":12,"install":240,"hourly":3},
+ "db":{"existing_install":55,"install":155,"hourly":2,"support_manual":3,"support_managed":1},
+ "migration_hours":1,"failover_hours":1
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "channels": [
+    {"id":"none","cost":0},
+    {"id":"content","cost":35},
+    {"id":"enterprise","cost":85},
+    {"id":"referral","cost":25}
+  ],
+  "markets":["calm","price_war","reliability_push"],
+  "sales_minutes":30,
+  "referral_satisfaction":85,
+  "opportunity":{"cost":75,"sales_cost":60,"satisfaction":90,"trust":2}
+}

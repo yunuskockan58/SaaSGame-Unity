@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "first_shift_day": 12,
+  "lead_signal_days": 3,
+  "cycle_order": ["boom", "recession", "energy_shock", "normal"],
+  "climates": {
+    "normal": {
+      "duration": 12,
+      "demand_mult": 1.0,
+      "support_mult": 1.0,
+      "energy_mult": 1.0,
+      "recession_churn": 0,
+      "plan_churn": {"starter": 0, "business": 0, "pro": 0},
+      "label_tr": "Stabil",
+      "label_en": "Stable",
+      "desc_tr": "Piyasa dengeli; talep, destek yükü ve enerji maliyetleri normal düzeyde.",
+      "desc_en": "Markets are balanced; demand, support load and energy costs are at baseline."
+    },
+    "boom": {
+      "duration": 12,
+      "demand_mult": 1.45,
+      "support_mult": 1.35,
+      "energy_mult": 1.0,
+      "recession_churn": 0,
+      "plan_churn": {"starter": 0, "business": 0, "pro": 0},
+      "label_tr": "Sektör Patlaması",
+      "label_en": "Sector Boom",
+      "desc_tr": "Talep ×1.45 yükselir; yoğun büyüme destek yükünü ×1.35 artırır.",
+      "desc_en": "Demand surges ×1.45; rapid growth increases support load by ×1.35."
+    },
+    "recession": {
+      "duration": 12,
+      "demand_mult": 0.65,
+      "support_mult": 1.0,
+      "energy_mult": 1.0,
+      "recession_churn": 6,
+      "plan_churn": {"starter": 2, "business": 6, "pro": 10},
+      "label_tr": "Ekonomik Durgunluk",
+      "label_en": "Recession",
+      "desc_tr": "Yeni talep ×0.65 daralır; üst paket abonelerde iptal baskısı artar.",
+      "desc_en": "New demand contracts ×0.65; higher-tier plans face extra churn pressure."
+    },
+    "energy_shock": {
+      "duration": 10,
+      "demand_mult": 1.0,
+      "support_mult": 1.0,
+      "energy_mult": 1.75,
+      "recession_churn": 0,
+      "plan_churn": {"starter": 0, "business": 0, "pro": 0},
+      "label_tr": "Enerji & Altyapı Maliyet Şoku",
+      "label_en": "Energy & Infrastructure Shock",
+      "desc_tr": "Elektrik, sistem odası gücü ve dış bulut kapasite maliyetleri ×1.75 artar.",
+      "desc_en": "Electricity, server room power and external cloud burst costs surge ×1.75."
+    }
+  },
+  "crisis_schedule": {
+    "first_crisis_day": 14,
+    "interval_days": 10,
+    "order": ["ddos_siege", "heatwave_grid", "key_burnout"]
+  },
+  "crises": {
+    "ddos_siege": {
+      "duration": 3,
+      "min_day": 12,
+      "queue_daily": [3, 4, 5],
+      "stress_daily": [8, 12, 15],
+      "trust_daily": [2, 4, 6],
+      "prepaid_sat_daily": [6, 8, 10],
+      "mitigated_queue": 1,
+      "mitigated_stress": 2,
+      "mitigated_trust": 0,
+      "mitigated_prepaid_sat": 1,
+      "label_tr": "Siber Saldırı / DDoS Kuşatması",
+      "label_en": "Cyberattack / DDoS Siege",
+      "desc_tr": "Çok günlü DDoS saldırısı destek kuyruğunu şişirir, ekip stresini yükseltir ve peşin sözleşmelerde güven/iade baskısı yaratır.",
+      "desc_en": "A multi-day DDoS siege swells support queues, spikes team stress and puts trust/refund pressure on prepaid contracts.",
+      "mitigations": {
+        "shield_mitigate": {
+          "cost": 40,
+          "label_tr": "Kalkan / Uzman Savunması",
+          "label_en": "Shield / Specialist Defense",
+          "desc_tr": "Aktif ağ kalkanı veya sistem/ağ uzmanı ile günlük kuyruk, stres ve güven kaybını keskin biçimde azaltır.",
+          "desc_en": "Use active traffic shield or network/systems specialist to sharply cut daily queue, stress and trust damage."
+        },
+        "emergency_scrub": {
+          "cost": 120,
+          "label_tr": "Acil Trafik Temizleme (Scrubbing)",
+          "label_en": "Emergency Traffic Scrubbing",
+          "desc_tr": "Harici DDoS temizleme hattı kiralayarak 3 günlük kuşatma boyunca domino hasarını bastırır.",
+          "desc_en": "Lease external DDoS scrubbing capacity to suppress cascading damage across the 3-day siege."
+        }
+      }
+    },
+    "heatwave_grid": {
+      "duration": 3,
+      "min_day": 12,
+      "ambient_offset_c": 5.0,
+      "mitigated_offset_c": 1.5,
+      "ups_offset_c": 2.0,
+      "wear_minutes_daily": [1200, 1800, 2400],
+      "mitigated_wear_factor": 0.25,
+      "label_tr": "Sıcak Hava Dalgası & Şebeke Dalgalanması",
+      "label_en": "Heatwave & Grid Fluctuation",
+      "desc_tr": "Sunucu odalarına +5°C ortam ısısı eklenir; klimalar zorlanır, UPS ve bakımsız ekipmanlarda arıza riski artar.",
+      "desc_en": "Adds +5°C ambient heat to server rooms, strains ACs and raises wear/fault risk on gear lacking UPS or maintenance.",
+      "mitigations": {
+        "ups_prep": {
+          "cost": 45,
+          "label_tr": "UPS & Yük Dengeleme Protokolü",
+          "label_en": "UPS & Load-Shedding Protocol",
+          "desc_tr": "Mevcut UPS veya yüksek kondisyonlu cihazlarla ortam yükünü +2°C'ye düşürür ve şebeke arızalarını önler.",
+          "desc_en": "Use installed UPS or well-maintained gear to lower ambient heat to +2°C and prevent grid faults."
+        },
+        "emergency_cooling": {
+          "cost": 110,
+          "label_tr": "Acil Soğutma & Jeneratör Desteği",
+          "label_en": "Emergency Cooling & Generator Boost",
+          "desc_tr": "Geçici mobil soğutma ve jeneratörle ortam ısısını +1.5°C'ye indirir ve aşınma riskini %75 azaltır.",
+          "desc_en": "Deploy portable cooling and backup generator to cut ambient load to +1.5°C and slash wear risk by 75%."
+        }
+      }
+    },
+    "key_burnout": {
+      "duration": 2,
+      "min_day": 12,
+      "slowdown_mult": 0.8,
+      "rest_mult": 0.9,
+      "hold_trust_hit": 4,
+      "hold_stress_hit": 10,
+      "label_tr": "Kilit Personel Tükenmişliği / Transfer Teklifi",
+      "label_en": "Key Staff Burnout / Poaching Offer",
+      "desc_tr": "Kilit ekip üyesi yoğun tükenmişlik ve rakip transfer teklifi altında; tutundurma kararı verilmezse yavaşlama ve ayrılma riski doğar.",
+      "desc_en": "A key team member faces burnout and a rival poaching offer; holding firm risks slowdown, morale drop or departure at day 2.",
+      "mitigations": {
+        "retention_package": {
+          "cost": 140,
+          "label_tr": "Tutundurma Primi & Esnek Program",
+          "label_en": "Retention Bonus & Flexible Schedule",
+          "desc_tr": "Prim ve dinlenme desteğiyle personeli elde tutar, stresi düşürür ve üretkenliği tam korur.",
+          "desc_en": "Retain the key member with a bonus and recovery support, cutting stress and keeping full productivity."
+        },
+        "paid_rest": {
+          "cost": 60,
+          "label_tr": "Ücretli Dinlenme Günü",
+          "label_en": "Paid Rest Day",
+          "desc_tr": "İlk gün hafif tempo (−%10) karşılığında tükenmişliği giderir ve ayrılma riskini ortadan kaldırır.",
+          "desc_en": "Trades a light first day (−10% pace) to relieve burnout and prevent departure at day 2 resolution."
+        },
+        "hold_firm": {
+          "cost": 0,
+          "label_tr": "Mevcut Koşullarda Kal",
+          "label_en": "Hold Firm",
+          "desc_tr": "Ek bütçe ayrılmaz; 2 gün boyunca −%20 verimlilik düşüşü ve 2. gün sonunda ayrılma / moral kaybı riski oluşur.",
+          "desc_en": "Spend $0; incurs −20% productivity slowdown for 2 days and departure / morale hit upon day 2 resolution."
+        }
+      }
+    }
+  }
+}

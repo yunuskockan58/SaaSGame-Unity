@@ -1,0 +1,8 @@
+{
+  "calm": {"title":"Krizde Sakin","summary":"Yoğunlukta stres −%35","stress":0.65},
+  "coffee_lover": {"title":"Kahve Tutkunu","summary":"Kahve süresi −%25 · Enerji +%25","duration":0.75,"energy":1.25,"morale":-3},
+  "noise_sensitive": {"title":"Gürültüye Hassas","summary":"Fan sesi ×1,5 · Sessizlikte konfor +3","fans":1.5,"comfort":3},
+  "mentor": {"title":"Mentor","summary":"Başlangıç: hız +%8 · Terfi +%20","distance":2.4,"speed":1.08,"experience":1.2},
+  "night_owl": {"title":"Gece Kuşu","summary":"Mesai ve nöbet cezası −%50","penalty":0.5},
+  "meticulous": {"title":"Titiz","summary":"Destek/test +%10 · Proje −%4","specialty":1.1,"project":0.96}
+}

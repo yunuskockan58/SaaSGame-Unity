@@ -1,0 +1,70 @@
+{
+	"schema": 1,
+	"types": {
+		"wood": {
+			"cost": 18,
+			"comfort": 1,
+			"prestige": 0,
+			"noise_absorb": 0.05,
+			"heat_mod": 0.0,
+			"walk_mult": 1.0,
+			"color": "#B89B78",
+			"alt_color": "#AE916E",
+			"outdoor": false,
+			"name_tr": "Ahşap Parke",
+			"name_en": "Wood Flooring"
+		},
+		"tech_tile": {
+			"cost": 12,
+			"comfort": 0,
+			"prestige": 0,
+			"noise_absorb": 0.0,
+			"heat_mod": -0.10,
+			"walk_mult": 1.0,
+			"color": "#7A8998",
+			"alt_color": "#6E7E8D",
+			"outdoor": false,
+			"name_tr": "Teknik Karo",
+			"name_en": "Technical Tile"
+		},
+		"acoustic_carpet": {
+			"cost": 22,
+			"comfort": 1,
+			"prestige": 1,
+			"noise_absorb": 0.20,
+			"heat_mod": 0.0,
+			"walk_mult": 1.0,
+			"color": "#5D747E",
+			"alt_color": "#546A74",
+			"outdoor": false,
+			"name_tr": "Akustik Halı",
+			"name_en": "Acoustic Carpet"
+		},
+		"stone_path": {
+			"cost": 10,
+			"comfort": 0,
+			"prestige": 0,
+			"noise_absorb": 0.0,
+			"heat_mod": 0.0,
+			"walk_mult": 1.12,
+			"color": "#9E9B92",
+			"alt_color": "#928F86",
+			"outdoor": true,
+			"name_tr": "Taş Yürüyüş Yolu",
+			"name_en": "Stone Walkway"
+		},
+		"marble": {
+			"cost": 40,
+			"comfort": 1,
+			"prestige": 2,
+			"noise_absorb": 0.0,
+			"heat_mod": -0.05,
+			"walk_mult": 1.05,
+			"color": "#D4D8DC",
+			"alt_color": "#C7CCD1",
+			"outdoor": false,
+			"name_tr": "Mermer / Lüks Karo",
+			"name_en": "Marble Tile"
+		}
+	}
+}

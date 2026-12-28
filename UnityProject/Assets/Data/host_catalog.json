@@ -1,0 +1,9 @@
+{
+  "annex": {"capacity":[4,8,100]},
+  "rack": {"capacity":[8,16,240],"cost":950},
+  "wall": {"cost":300,"cooling":2.2,"mount":"wall"},
+  "tower": {"cost":650,"cooling":4.5,"mount":"floor"},
+  "primary_wall": {"cooling":3.0},
+  "incumbent": {"peak_from":7,"peak_until":17,"peak":[2,4,52],"off_peak":[1,3,52]},
+  "booking_rota_01": {"peak_from":14,"peak_until":23,"peak":[3,5,40],"off_peak":[1,3,40]}
+}
