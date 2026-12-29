@@ -1,6 +1,5 @@
-// Temporary bridge until Issue #4-#8 migrates Core/Sim/CloudDatacenter.cs.
-// Matches only the exact static signatures called by Core/Office files.
-using System;
+// Temporary forwarding bridge so Core/Office callers remain unchanged until Kapı 2 cleanup.
+// Delegates directly to SaaSGame.Core.Sim.CloudDatacenter.
 using System.Collections.Generic;
 
 namespace SaaSGame.Core.Office
@@ -8,30 +7,30 @@ namespace SaaSGame.Core.Office
     public static class CloudDatacenter
     {
         public static Dictionary<string, object> OpenHardware(Dictionary<string, object> d, Dictionary<string, object> sim = null)
-            => new Dictionary<string, object>();
+            => SaaSGame.Core.Sim.CloudDatacenter.OpenHardware(d, sim);
 
         public static double Rate(string kind, int tier)
-            => StudioLayout.Rate(kind, tier);
+            => SaaSGame.Core.Sim.CloudDatacenter.Rate(kind, tier);
 
         public static double OfficeClimate(Dictionary<string, object> sim, Dictionary<string, object> openHw)
-            => 22.0;
+            => SaaSGame.Core.Sim.CloudDatacenter.OfficeClimate(sim, openHw);
 
         public static Dictionary<string, object> Row(Dictionary<string, object> sim)
-            => new Dictionary<string, object>();
+            => SaaSGame.Core.Sim.CloudDatacenter.Row(sim);
 
         public static int TechTemperature(Dictionary<string, object> sim, Dictionary<string, object> row)
-            => 2200;
+            => SaaSGame.Core.Sim.CloudDatacenter.TechTemperature(sim, row);
 
         public static double RoomTemperature(Dictionary<string, object> sim, string roomId)
-            => 22.0;
+            => SaaSGame.Core.Sim.CloudDatacenter.RoomTemperature(sim, roomId);
 
         public static Dictionary<string, object> Snapshot(Dictionary<string, object> sim)
-            => new Dictionary<string, object>();
+            => SaaSGame.Core.Sim.CloudDatacenter.Snapshot(sim);
 
         public static Dictionary<string, object> EquipmentReading(Dictionary<string, object> layout, Dictionary<string, object> cloud, Dictionary<string, object> item)
-            => new Dictionary<string, object>();
+            => SaaSGame.Core.Sim.CloudDatacenter.EquipmentReading(layout, cloud, item);
 
         public static string Location(Dictionary<string, object> layout, Dictionary<string, object> item)
-            => "open";
+            => SaaSGame.Core.Sim.CloudDatacenter.Location(layout, item);
     }
 }
