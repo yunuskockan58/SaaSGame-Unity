@@ -306,7 +306,7 @@ namespace SaaSGame.UI
                 m.GetDouble("net_speed", 1.0), m.GetDouble("need_rate", 1.0)), 15, 249, 325, 29, 14, ObsEmerald, panel);
 
             if (meetingAccess)
-                sc.Put(sc.Quick.MeetingLine(sc, true), 15, 282, 324, 24, 13, ObsText, panel);
+                sc.Put(QuickInspector.MeetingLine(sc, true), 15, 282, 324, 24, 13, ObsText, panel);
         }
 
         public void ChooseAccessory(Menu080 sc, string kind) => sc.ChooseTool(kind);

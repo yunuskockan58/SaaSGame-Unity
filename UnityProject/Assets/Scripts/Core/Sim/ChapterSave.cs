@@ -96,7 +96,8 @@ namespace SaaSGame.Core.Sim
 
         private static string Sha256Hex(string input)
         {
-            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+            using var sha = SHA256.Create();
+            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
             var sb = new StringBuilder(bytes.Length * 2);
             foreach (var b in bytes) sb.Append(b.ToString("x2"));
             return sb.ToString();
@@ -417,7 +418,8 @@ namespace SaaSGame.Core.Sim
             {
                 File.WriteAllText(tmp, payload);
                 if (verifyManual && ReadPath(tmp, true).Count == 0) { File.Delete(tmp); return false; }
-                File.Move(tmp, dest, true);
+                if (File.Exists(dest)) File.Delete(dest);
+                File.Move(tmp, dest);
                 return true;
             }
             catch

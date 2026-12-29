@@ -86,7 +86,7 @@ namespace SaaSGame.Office
         }
 
         private static Vector3 ToUnity(SysVector3 v) => new Vector3(v.X, v.Y, v.Z);
-        private static Vector3 GroundUnity(float x, float z) => ToUnity(StudioLayout.Ground(x, z));
+        private static Vector3 GroundUnity(float x, float z) => ToUnity(StudioLayout.Ground(new System.Numerics.Vector2(x, z)));
 
         private static void ClearChildren(GameObject parent)
         {
@@ -359,7 +359,12 @@ namespace SaaSGame.Office
             ClearChildren(OfficeGrid);
             var bounds = StudioLayout.Rect(StudioLayout.C.GetDict("regions").GetList("office"));
             var annexR = StudioLayout.Rect(StudioLayout.C.GetDict("regions").GetList("annex"));
-            bounds = bounds.Merge(annexR).Merge(StudioLayout.Bounds());
+            var bAll = StudioLayout.Bounds();
+            var minX = Math.Min(Math.Min(bounds.Position.X, annexR.Position.X), bAll.Position.X);
+            var minY = Math.Min(Math.Min(bounds.Position.Y, annexR.Position.Y), bAll.Position.Y);
+            var maxX = Math.Max(Math.Max(bounds.End.X, annexR.End.X), bAll.End.X);
+            var maxY = Math.Max(Math.Max(bounds.End.Y, annexR.End.Y), bAll.End.Y);
+            bounds = new SaaSGame.Core.Rect2i(minX, minY, maxX - minX, maxY - minY);
             for (var y = bounds.Position.Y; y < bounds.End.Y; y++)
             {
                 for (var x = bounds.Position.X; x < bounds.End.X; x++)
@@ -404,7 +409,7 @@ namespace SaaSGame.Office
         private void DrawSingleRoom(Dictionary<string, object> rm, bool full)
         {
             var room = StudioLayout.Rect(rm.GetList("rect"));
-            if (!room.HasArea) return;
+            if (!room.HasArea()) return;
             var kind = rm.GetString("kind", "server");
             var side = StudioLayout.RoomDoorSide(rm);
             var dc = StudioLayout.RoomDoor(rm);

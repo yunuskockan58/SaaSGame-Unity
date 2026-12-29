@@ -82,7 +82,7 @@ namespace SaaSGame.UI
 
         private static void ActionOne(Menu080 sc, string id)
         {
-            var r = EquipmentMaintenance.Perform(sc.Sim.State, id, sc.Sim);
+            var r = EquipmentMaintenance.Perform(sc.Sim.State, id, null);
             if (r.GetBool("ok", false))
             {
                 string label = r.GetString("action", "") == "repair" ? sc.Tx("Tamir edildi", "Repaired") : sc.Tx("Bakım tamamlandı", "Serviced");
@@ -103,7 +103,7 @@ namespace SaaSGame.UI
 
         private static void ActionAll(Menu080 sc)
         {
-            var r = EquipmentMaintenance.PerformAll(sc.Sim.State, sc.Sim);
+            var r = EquipmentMaintenance.PerformAll(sc.Sim.State, null);
             if (r.GetBool("ok", false))
             {
                 sc.ManagementMenu.MaintenanceNote = string.Format(

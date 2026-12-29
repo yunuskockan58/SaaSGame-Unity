@@ -837,7 +837,7 @@ namespace SaaSGame.UI
             }
             if (IsRoomTool())
             {
-                var sides = StudioLayout.DoorSides;
+                var sides = new[] { "S", "N", "E", "W" };
                 var idx = Array.IndexOf(sides, RoomDoorSide);
                 RoomDoorSide = sides[(idx + 1) % sides.Length];
                 OfficeAudioRef?.Cue("rotate");
@@ -1112,6 +1112,53 @@ namespace SaaSGame.UI
                 else if (StudioNavigation.Open(Data(), ToSys(before), ToSys(z), extra)) PovCamera.transform.position = z;
             }
         }
+
+        public Light SunLight => NightLight;
+
+        public void OfficeAction(string id)
+        {
+            switch (id)
+            {
+                case "activate": Sim.Activate(); break;
+                case "wait": Sim.RunHosting(false); break;
+                case "rent": Sim.RunHosting(true); break;
+                case "evening": Evening = !Evening; break;
+                case "overtime": Sim.ManagementAction("overtime"); break;
+                default:
+                    if (!Sim.ManagementAction(id))
+                        Sim.CompanyAction(id);
+                    break;
+            }
+            Refresh();
+        }
+
+        public void PauseOrder()
+        {
+            CancelWalk();
+            SceneWork = false;
+            Refresh();
+        }
+
+        public void RequestCancel()
+        {
+            Sim.CompanyAction("cancel");
+            Refresh();
+        }
+
+        public void AcceptBoardJob(string id)
+        {
+            Sim.StudioAction(new Dictionary<string, object> { ["op"] = "accept_board", ["id"] = id });
+            Refresh();
+        }
+
+        public void BeginArea(string name)
+        {
+            AreaName = name;
+            ChooseTool("area");
+        }
+
+        public bool FounderUsingDesk(string deskId)
+            => !string.IsNullOrEmpty(deskId) && WorkingDesk == deskId && SceneWork;
 
         public void FreezeFounderStride()
         {

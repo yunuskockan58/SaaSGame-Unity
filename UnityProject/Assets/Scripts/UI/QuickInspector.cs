@@ -193,7 +193,7 @@ namespace SaaSGame.UI
             };
             var detail = k == "meeting" ? MeetingLine(sc, false) : "";
             var body = ShortLine(sc, Card, "QuickSocialEffect", effect, 16, 219, 341, 63, 14, MenuStyle071.Ink);
-            body.enableWordWrapping = true;
+            body.textWrappingMode = TextWrappingModes.Normal;
             ShortLine(sc, Card, "QuickSocialDetail", detail, 16, 284, 341, 24, 14, MenuStyle071.Muted);
             Command(sc, Card, "QuickMove", sc.Tx("Taşı", "Move"), () => EditStation(sc, SocialId, "move"), 14, 315, 168);
             Command(sc, Card, "QuickDepot", sc.Tx("Depoya al", "Store"), () => EditStation(sc, SocialId, "store"), 190, 315, 170);

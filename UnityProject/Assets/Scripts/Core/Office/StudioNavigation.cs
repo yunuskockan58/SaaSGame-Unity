@@ -818,7 +818,7 @@ namespace SaaSGame.Core.Office
                 var bestDist = float.PositiveInfinity;
                 for (int k = 0; k < samples; k++)
                 {
-                    var ang = Math.Tau * k / samples;
+                    var ang = (Math.PI * 2.0) * k / samples;
                     var candidate = new Vector3(flatTarget.X + (float)Math.Cos(ang) * radius, 0, flatTarget.Z + (float)Math.Sin(ang) * radius);
                     if (!Open(d, candidate, candidate, annex)) continue;
                     if (!_SameComponentOrAnchor(d, grid, start, candidate, annex)) continue;

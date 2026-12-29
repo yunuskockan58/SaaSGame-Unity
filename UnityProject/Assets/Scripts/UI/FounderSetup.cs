@@ -201,7 +201,7 @@ namespace SaaSGame.UI
                 sc.CreationCam.transform.LookAt(focus);
                 sc.CreationCam.enabled = true;
             }
-            if (sc.FounderAnim != null) sc.FounderAnim.Play("Idle");
+            if (sc.FounderAnimator != null) sc.FounderAnimator.Play("Idle");
 
             var panel = MenuStyle071.Surface(sc.Paper, 26, 34, 526, 652, Hex("#D8E0EAF5"));
             sc.Put(sc.Tx("YENİ ŞİRKET", "NEW COMPANY"), 30, 22, 460, 29, 16, MenuStyle071.Lime, panel);

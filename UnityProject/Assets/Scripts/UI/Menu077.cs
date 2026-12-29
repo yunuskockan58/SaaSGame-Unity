@@ -108,7 +108,7 @@ namespace SaaSGame.UI
                 "budget" => Tx("bütçe", "budget"),
                 _ => Tx("maliyet", "cost"),
             };
-            var periodHours = ServiceMarket.C().GetInt("period_hours", 8);
+            var periodHours = ServiceMarket.C.GetInt("period_hours", 8);
             Put($"{q.GetString("name", "")} · {Tx("Talep", "Demand")}: {demandLabel} · {Tx("Rakip fiyat / SLA", "Rival price / SLA")} ${q.GetInt("rival_price", 0)} / {q.GetInt("rival_service", 0)} · {Tx("Enerji", "Energy")} {q.GetInt("power_index", 100)}%", 17, 77, 716, 30, 17, MenuStyle071.Muted, p);
             Put($"{Tx("Dönem", "Period")} {s.GetInt("period", 0) + 1} · {Tx("Saat", "Hour")} {s.GetInt("hour", 0) % periodHours}/{periodHours} · {Tx("İtibar cezası", "Reputation loss")} −{Mathf.Abs(s.GetInt("goodwill", 0))}", 17, 107, 716, 28, 17, MenuStyle071.Gold, p);
 
@@ -166,7 +166,7 @@ namespace SaaSGame.UI
             var pending = s.GetString("pending", "");
             if (pending != "")
             {
-                Put($"{Tx("Erken fesih bedeli", "Early termination fee")}  ${ServiceMarket.Early(s, pending)}  ·  {Tx("İtibar", "Reputation")} -{ServiceMarket.C().GetDict("terms").GetInt("early_reputation", 0)}", 17, 499, 379, 34, 18, MenuStyle071.Gold, p);
+                Put($"{Tx("Erken fesih bedeli", "Early termination fee")}  ${ServiceMarket.Early(s, pending)}  ·  {Tx("İtibar", "Reputation")} -{ServiceMarket.C.GetDict("terms").GetInt("early_reputation", 0)}", 17, 499, 379, 34, 18, MenuStyle071.Gold, p);
                 Mb("ConfirmTerm", Tx("Onayla", "Confirm"), "market_confirm", 412, 495, 153, p, true);
                 Mb("CancelTerm", Tx("Vazgeç", "Cancel"), "market_cancel", 578, 495, 153, p);
             }

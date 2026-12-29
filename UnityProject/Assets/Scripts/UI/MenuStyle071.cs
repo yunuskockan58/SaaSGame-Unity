@@ -13,7 +13,7 @@ namespace SaaSGame.UI
     /// </summary>
     public static class MenuStyle071
     {
-        private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
+        public static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
         // Canonical Dengeli Arduvaz tokens (low-glare matte stone-blue & steel-indigo)
         public static readonly Color Win = Hex("#D8E0EA");

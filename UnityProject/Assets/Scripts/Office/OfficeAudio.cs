@@ -67,7 +67,7 @@ namespace SaaSGame.Office
 
         private void Awake()
         {
-            Available = !Application.isBatchMode && AudioSettings.speakerMode != AudioSpeakerMode.Raw;
+            Available = !Application.isBatchMode && (int)AudioSettings.speakerMode != 0;
             if (!Available) return;
             foreach (var kind in Lengths.Keys)
             {

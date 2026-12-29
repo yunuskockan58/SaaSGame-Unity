@@ -359,17 +359,25 @@ namespace SaaSGame.Core
             Array.Fill(cameFrom, -1);
             var gScore = new int[n];
             Array.Fill(gScore, int.MaxValue);
-            var open = new PriorityQueue<int, int>();
+            var open = new List<(int idx, int f)>();
 
             gScore[startIdx] = 0;
-            open.Enqueue(startIdx, Math.Abs(to.X - from.X) + Math.Abs(to.Y - from.Y));
+            open.Add((startIdx, Math.Abs(to.X - from.X) + Math.Abs(to.Y - from.Y)));
 
             ReadOnlySpan<int> dx = stackalloc int[4] { 1, -1, 0, 0 };
             ReadOnlySpan<int> dy = stackalloc int[4] { 0, 0, 1, -1 };
 
             while (open.Count > 0)
             {
-                var cur = open.Dequeue();
+                int bestI = 0;
+                int bestF = open[0].f;
+                for (int i = 1; i < open.Count; i++)
+                {
+                    if (open[i].f < bestF) { bestF = open[i].f; bestI = i; }
+                }
+                var cur = open[bestI].idx;
+                open[bestI] = open[open.Count - 1];
+                open.RemoveAt(open.Count - 1);
                 if (cur == goalIdx)
                 {
                     var node = goalIdx;
@@ -402,7 +410,7 @@ namespace SaaSGame.Core
                         cameFrom[ni] = cur;
                         gScore[ni] = tentative;
                         var h = Math.Abs(to.X - nx) + Math.Abs(to.Y - ny);
-                        open.Enqueue(ni, tentative + h);
+                        open.Add((ni, tentative + h));
                     }
                 }
             }

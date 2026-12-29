@@ -86,12 +86,12 @@ namespace SaaSGame.UI
             var s = t.GetDict("expo");
             var market = t.GetDict("market");
             var q = ServiceMarket.Q(market);
-            var cfg = VirtualExpo.C();
+            var cfg = VirtualExpo.C;
             var p = MenuStyle071.Surface(Paper, 15, 15, 753, 679, new Color(0.07f, 0.17f, 0.20f, 0.96f));
             Put(Tx("TAKVİM / SANALLAŞTIRMA", "CALENDAR / VIRTUALIZATION"), 17, 6, 708, 24, 15, MenuStyle071.Gold, p);
             Put($"{Tx("Teknoloji Fuarı 2027", "Technology Expo 2027")}   ${Sim.Cash}", 17, 31, 710, 44, 28, MenuStyle071.Ink, p);
             Put(Tx("Duyuru 2027/Ç1 · Fuar 2027/Ç3", "Announced 2027/Q1 · Fair 2027/Q3"), 17, 77, 708, 33, 19, MenuStyle071.Ink, p);
-            var hoursLeft = Mathf.Max(0, cfg.GetInt("cutoff_period", 0) * ServiceMarket.C().GetInt("period_hours", 8) - market.GetInt("hour", 0));
+            var hoursLeft = Mathf.Max(0, cfg.GetInt("cutoff_period", 0) * ServiceMarket.C.GetInt("period_hours", 8) - market.GetInt("hour", 0));
             Put($"{Tx("Şimdi", "Current")} {q.GetString("name", "")}   ·   {Tx("Fuar kapısına kalan saat", "Hours until registration closes")} {hoursLeft}", 17, 113, 710, 30, 18, MenuStyle071.Muted, p);
             Put($"{Tx("Rakip: ", "Competitor: ")}{cfg.GetDict("competitor").GetString("name", "")}  ·  {Tx("Gösterim puanı", "Presentation score")} {s.GetInt("competitor_score", 0)}", 17, 145, 710, 30, 17, MenuStyle071.Gold, p);
             Put($"{Tx("Sentetik kontrol", "Synthetic checks")}  {s.GetInt("prepared", 0)}/{cfg.GetDict("demo").GetInt("hours", 2)} · {Tx("Canlı müşteri verisi kullanılmaz.", "No live customer data used.")}", 17, 187, 710, 30, 17, MenuStyle071.Muted, p);

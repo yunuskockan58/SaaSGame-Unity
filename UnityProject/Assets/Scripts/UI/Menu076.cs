@@ -130,7 +130,7 @@ namespace SaaSGame.UI
             var archive = e.GetInt("archive", -1);
             Put($"{Tx("Kayıt", "Records")} {e.GetInt("records", 0)}  ·  {Tx("Arşiv", "Archive")} {(archive >= 0 ? archive.ToString() : "—")}  ·  {Tx("Kayıp", "Lost")} {e.GetInt("lost", 0)}  ·  {Tx("Kurtarılamayan", "Unrecoverable")} {e.GetInt("irrecoverable", 0)}", 17, 169, 690, 30, 17, MenuStyle071.Muted, p);
             var lab = t.GetDict("lab");
-            Put($"{Tx("Blok", "Block")}  {RecoveryOps.Pool(s, lab, "block")} / {RecoveryOps.C().GetInt("block_gb", 0)} GB    ·    {Tx("Arşiv", "Archive")}  {RecoveryOps.Pool(s, lab, "archive")} / {RecoveryOps.C().GetInt("archive_gb", 0)} GB", 17, 199, 690, 29, 17, MenuStyle071.Muted, p);
+            Put($"{Tx("Blok", "Block")}  {RecoveryOps.Pool(s, lab, "block")} / {RecoveryOps.C.GetInt("block_gb", 0)} GB    ·    {Tx("Arşiv", "Archive")}  {RecoveryOps.Pool(s, lab, "archive")} / {RecoveryOps.C.GetInt("archive_gb", 0)} GB", 17, 199, 690, 29, 17, MenuStyle071.Muted, p);
 
             var actions = new[]
             {

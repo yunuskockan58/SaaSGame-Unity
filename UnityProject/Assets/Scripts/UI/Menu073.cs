@@ -154,10 +154,10 @@ namespace SaaSGame.UI
             Put($"{s.GetInt("hour", 0) % 24:D2}:00   {s.GetDouble("temp", 22.0):F1} °C   {Tx("Isı / soğutma", "Heat / cooling")} {HostRoom.Heat(s):F1} / {HostRoom.Cooling(s):F1}", 16, 80, 465, 30, 18, MenuStyle071.Lime, p);
 
             var y = 118;
-            foreach (var kv in HostRoom.Hosts)
+            foreach (var kv in HostRoom.HOSTS)
             {
                 var host = kv.Key;
-                var cap = kv.Value;
+                var cap = kv.Value is Dictionary<string, object> hd ? hd.GetList("capacity") : new List<object>();
                 var u = HostRoom.Usage(s, host, s.GetInt("hour", 0));
                 var active = host == "annex" || s.GetBool("rack", false);
                 var line = active
@@ -195,7 +195,7 @@ namespace SaaSGame.UI
             {
                 y += 39;
                 var key = entry.Item1;
-                var price = HostRoom.Price.TryGetValue(key, out var pr) ? pr : 0;
+                var price = HostRoom.PRICE.GetInt(key, 0);
                 Btn(key, $"{entry.Item2}   ${price}", () => Ha(key), 16, y, 259, 34, false, p);
                 var why = HostRoom.Reason(s, key, Sim.Cash);
                 Put(why != "" ? Word(why) : Tx("Yer uygun", "Space available"), 282, y, 207, 34, 15, MenuStyle071.Muted, p);

@@ -233,7 +233,7 @@ namespace SaaSGame.Office
 
             if (sun != null)
             {
-                var id = sun.GetInstanceID();
+                var id = sun.GetEntityId().GetHashCode();
                 if (updateSunBase || !BaseColors.ContainsKey(id))
                 {
                     BaseColors[id] = sun.color;
@@ -246,7 +246,7 @@ namespace SaaSGame.Office
             foreach (var lamp in new[] { deskAccent, rackAccent })
             {
                 if (lamp == null) continue;
-                var id = lamp.GetInstanceID();
+                var id = lamp.GetEntityId().GetHashCode();
                 if (!BaseColors.ContainsKey(id))
                 {
                     BaseColors[id] = lamp.color;
@@ -278,7 +278,7 @@ namespace SaaSGame.Office
 
                     if (isTeam && child.name.StartsWith("FloorTile_") && teamColors.Count > 0)
                     {
-                        var id = child.GetInstanceID();
+                        var id = child.GetEntityId().GetHashCode();
                         if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
                         var idx = 0;
                         var parts = child.name.Split('_');
@@ -291,7 +291,7 @@ namespace SaaSGame.Office
                     }
                     else if (renderer.sharedMaterial != null)
                     {
-                        var id = child.GetInstanceID();
+                        var id = child.GetEntityId().GetHashCode();
                         if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
                         var baseC = BaseColors[id];
                         var lum = 0.2126f * baseC.r + 0.7152f * baseC.g + 0.0722f * baseC.b;
@@ -324,7 +324,7 @@ namespace SaaSGame.Office
                     if (renderer == null) continue;
                     if (child.name.StartsWith("PlotTile_"))
                     {
-                        var id = child.GetInstanceID();
+                        var id = child.GetEntityId().GetHashCode();
                         var ci = Math.Abs(id) % tileColors.Count;
                         var mat = renderer.material;
                         mat.color = ParseHex(tileColors[ci]?.ToString() ?? "#566577", mat.color);

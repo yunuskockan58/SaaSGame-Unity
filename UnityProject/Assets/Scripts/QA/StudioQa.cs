@@ -44,7 +44,7 @@ namespace SaaSGame.QA
                 {
                     if (kv.Value is not Dictionary<string, object> item) continue;
                     var fp = StudioLayout.Footprint(item);
-                    if (cell.X >= fp.x && cell.X < fp.x + fp.width && cell.Y >= fp.y && cell.Y < fp.y + fp.height)
+                    if (cell.X >= fp.Position.X && cell.X < fp.End.X && cell.Y >= fp.Position.Y && cell.Y < fp.End.Y)
                     {
                         found = kv.Key;
                         break;

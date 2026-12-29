@@ -97,7 +97,7 @@ namespace SaaSGame.QA
             var dir = Path.Combine(Application.dataPath, "..", "inceleme", versionDir);
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, $"{tag}-{k}.png");
-            ScreenCapture.CaptureScreenshot(path);
+            UnityEngine.ScreenCapture.CaptureScreenshot(path);
             Debug.Log($"MENU_CAPTURE {path} {Screen.width}x{Screen.height}");
         }
 

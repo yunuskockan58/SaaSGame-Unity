@@ -43,7 +43,7 @@ namespace SaaSGame.UI
 
             var fp = StudioLayout.Footprint(item);
             var r = StudioLayout.ServerRoomEnclosing(d, fp);
-            bool isolated = r.width > 0 && r.height > 0;
+            bool isolated = r.Size.X > 0 && r.Size.Y > 0;
             var rm = isolated ? new Dictionary<string, object>() : StudioLayout.RoomEnclosing(d, fp);
             bool inOfficeRoom = !isolated && rm.Count > 0;
             bool isRack = item.GetString("kind", "") == "rack";
@@ -56,11 +56,11 @@ namespace SaaSGame.UI
             panel.name = "PhysicalPlantInspector";
 
             string location;
-            if (isolated) location = $"{sc.Tx("İZOLE SİSTEM ODASI", "ISOLATED SERVER ROOM")}  ·  {r.width} × {r.height}";
+            if (isolated) location = $"{sc.Tx("İZOLE SİSTEM ODASI", "ISOLATED SERVER ROOM")}  ·  {r.Size.X} × {r.Size.Y}";
             else if (inOfficeRoom)
             {
                 var rmRect = StudioLayout.Rect(rm.GetList("rect"));
-                location = $"{sc.Tx("OFİS ODASI (YALITIMSIZ)", "OFFICE ROOM (UNINSULATED)")}  ·  {rmRect.width} × {rmRect.height}";
+                location = $"{sc.Tx("OFİS ODASI (YALITIMSIZ)", "OFFICE ROOM (UNINSULATED)")}  ·  {rmRect.Size.X} × {rmRect.Size.Y}";
             }
             else location = sc.Tx("AÇIK OFİS · DUVAR YOK", "OPEN OFFICE · NO WALLS");
 

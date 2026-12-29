@@ -68,7 +68,7 @@ namespace SaaSGame.UI
             var off = sc.Sim.State.GetDict("office");
             string job = off.GetString("job", "");
             return sc.Sim.Phase == 8
-                && sc.Sim.TimeScale > 0
+                && off.GetInt("speed", 1) > 0
                 && !off.ContainsKey("night")
                 && (job == "" || job == "feature")
                 && off.GetDouble("minute", 0) < OfficeClock.CloseFor(sc.Sim.State);

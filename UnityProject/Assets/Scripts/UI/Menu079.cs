@@ -122,7 +122,7 @@ namespace SaaSGame.UI
         public void ContinuedPage()
         {
             var s = Sim.Continued;
-            var cfg = OpenCompany.Cfg();
+            var cfg = OpenCompany.Cfg;
             var p = MenuStyle071.Surface(Paper, 21, 16, 829, 680, new Color(0.07f, 0.16f, 0.20f, 0.96f));
             Put(Tx("ŞİRKET / SERBEST DÖNEM", "COMPANY / OPEN OPERATIONS"), 17, 8, 790, 28, 15, MenuStyle071.Gold, p);
             Put($"{Tx("Açık şirket", "Open company")}   ${Sim.Cash}", 17, 37, 792, 45, 30, MenuStyle071.Ink, p);
@@ -165,7 +165,7 @@ namespace SaaSGame.UI
             {
                 var handoff = Put(Tx("Müşteri hizmeti teknik işletimde.\nAbonelik ikinci kez faturalandırılmaz.", "Customer service moved to operations.\nSubscriptions are not billed twice."), 17, 237, 380, 78, 18, MenuStyle071.Muted, p);
                 handoff.name = "ContinuationHandoffNote";
-                handoff.enableWordWrapping = true;
+                handoff.textWrappingMode = TextWrappingModes.Normal;
             }
             Cb("IdleHour", Tx("1 saat bekle", "Advance one hour"), "idle", 421, 241, 391, p);
             Cb("ClosePeriod", Tx("Dönem hesabını kapat", "Settle the period"), "close", 421, 289, 391, p);

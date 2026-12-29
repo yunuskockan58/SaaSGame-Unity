@@ -57,7 +57,7 @@ namespace SaaSGame.UI
                 case "mentor":
                 {
                     int count = 0;
-                    foreach (var j in crew.NearbyMentors)
+                    foreach (var j in crew.NearbyMentors.Keys)
                     {
                         if (working && crew.MentorFor(j) == i && !string.IsNullOrEmpty(crew.ProjectedTask(sc.Sim, j)))
                             count++;

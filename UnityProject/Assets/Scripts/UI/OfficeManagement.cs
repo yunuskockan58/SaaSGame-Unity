@@ -448,10 +448,10 @@ namespace SaaSGame.UI
                 var info = sc.BridgeStageCopy();
                 var bs = sc.Put(info.title, 22, 94, 112, 56, 12, ObsText, outer);
                 bs.name = "BridgeStage";
-                bs.enableWordWrapping = true;
+                bs.textWrappingMode = TextWrappingModes.Normal;
                 var bgLbl = sc.Put(info.goal, 22, 158, 112, 96, 11, ObsMuted, outer);
                 bgLbl.name = "BridgeGoal";
-                bgLbl.enableWordWrapping = true;
+                bgLbl.textWrappingMode = TextWrappingModes.Normal;
                 Hairline(outer, 151, 0, 1, 576);
                 Hairline(outer, 1100, 0, 1, 576);
             }

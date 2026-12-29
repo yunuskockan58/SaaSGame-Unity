@@ -999,7 +999,7 @@ namespace SaaSGame.Office
                     var seat = ToUnity(seatSys);
                     if (IsFinite(seat))
                     {
-                        var face = ToUnity(StudioLayout.Ground(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f)) - seat;
+                        var face = ToUnity(StudioLayout.Ground(new System.Numerics.Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f))) - seat;
                         Seats[i] = seat;
                         Headings[i] = Mathf.Atan2(face.x, face.z);
                         Rates[i] = (float)(StudioLayout.Speed(d, id) * Members[i].GetDouble("rate", 1.0) * Fit[i].GetDouble("factor", 1.0));

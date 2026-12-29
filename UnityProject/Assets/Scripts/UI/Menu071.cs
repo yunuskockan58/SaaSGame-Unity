@@ -430,7 +430,7 @@ namespace SaaSGame.UI
             if (ConfirmAction == "new")
                 warning = Tx("Mevcut kayıt, yeni vardiyayı kaydedene kadar korunur.", "Your existing save is kept until you save the new shift.");
             var wl = Put(warning, 30, 90, 506, 62, 17, MenuStyle071.Muted, card);
-            wl.enableWordWrapping = true;
+            wl.textWrappingMode = TextWrappingModes.Normal;
             Btn("Cancel", Tx("Vazgeç", "Cancel"), () => ConfirmAsk(""), 30, 185, 232, 46, true, card);
             Btn("Confirm", Tx("Onayla", "Confirm"), ConfirmYes, 273, 185, 255, 46, false, card);
         }
@@ -470,7 +470,7 @@ namespace SaaSGame.UI
         {
             var label = Put(caption, 18, y, 205, h, px, color, side);
             label.name = id;
-            label.enableWordWrapping = true;
+            label.textWrappingMode = TextWrappingModes.Normal;
         }
 
         public virtual void CompanyPage()
@@ -555,7 +555,7 @@ namespace SaaSGame.UI
         {
             var label = UiHelpers.CreateLabel("Body", outRoot, t, px);
             label.color = col ?? MenuStyle071.Muted;
-            label.enableWordWrapping = true;
+            label.textWrappingMode = TextWrappingModes.Normal;
             return label;
         }
 

@@ -295,8 +295,10 @@ namespace SaaSGame.Core.Office
                         var glassBonus = b.GetInt("glass_bonus_prestige", 0);
                         if (glassBonus > 0 && kind == "meeting" && layoutCls != null)
                         {
-                            var f = (layoutCls as dynamic).Footprint(item);
-                            if (InGlassEnclosedRoom(d, f, layoutCls))
+                            var fpMethod = (layoutCls as Type)?.GetMethod("Footprint") ?? layoutCls.GetType().GetMethod("Footprint");
+                            var fpTarget = layoutCls is Type ? null : layoutCls;
+                            var rawF = fpMethod?.Invoke(fpTarget, new object[] { item });
+                            if (rawF is Rect2i f && InGlassEnclosedRoom(d, f, layoutCls))
                             {
                                 prestigeBonus += glassBonus;
                             }

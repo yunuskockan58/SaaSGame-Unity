@@ -287,7 +287,7 @@ namespace SaaSGame.Core.Sim
             return late == Late(d);
         }
 
-        private static double ProjectSize(Dictionary<string, object> s)
+        public static double ProjectSize(Dictionary<string, object> s)
         {
             string job = s.GetDict("office").GetString("job", "");
             return job switch
@@ -299,14 +299,14 @@ namespace SaaSGame.Core.Sim
             };
         }
 
-        private static List<int> Edges(Dictionary<string, object> s)
+        public static List<int> Edges(Dictionary<string, object> s)
         {
             return s.GetDict("office").GetString("job", "") == "contract"
                 ? ContractBoard.Edges(ContractBoard.Active(s).GetString("profile", ""))
                 : StageEnd;
         }
 
-        private static int Stage(double done, double size, List<int> ends = null)
+        public static int Stage(double done, double size, List<int> ends = null)
         {
             ends ??= StageEnd;
             for (int i = 0; i < ends.Count - 1; i++)

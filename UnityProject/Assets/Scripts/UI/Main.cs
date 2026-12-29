@@ -388,7 +388,7 @@ namespace SaaSGame.UI
             if (Panel == null) return;
             var label = UiHelpers.CreateLabel("Line", Panel, DisplayText.Dollars(t), size);
             label.color = tint ?? MenuStyle071.Hex("#e8eae6");
-            label.enableWordWrapping = true;
+            label.textWrappingMode = TextWrappingModes.Normal;
         }
 
         public virtual void Action(string t, Action f, bool disabled = false)
@@ -600,7 +600,7 @@ namespace SaaSGame.UI
         private IEnumerator CaptureRoutine()
         {
             yield return new WaitForSeconds(1.0f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(AutoCapture, "01-gunduz-izometrik.png"));
+            UnityEngine.ScreenCapture.CaptureScreenshot(Path.Combine(AutoCapture, "01-gunduz-izometrik.png"));
             yield return new WaitForSeconds(0.5f);
             Application.Quit(0);
         }
