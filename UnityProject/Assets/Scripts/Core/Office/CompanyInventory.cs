@@ -28,10 +28,14 @@ namespace SaaSGame.Core.Office
             return _PlayerId(id) && pool.ContainsKey(id) && Tradable.Contains(pool[id].GetString("kind", ""));
         }
 
+        public static bool PlayerId(string id) => _PlayerId(id);
+
         private static bool _PlayerId(string id)
         {
             return id.Length >= 2 && id.StartsWith("i") && int.TryParse(id.Substring(1), out int num) && num > 0 && id == $"i{num}";
         }
+
+        public static bool IntOk(object v, int lo, int hi) => _IntOk(v, lo, hi);
 
         private static bool _IntOk(object v, int lo, int hi)
         {
@@ -224,6 +228,8 @@ namespace SaaSGame.Core.Office
             }
             return true;
         }
+
+        public static void Credit(Dictionary<string, object> sim, string id, double minutes) => _Credit(sim, id, minutes);
 
         private static void _Credit(Dictionary<string, object> sim, string id, double minutes)
         {
