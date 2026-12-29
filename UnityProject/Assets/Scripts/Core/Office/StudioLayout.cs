@@ -356,6 +356,8 @@ namespace SaaSGame.Core.Office
             return FreeformWalls.ServerRoomEnclosing(d, f, typeof(StudioLayout));
         }
 
+        public static bool IsRoomRectShape(object a) => _RoomRectShape(a);
+
         private static bool _RoomRectShape(object a)
         {
             if (!(a is List<object>) || ((List<object>)a).Count != 4)
@@ -1031,6 +1033,8 @@ namespace SaaSGame.Core.Office
         {
             return (v is int || v is double) && (double)v >= 0 && (double)v <= limit && (int)(double)v == (double)v;
         }
+
+        public static bool IsShape(object a, int n) => Shape(a, n);
 
         private static bool Shape(object a, int n)
         {
