@@ -4,7 +4,7 @@ using TMPro;
 
 namespace SaaSGame.Adapters
 {
-    /// <summary>Helper wrappers replacing common Godot Control / Label / Button / Panel creation.</summary>
+    /// <summary>Helper wrappers for creating Unity UI panels, labels, and buttons.</summary>
     public static class UiHelpers
     {
         public static RectTransform CreatePanel(string name, Transform parent, Color bgColor)

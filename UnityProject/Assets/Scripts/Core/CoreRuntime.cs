@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace SaaSGame.Core
 {
-    /// <summary>Godot Vector2i replacement (UnityEngine-free).</summary>
+    /// <summary>Engine-agnostic 2D integer vector.</summary>
     public struct Int2 : IEquatable<Int2>
     {
         public int X;
@@ -36,7 +36,7 @@ namespace SaaSGame.Core
         public static bool operator !=(Int2 a, Int2 b) => !a.Equals(b);
     }
 
-    /// <summary>Godot Vector3i replacement (UnityEngine-free).</summary>
+    /// <summary>Engine-agnostic 3D integer vector.</summary>
     public struct Int3 : IEquatable<Int3>
     {
         public int X;
@@ -64,7 +64,7 @@ namespace SaaSGame.Core
         public static bool operator !=(Int3 a, Int3 b) => !a.Equals(b);
     }
 
-    /// <summary>Godot Color replacement (UnityEngine-free).</summary>
+    /// <summary>Engine-agnostic RGBA color.</summary>
     public readonly struct ColorRgba : IEquatable<ColorRgba>
     {
         public readonly float R;
@@ -86,7 +86,7 @@ namespace SaaSGame.Core
         public override string ToString() => $"({R}, {G}, {B}, {A})";
     }
 
-    /// <summary>Godot print / push_warning / push_error adapter for Core.</summary>
+    /// <summary>Logging adapter for Core.</summary>
     public static class LogAdapter
     {
         public static Action<string> InfoSink = Console.WriteLine;
@@ -98,7 +98,7 @@ namespace SaaSGame.Core
         public static void Error(string message) => ErrorSink?.Invoke(message);
     }
 
-    /// <summary>Seedable RNG matching Godot randf / randi_range semantics.</summary>
+    /// <summary>Seedable RNG with deterministic float/int range helpers.</summary>
     public class SeededRandom
     {
         private Random _rng;
@@ -115,7 +115,7 @@ namespace SaaSGame.Core
         public int RandiRange(int minInclusive, int maxInclusive) => _rng.Next(minInclusive, maxInclusive + 1);
     }
 
-    /// <summary>JSON utility replacing Godot JSON.parse_string / JSON.stringify.</summary>
+    /// <summary>JSON utility for parsing and serializing dictionaries/lists.</summary>
     public static class JsonHelper
     {
         public static string ReadDataFile(string relativePath)
@@ -180,7 +180,7 @@ namespace SaaSGame.Core
         }
     }
 
-    /// <summary>Numeric helpers replacing Godot global math functions.</summary>
+    /// <summary>Numeric math helper functions for Core.</summary>
     public static class MathHelpers
     {
         public static double Clamp(double value, double min, double max) => Math.Clamp(value, min, max);
@@ -231,7 +231,7 @@ namespace SaaSGame.Core
         public static bool operator !=(Vector2Int a, Vector2Int b) => !a.Equals(b);
     }
 
-    /// <summary>Godot Rect2i replacement (UnityEngine-free).</summary>
+    /// <summary>Engine-agnostic 2D integer rectangle.</summary>
     public struct Rect2i : IEquatable<Rect2i>
     {
         public Int2 Position;
@@ -307,7 +307,7 @@ namespace SaaSGame.Core
         OnlyIfNoObstacles = 3,
     }
 
-    /// <summary>UnityEngine-free Godot AStarGrid2D replacement (4-way/8-way grid A*).</summary>
+    /// <summary>Engine-agnostic 4-way/8-way grid A* pathfinder.</summary>
     public class AStarGrid2D
     {
         public Rect2i Region { get; set; }
@@ -428,7 +428,7 @@ namespace SaaSGame.Core
         }
     }
 
-    /// <summary>Vector extensions matching Godot methods on System.Numerics vectors.</summary>
+    /// <summary>Vector helper extensions on System.Numerics vectors.</summary>
     public static class VectorExtensions
     {
         public static bool IsFinite(this System.Numerics.Vector3 v)
@@ -453,7 +453,7 @@ namespace SaaSGame.Core
         void RecordCash(string category, double amount);
     }
 
-    /// <summary>GDScript Dictionary.get(key, default) and safe typed accessors.</summary>
+    /// <summary>Dictionary safe typed accessor extensions.</summary>
     public static class DictExtensions
     {
         public static object GetOrDefault(this Dictionary<string, object> dict, string key, object defaultValue = null)

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SaaSGame.Adapters
 {
-    /// <summary>Helper wrappers replacing common Godot Node3D / StandardMaterial3D operations.</summary>
+    /// <summary>Helper wrappers for creating Unity GameObjects, materials, and primitives.</summary>
     public static class NodeHelpers
     {
         public static GameObject CreateNode3D(string name, Transform parent = null)

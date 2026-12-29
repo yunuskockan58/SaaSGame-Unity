@@ -98,8 +98,8 @@ namespace SaaSGame.Core.Sim
                 ((List<object>)record["crew_used"]).Clear();
         }
 
-        // JSON has only one numeric type. Godot compares nested containers strictly,
-        // so replay must compare values recursively without weakening shape checks.
+        // JSON has only one numeric type; compare nested containers strictly
+        // and recursively without weakening shape checks.
         public static bool Equal(object a, object b)
         {
             if (a is int || a is long || a is float || a is double)
