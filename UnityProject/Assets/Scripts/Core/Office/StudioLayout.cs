@@ -33,14 +33,14 @@ namespace SaaSGame.Core.Office
         public static Dictionary<string, object> Draft(Dictionary<string, object> source)
         {
             var copy = new Dictionary<string, object>(source);
-            copy["items"] = new Dictionary<string, object>((Dictionary<string, object>)source["items"]);
+            copy["items"] = DeepCopyDict((Dictionary<string, object>)source["items"]);
             copy["log"] = new List<object>((List<object>)source["log"]);
 
             foreach (var key in new List<string> { "depot", "asset_meta", "templates", "desk_slots", "rooms", "walls", "floors" })
             {
-                if (source.ContainsKey(key))
+                if (source.ContainsKey(key) && source[key] is Dictionary<string, object> sub)
                 {
-                    copy[key] = new Dictionary<string, object>((Dictionary<string, object>)source[key]);
+                    copy[key] = DeepCopyDict(sub);
                 }
             }
 
@@ -75,7 +75,7 @@ namespace SaaSGame.Core.Office
 
         public static Vector2Int Two(List<object> a)
         {
-            return new Vector2Int((int)(double)a[0], (int)(double)a[1]);
+            return new Vector2Int(Convert.ToInt32(a[0]), Convert.ToInt32(a[1]));
         }
 
         public static RectInt Rect(List<object> a)
@@ -367,7 +367,7 @@ namespace SaaSGame.Core.Office
             for (int i = 0; i < 2; i++)
             {
                 var v = ((List<object>)a)[i];
-                if (!(v is int || v is double) || !double.IsFinite((double)v) || (int)(double)v != (double)v || Math.Abs((int)(double)v) > 64)
+                if (!(v is int || v is long || v is float || v is double) || !double.IsFinite(Convert.ToDouble(v)) || Math.Floor(Convert.ToDouble(v)) != Convert.ToDouble(v) || Math.Abs(Convert.ToInt32(v)) > 64)
                 {
                     return false;
                 }
@@ -375,7 +375,7 @@ namespace SaaSGame.Core.Office
             for (int i = 2; i < 4; i++)
             {
                 var v = ((List<object>)a)[i];
-                if (!(v is int || v is double) || !double.IsFinite((double)v) || (int)(double)v != (double)v || (int)(double)v < 1 || (int)(double)v > 64)
+                if (!(v is int || v is long || v is float || v is double) || !double.IsFinite(Convert.ToDouble(v)) || Math.Floor(Convert.ToDouble(v)) != Convert.ToDouble(v) || Convert.ToInt32(v) < 1 || Convert.ToInt32(v) > 64)
                 {
                     return false;
                 }
@@ -603,7 +603,7 @@ namespace SaaSGame.Core.Office
                     cells.Add(new Vector2Int(x, y));
                 }
             }
-            var start = new Vector2Int((int)(double)spec[1], (int)(double)spec[2]);
+            var start = new Vector2Int(Convert.ToInt32(spec[1]), Convert.ToInt32(spec[2]));
             cells.Sort((a, b) =>
             {
                 var da = a.DistanceSquaredTo(start);
@@ -636,15 +636,15 @@ namespace SaaSGame.Core.Office
             }
             if (a.GetString("op", "") == "upgrade_desk")
             {
-                var t = (int)(double)d.GetDict("items").GetOrDefault(a.GetString("id", ""), new Dictionary<string, object>()).GetDouble("tier", 0);
+                var t = Convert.ToInt32(d.GetDict("items").GetOrDefault(a.GetString("id", ""), new Dictionary<string, object>()).GetDouble("tier", 0));
                 return t >= 0 && t < 2 ? Price("desk", t + 1) - Price("desk", t) : 0;
             }
             if (a.GetString("op", "") == "put")
             {
-                var total = Price(a.GetString("kind", ""), (int)(double)a.GetOrDefault("tier", 0)) + (a.ContainsKey("pc_tier") ? Price("pc", (int)(double)a["pc_tier"]) : 0);
+                var total = Price(a.GetString("kind", ""), Convert.ToInt32(a.GetOrDefault("tier", 0))) + (a.ContainsKey("pc_tier") ? Price("pc", Convert.ToInt32(a["pc_tier"])) : 0);
                 foreach (var part in a.GetDict("parts"))
                 {
-                    total += Price(part.Key, (int)(double)part.Value);
+                    total += Price(part.Key, Convert.ToInt32(part.Value));
                 }
                 return total;
             }
@@ -652,19 +652,19 @@ namespace SaaSGame.Core.Office
             {
                 var q = Rect(a.GetList("rect"));
                 var old = Rect(d.GetList("room"));
-                return Math.Max(0, (q.Size.X + q.Size.Y - old.Size.X - old.Size.Y) * 2 * (int)(double)C.GetDict("room")["wall"]) + (d.GetList("room").Count > 0 ? 0 : (int)(double)C.GetDict("room")["door"]);
+                return Math.Max(0, (q.Size.X + q.Size.Y - old.Size.X - old.Size.Y) * 2 * Convert.ToInt32(C.GetDict("room")["wall"])) + (d.GetList("room").Count > 0 ? 0 : Convert.ToInt32(C.GetDict("room")["door"]));
             }
             if (a.GetString("op", "") == "add_room")
             {
                 var q = Rect(a.GetList("rect"));
-                return (q.Size.X + q.Size.Y) * 2 * (int)(double)C.GetDict("room")["wall"] + (int)(double)C.GetDict("room")["door"];
+                return (q.Size.X + q.Size.Y) * 2 * Convert.ToInt32(C.GetDict("room")["wall"]) + Convert.ToInt32(C.GetDict("room")["door"]);
             }
             if (a.GetString("op", "") == "resize_room")
             {
                 var cur = RoomById(d, a.GetString("id", ""));
                 var old = Rect(cur.GetList("rect"));
                 var q = Rect(a.GetList("rect"));
-                return Math.Max(0, (q.Size.X + q.Size.Y - old.Size.X - old.Size.Y) * 2 * (int)(double)C.GetDict("room")["wall"]);
+                return Math.Max(0, (q.Size.X + q.Size.Y - old.Size.X - old.Size.Y) * 2 * Convert.ToInt32(C.GetDict("room")["wall"]));
             }
             if (a.GetString("op", "") == "remove_room")
             {
@@ -681,10 +681,10 @@ namespace SaaSGame.Core.Office
                 if (a.ContainsKey("type"))
                 {
                     var wtype = a.GetString("type", "");
-                    var newCost = (int)(double)FreeformWalls.WallSpec(wtype).GetOrDefault("cost", C.GetDict("room")["wall"]);
+                    var newCost = Convert.ToInt32(FreeformWalls.WallSpec(wtype).GetOrDefault("cost", C.GetDict("room")["wall"]));
                     if (existing != null)
                     {
-                        var oldCost = (int)(double)FreeformWalls.WallSpec(FreeformWalls.WallTypeFor(existing)).GetOrDefault("cost", C.GetDict("room")["wall"]);
+                        var oldCost = Convert.ToInt32(FreeformWalls.WallSpec(FreeformWalls.WallTypeFor(existing)).GetOrDefault("cost", C.GetDict("room")["wall"]));
                         return Math.Max(0, newCost - oldCost);
                     }
                     return newCost;
@@ -693,7 +693,7 @@ namespace SaaSGame.Core.Office
                 {
                     return 0;
                 }
-                return (int)(double)C.GetDict("room")["wall"];
+                return Convert.ToInt32(C.GetDict("room")["wall"]);
             }
             if (a.GetString("op", "") == "add_walls")
             {
@@ -706,7 +706,7 @@ namespace SaaSGame.Core.Office
                 var totalW = 0;
                 var hasT = a.ContainsKey("type");
                 var wtypeB = a.GetString("type", "");
-                var newCostB = hasT ? (int)(double)FreeformWalls.WallSpec(wtypeB).GetOrDefault("cost", C.GetDict("room")["wall"]) : (int)(double)C.GetDict("room")["wall"];
+                var newCostB = hasT ? Convert.ToInt32(FreeformWalls.WallSpec(wtypeB).GetOrDefault("cost", C.GetDict("room")["wall"])) : Convert.ToInt32(C.GetDict("room")["wall"]);
                 var wallsD = d.GetDict("walls") ?? new Dictionary<string, object>();
                 foreach (var rawE in rawEdges)
                 {
@@ -725,7 +725,7 @@ namespace SaaSGame.Core.Office
                             {
                                 continue;
                             }
-                            var oldCostB = (int)(double)FreeformWalls.WallSpec(FreeformWalls.WallTypeFor(ex)).GetOrDefault("cost", C.GetDict("room")["wall"]);
+                            var oldCostB = Convert.ToInt32(FreeformWalls.WallSpec(FreeformWalls.WallTypeFor(ex)).GetOrDefault("cost", C.GetDict("room")["wall"]));
                             totalW += Math.Max(0, newCostB - oldCostB);
                         }
                         else
@@ -757,17 +757,17 @@ namespace SaaSGame.Core.Office
                     if (a.ContainsKey("door_type"))
                     {
                         var dt = a.GetString("door_type", "");
-                        var newDCost = (int)(double)FreeformWalls.DoorSpec(dt).GetOrDefault("cost", C.GetDict("room")["door"]);
+                        var newDCost = Convert.ToInt32(FreeformWalls.DoorSpec(dt).GetOrDefault("cost", C.GetDict("room")["door"]));
                         if (!(bool)existing.GetOrDefault("door", false))
                         {
                             return newDCost;
                         }
-                        var oldDCost = (int)(double)FreeformWalls.DoorSpec(FreeformWalls.DoorTypeFor(existing)).GetOrDefault("cost", C.GetDict("room")["door"]);
+                        var oldDCost = Convert.ToInt32(FreeformWalls.DoorSpec(FreeformWalls.DoorTypeFor(existing)).GetOrDefault("cost", C.GetDict("room")["door"]));
                         return Math.Max(0, newDCost - oldDCost);
                     }
                     if (!(bool)existing.GetOrDefault("door", false))
                     {
-                        return (int)(double)C.GetDict("room")["door"];
+                        return Convert.ToInt32(C.GetDict("room")["door"]);
                     }
                 }
                 return 0;
@@ -799,7 +799,7 @@ namespace SaaSGame.Core.Office
                 {
                     return 0;
                 }
-                var unitCost = (int)(double)fspec.GetOrDefault("cost", 0);
+                var unitCost = Convert.ToInt32(fspec.GetOrDefault("cost", 0));
                 var seenF = new Dictionary<string, bool>();
                 var totalF = 0;
                 var rawCells = a.GetList("cells");
@@ -826,7 +826,7 @@ namespace SaaSGame.Core.Office
                         var refund = 0;
                         if (curFid != "")
                         {
-                            refund = (int)(double)FloorTiles.Spec(curFid).GetOrDefault("cost", 0) / 2;
+                            refund = Convert.ToInt32(FloorTiles.Spec(curFid).GetOrDefault("cost", 0)) / 2;
                         }
                         totalF += unitCost - refund;
                     }
@@ -859,7 +859,7 @@ namespace SaaSGame.Core.Office
                     if (curFid != "")
                     {
                         var curSpec = FloorTiles.Spec(curFid);
-                        refundR += (int)(double)curSpec.GetOrDefault("cost", 0) / 2;
+                        refundR += Convert.ToInt32(curSpec.GetOrDefault("cost", 0)) / 2;
                     }
                 }
                 return -refundR;
@@ -871,7 +871,7 @@ namespace SaaSGame.Core.Office
                 {
                     return 0;
                 }
-                return -(int)(double)bd.GetOrDefault("refund", 0);
+                return -Convert.ToInt32(bd.GetOrDefault("refund", 0));
             }
             return 0;
         }
@@ -936,7 +936,7 @@ namespace SaaSGame.Core.Office
                 if (curFid != "")
                 {
                     floorsOut.Add(new List<object> { cc.X, cc.Y });
-                    refund += (int)(double)FloorTiles.Spec(curFid).GetOrDefault("cost", 0) / 2;
+                    refund += Convert.ToInt32(FloorTiles.Spec(curFid).GetOrDefault("cost", 0)) / 2;
                 }
             }
             var itemsOut = new List<string>();
@@ -997,7 +997,7 @@ namespace SaaSGame.Core.Office
                         }
                     }
                 }
-                refund += Price(it.GetString("kind", ""), (int)(double)it.GetOrDefault("tier", 0)) / 2;
+                refund += Price(it.GetString("kind", ""), Convert.ToInt32(it.GetOrDefault("tier", 0))) / 2;
             }
             if (wallsOut.Count == 0 && floorsOut.Count == 0 && itemsOut.Count == 0)
             {
@@ -1021,7 +1021,7 @@ namespace SaaSGame.Core.Office
             }
             foreach (var n in (List<object>)v)
             {
-                if (!(n is int || n is double) || !double.IsFinite((double)n) || (int)(double)n != (double)n || Math.Abs((int)(double)n) > 64)
+                if (!(n is int || n is long || n is float || n is double) || !double.IsFinite(Convert.ToDouble(n)) || Math.Floor(Convert.ToDouble(n)) != Convert.ToDouble(n) || Math.Abs(Convert.ToInt32(n)) > 64)
                 {
                     return false;
                 }
@@ -1031,7 +1031,9 @@ namespace SaaSGame.Core.Office
 
         public static bool Integer(object v, int limit)
         {
-            return (v is int || v is double) && (double)v >= 0 && (double)v <= limit && (int)(double)v == (double)v;
+            if (v is not (int or long or float or double)) return false;
+            var d = Convert.ToDouble(v);
+            return double.IsFinite(d) && d >= 0 && d <= limit && Math.Floor(d) == d;
         }
 
         public static bool IsShape(object a, int n) => Shape(a, n);
@@ -1223,7 +1225,7 @@ namespace SaaSGame.Core.Office
             {
                 if (ACCESSORIES.Contains(item.GetString("kind", "")) && item.GetString("desk", "") == id)
                 {
-                    result[item.GetString("kind", "")] = (int)(double)item.GetOrDefault("tier", 0);
+                    result[item.GetString("kind", "")] = Convert.ToInt32(item.GetOrDefault("tier", 0));
                 }
             }
             return result;
@@ -1231,7 +1233,7 @@ namespace SaaSGame.Core.Office
 
         public static int SeatTier(Dictionary<string, object> d, string id)
         {
-            return MathHelpers.Clampi(Math.Max((int)(double)((Dictionary<string, object>)d["items"])[id].GetOrDefault("tier", 0), (int)(double)Component(d, id, "chair").GetOrDefault("tier", 0)), 0, 2);
+            return MathHelpers.Clampi(Math.Max(Convert.ToInt32(((Dictionary<string, object>)d["items"])[id].GetOrDefault("tier", 0)), Convert.ToInt32(Component(d, id, "chair").GetOrDefault("tier", 0))), 0, 2);
         }
 
         public static double Speed(Dictionary<string, object> d, string id)
@@ -1241,7 +1243,7 @@ namespace SaaSGame.Core.Office
             {
                 return 1.0;
             }
-            return Rate("desk", (int)(double)((Dictionary<string, object>)d["items"])[id].GetOrDefault("tier", 0)) * Rate("pc", (int)(double)pc.GetOrDefault("tier", 0));
+            return Rate("desk", Convert.ToInt32(((Dictionary<string, object>)d["items"])[id].GetOrDefault("tier", 0))) * Rate("pc", Convert.ToInt32(pc.GetOrDefault("tier", 0)));
         }
 
         public static string Reason(Dictionary<string, object> d, Dictionary<string, object> a, int cash)
@@ -1251,7 +1253,7 @@ namespace SaaSGame.Core.Office
             {
                 return "layout_limit";
             }
-            if (a.ContainsKey("freeform") && (!Integer(a["freeform"], 1) || (int)(double)a["freeform"] != 1 || !new List<string> { "room", "put", "move", "install" }.Contains(op)))
+            if (a.ContainsKey("freeform") && (!Integer(a["freeform"], 1) || Convert.ToInt32(a["freeform"]) != 1 || !new List<string> { "room", "put", "move", "install" }.Contains(op)))
             {
                 return "unknown";
             }
@@ -1271,7 +1273,7 @@ namespace SaaSGame.Core.Office
                     return "unknown";
                 }
                 var at = a.GetList("at");
-                if (!(at is List<object>) || at.Count != 2 || !Integer(at[0], 15) || !(at[1] is int || at[1] is double) || !Integer(-(int)(double)at[1], 9))
+                if (!(at is List<object>) || at.Count != 2 || !Integer(at[0], 15) || !(at[1] is int || at[1] is long || at[1] is float || at[1] is double) || !Integer(-Convert.ToInt32(at[1]), 9))
                 {
                     return "bounds";
                 }

@@ -41,6 +41,7 @@ namespace SaaSGame.Core.Office
             if (p.Length != 8) return "unknown";
             for (int i = 1; i <= 7; i++)
             {
+                if (i == 2 || i == 3) continue;
                 if (!int.TryParse(p[i], out int num) || num < 0 || num > (i == 1 ? StudioLayout.MAX_LOG : 1200) || num.ToString() != p[i])
                     return "unknown";
             }

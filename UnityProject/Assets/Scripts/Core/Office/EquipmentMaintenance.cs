@@ -448,7 +448,7 @@ namespace SaaSGame.Core.Office
             var done = 0;
             foreach (var q in targets)
             {
-                var r = Perform(sim, q.GetString("id"));
+                var r = Perform(sim, q.GetString("id"), host);
                 if (r.GetBool("ok", false))
                 {
                     paid += r.GetInt("cost", 0);

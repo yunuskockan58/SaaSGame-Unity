@@ -90,23 +90,7 @@ namespace SaaSGame.Core.Sim
             CloudDatacenter.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 
             // SaveSlots
-            SaveSlots.ChapterLoadInto = (sim, basePath, verifyManual) =>
-            {
-                var best = new Dictionary<string, object>();
-                for (int i = 0; i < 2; i++)
-                {
-                    var data = ChapterSave.ReadSlot(basePath, i, verifyManual);
-                    if (!data.IsEmpty() && data.GetInt("seq", 0) > best.GetInt("seq", 0))
-                        best = data;
-                }
-                if (best.IsEmpty()) return false;
-                var state = best.GetDict("state");
-                if (state.IsEmpty()) return false;
-                sim.Clear();
-                foreach (var kv in state)
-                    sim[kv.Key] = kv.Value;
-                return true;
-            };
+            SaveSlots.ChapterLoadInto = ChapterSave.LoadInto;
 
             // RecoveryOps
             RecoveryOps.VirtualLabVector = (id, kind) => VirtualLab.Vector(id, kind?.ToString() ?? "");

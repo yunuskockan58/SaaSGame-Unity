@@ -24,6 +24,7 @@ namespace SaaSGame.Core.Sim
         public static Func<Dictionary<string, object>, int> SimWageBalance = _ => 0;
         public static Func<Dictionary<string, object>, Dictionary<string, object>> SimLastSubscriptionReceipt = _ => new Dictionary<string, object>();
 
+        private static readonly object _catalogLock = new object();
         private static List<Dictionary<string, object>> _levels = new List<Dictionary<string, object>>();
 
         private static bool Whole(object v, int lo, int hi)
@@ -79,17 +80,22 @@ namespace SaaSGame.Core.Sim
 
         private static List<Dictionary<string, object>> Catalog()
         {
-            if (_levels.Count == 0 && File.Exists(Source))
+            lock (_catalogLock)
             {
-                var raw = JsonHelper.ParseDict(File.ReadAllText(Source));
-                if (!ValidCatalog(raw))
+                if (_levels.Count == 0 && File.Exists(Source))
                 {
-                    return new List<Dictionary<string, object>>();
+                    var raw = JsonHelper.ParseDict(File.ReadAllText(Source));
+                    if (!ValidCatalog(raw))
+                    {
+                        return new List<Dictionary<string, object>>();
+                    }
+                    var loaded = new List<Dictionary<string, object>>();
+                    foreach (var obj in raw.GetList("levels"))
+                        if (obj is Dictionary<string, object> d) loaded.Add(d);
+                    _levels = loaded;
                 }
-                foreach (var obj in raw.GetList("levels"))
-                    if (obj is Dictionary<string, object> d) _levels.Add(d);
+                return _levels;
             }
-            return _levels;
         }
 
         public static int CivilDay(Dictionary<string, object> s)

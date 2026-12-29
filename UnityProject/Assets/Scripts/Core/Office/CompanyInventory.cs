@@ -39,15 +39,9 @@ namespace SaaSGame.Core.Office
 
         private static bool _IntOk(object v, int lo, int hi)
         {
-            if (v is float f)
-            {
-                return f >= lo && f <= hi && f == Math.Floor(f);
-            }
-            if (v is int i)
-            {
-                return i >= lo && i <= hi;
-            }
-            return false;
+            if (v is not (int or long or float or double)) return false;
+            var d = Convert.ToDouble(v);
+            return double.IsFinite(d) && d >= lo && d <= hi && Math.Floor(d) == d;
         }
 
         private static readonly Dictionary<string, object> _OpenCatalog = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/open_company_catalog.json"));
@@ -368,7 +362,7 @@ namespace SaaSGame.Core.Office
             var age = Math.Max(0, today - m.GetInt("acquired_day", 0));
             var tech = Math.Min(60, (int)Math.Floor(age / 10.0));
             var healthBp = MathHelpers.Clampi(10000 - (int)Math.Floor(ticks * 100.0 / 1920.0), 0, 10000);
-            var dollars = (int)m.GetInt("purchase_price", 0) * 70 * healthBp * (100 - tech) / 100000000;
+            var dollars = (int)((long)m.GetInt("purchase_price", 0) * 70L * healthBp * (100 - tech) / 100000000L);
             return new Dictionary<string, object>
             {
                 { "kind", item.GetString("kind", "") },
@@ -384,7 +378,7 @@ namespace SaaSGame.Core.Office
 
         public static int Amount(Dictionary<string, object> d, Dictionary<string, object> a)
         {
-            if (Ops.Contains(a.GetString("op", "")))
+            if (a.GetString("op", "") == "stock" || a.GetString("op", "") == "event_stock")
             {
                 if (a.GetString("op", "") == "event_stock")
                 {
@@ -428,7 +422,7 @@ namespace SaaSGame.Core.Office
             if (e.GetString("kind", "") == "desk" && a.GetString("op", "") == "upgrade")
             {
                 var old = d.GetDict("items", new Dictionary<string, object>())[a.GetString("desk", "")] as Dictionary<string, object>;
-                e["pos"] = old.GetDict("pos", new Dictionary<string, object>()).Duplicate(true);
+                e["pos"] = new List<object>(old.GetList("pos"));
                 e["rot"] = old.GetInt("rot", 0);
                 e["desk"] = "";
                 if (old.ContainsKey("front_legacy"))
@@ -443,14 +437,14 @@ namespace SaaSGame.Core.Office
             else if (Mounted.Contains(e.GetString("kind", "")))
             {
                 var desk = d.GetDict("items", new Dictionary<string, object>())[a.GetString("desk", "")] as Dictionary<string, object>;
-                e["pos"] = desk.GetDict("pos", new Dictionary<string, object>()).Duplicate(true);
+                e["pos"] = new List<object>(desk.GetList("pos"));
                 e["rot"] = desk.GetInt("rot", 0);
                 e["desk"] = a.GetString("desk", "");
             }
             else
             {
                 e["pos"] = ((List<object>)a["pos"]).Duplicate(true);
-                e["rot"] = (int)a["rot"];
+                e["rot"] = Convert.ToInt32(a["rot"]);
                 e["desk"] = "";
             }
             if (new List<string> { "rack", "ac" }.Contains(e.GetString("kind", "")))
@@ -471,7 +465,7 @@ namespace SaaSGame.Core.Office
             {
                 return "unknown";
             }
-            if (Ops.Contains(a.GetString("op", "")))
+            if (a.GetString("op", "") == "stock" || a.GetString("op", "") == "event_stock")
             {
                 if (a.GetString("op", "") == "event_stock" && (a.GetString("kind", "") != "monitor" || a.GetInt("tier", 0) != 1))
                 {

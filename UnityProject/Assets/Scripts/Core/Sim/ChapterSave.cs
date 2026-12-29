@@ -260,6 +260,80 @@ namespace SaaSGame.Core.Sim
             return outer;
         }
 
+        public static bool LoadInto(Dictionary<string, object> obj, string basePath = DefaultPath, bool verifyManual = false)
+        {
+            if (obj == null) return false;
+            var a = ReadSlot(basePath, 0, verifyManual);
+            var b = ReadSlot(basePath, 1, verifyManual);
+            var best = a.GetInt("seq", 0) >= b.GetInt("seq", 0) ? a : b;
+            if (best.Count == 0) return false;
+            var s = best.GetDict("state");
+            if (s.Count == 0) return false;
+
+            FounderGuide.SetMode(obj, s.GetString("guide_mode", "expanded"));
+            obj["scenario"] = s.ContainsKey("scenario") ? s["scenario"] : new Dictionary<string, object>();
+            obj["ceo_policies"] = s.ContainsKey("ceo_policies") ? s["ceo_policies"] : new Dictionary<string, object>();
+            obj["subscribers"] = s.ContainsKey("subscribers") ? s["subscribers"] : new Dictionary<string, object>();
+            obj["company_events"] = s.ContainsKey("company_events") ? s["company_events"] : new Dictionary<string, object>();
+            obj["cash_days"] = s.ContainsKey("cash_days") ? s["cash_days"] : new Dictionary<string, object> { ["today"] = new Dictionary<string, object> { ["partial"] = true } };
+            obj["bank_loans"] = s.ContainsKey("bank_loans") ? s["bank_loans"] : new Dictionary<string, object>();
+            obj["product_studio"] = s.ContainsKey("product_studio") ? s["product_studio"] : new Dictionary<string, object>();
+            obj["vps_hosting"] = s.ContainsKey("vps_hosting") ? s["vps_hosting"] : new Dictionary<string, object>();
+            obj["modular_racks"] = s.ContainsKey("modular_racks") ? s["modular_racks"] : new Dictionary<string, object>();
+            obj["prepaid_contracts"] = s.ContainsKey("prepaid_contracts") ? s["prepaid_contracts"] : new Dictionary<string, object>();
+            obj["annual_fairs"] = s.ContainsKey("annual_fairs") ? s["annual_fairs"] : new Dictionary<string, object>();
+            obj["tech_evolution"] = s.ContainsKey("tech_evolution") ? s["tech_evolution"] : new Dictionary<string, object>();
+            obj["growth_history"] = s.ContainsKey("growth_history") ? s["growth_history"] : new List<object>();
+            obj["annual_report"] = s.ContainsKey("annual_report") ? s["annual_report"] : new Dictionary<string, object>();
+            obj["office_style"] = s.ContainsKey("office_style") ? s["office_style"] : new Dictionary<string, object>();
+            obj["macro_economy"] = s.ContainsKey("macro_economy") ? s["macro_economy"] : new Dictionary<string, object>();
+            obj["crisis_director"] = s.ContainsKey("crisis_director") ? s["crisis_director"] : new Dictionary<string, object>();
+            obj["insolvency"] = s.ContainsKey("insolvency") ? s["insolvency"] : new Dictionary<string, object>();
+            obj["staff_builds"] = s.ContainsKey("staff_builds") ? s["staff_builds"] : new Dictionary<string, object>();
+            obj["staff_books"] = s.ContainsKey("staff_books") ? s["staff_books"] : new Dictionary<string, object>();
+            obj["salary_bridge"] = s.ContainsKey("salary_bridge") ? s["salary_bridge"] : new Dictionary<string, object>();
+            obj["hires"] = s.ContainsKey("hires") ? s["hires"] : new Dictionary<string, object>();
+            obj["roster"] = s.ContainsKey("roster") ? s["roster"] : new List<object>();
+            obj["hr"] = s.ContainsKey("hr") ? s["hr"] : new Dictionary<string, object>();
+            obj["hr_revision"] = obj.GetInt("hr_revision", 0) + 1;
+            obj["studio"] = s.ContainsKey("studio") ? s["studio"] : new Dictionary<string, object>();
+            obj["board_log"] = s.ContainsKey("board_log") ? s["board_log"] : new Dictionary<string, object>();
+            obj["board_invoice"] = s.ContainsKey("board_invoice") ? s["board_invoice"] : "";
+            obj["office"] = s.ContainsKey("office") ? s["office"] : new Dictionary<string, object>();
+            obj["calendar_archive"] = s.ContainsKey("calendar") ? s["calendar"] : new Dictionary<string, object>();
+            obj["asset_usage_archive"] = s.ContainsKey("asset_usage_archive") ? s["asset_usage_archive"] : new Dictionary<string, object>();
+            obj["calendar_collections"] = s.ContainsKey("calendar_collections") ? s["calendar_collections"] : new Dictionary<string, object>();
+            obj["founder"] = s.ContainsKey("founder") ? s["founder"] : new Dictionary<string, object>();
+            obj["continued"] = s.ContainsKey("continued") ? s["continued"] : new Dictionary<string, object>();
+            obj["team"] = s.ContainsKey("team") ? s["team"] : new Dictionary<string, object>();
+            obj["hosts"] = s.ContainsKey("hosts") ? s["hosts"] : new Dictionary<string, object>();
+            obj["management"] = s.ContainsKey("management") ? s["management"] : new Dictionary<string, object>();
+
+            foreach (var k in Fields)
+            {
+                if (!s.ContainsKey(k)) continue;
+                var val = s[k];
+                if (val is double d && Math.Floor(d) == d && !double.IsInfinity(d) && Math.Abs(d) <= int.MaxValue)
+                    obj[k] = (int)d;
+                else
+                    obj[k] = val;
+            }
+
+            if (obj.GetBool("product", false) && obj.GetDict("subscribers").Count == 0 && obj.GetInt("load", 0) > 0)
+            {
+                SaasSubscribers.Ensure(obj);
+                if (obj.GetInt("phase", 0) == 8) SaasSubscribers.OpenDay(obj);
+            }
+            CompanyInventory.AdoptLegacy(obj);
+
+            var ms = new Dictionary<string, object>();
+            foreach (var kv in s.GetDict("milestones"))
+                ms[kv.Key] = Convert.ToInt32(kv.Value);
+            obj["milestones"] = ms;
+
+            return true;
+        }
+
         public static bool SaveFrom(Dictionary<string, object> state, string basePath = DefaultPath, bool verifyManual = false)
         {
             var a = ReadSlot(basePath, 0, verifyManual);

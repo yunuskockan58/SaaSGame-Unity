@@ -27,6 +27,8 @@ namespace SaaSGame.Core.Sim
                 sim["guide_mode"] = value;
         }
 
+        private static readonly object _cacheLock = new object();
+
         public static List<string> ReachableDesks(Dictionary<string, object> d)
         {
             var geometry = new Dictionary<string, object>
@@ -37,23 +39,27 @@ namespace SaaSGame.Core.Sim
                 ["open_floor"] = d.GetBool("open_floor", false),
                 ["annex_floor"] = d.GetBool("annex_floor", false),
             };
-            if (DictEqual(_geometry, geometry))
-                return _seats;
-
-            _geometry = geometry.Duplicate(true);
-            _seats = new List<string>();
-            AStarGrid2D grid = null;
-            var items = geometry.GetDict("items");
-            foreach (var kv in items)
+            lock (_cacheLock)
             {
-                if (kv.Value is not Dictionary<string, object> item) continue;
-                if (item.GetString("kind", "") != "desk" || StudioLayout.Computer(d, kv.Key).IsEmpty()) continue;
-                if (grid == null) grid = StudioNavigation.MakeGrid(geometry, Entry);
-                var spot = StudioNavigation.SeatSpot(geometry, Entry, item, false, grid);
-                if (float.IsFinite(spot.X) && float.IsFinite(spot.Y) && float.IsFinite(spot.Z))
-                    _seats.Add(kv.Key);
+                if (DictEqual(_geometry, geometry))
+                    return new List<string>(_seats);
+
+                _geometry = geometry.Duplicate(true);
+                var seats = new List<string>();
+                AStarGrid2D grid = null;
+                var items = geometry.GetDict("items");
+                foreach (var kv in items)
+                {
+                    if (kv.Value is not Dictionary<string, object> item) continue;
+                    if (item.GetString("kind", "") != "desk" || StudioLayout.Computer(d, kv.Key).IsEmpty()) continue;
+                    if (grid == null) grid = StudioNavigation.MakeGrid(geometry, Entry);
+                    var spot = StudioNavigation.SeatSpot(geometry, Entry, item, false, grid);
+                    if (float.IsFinite(spot.X) && float.IsFinite(spot.Y) && float.IsFinite(spot.Z))
+                        seats.Add(kv.Key);
+                }
+                _seats = seats;
+                return new List<string>(_seats);
             }
-            return _seats;
         }
 
         private static bool DictEqual(Dictionary<string, object> a, Dictionary<string, object> b)
