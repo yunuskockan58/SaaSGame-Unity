@@ -37,6 +37,7 @@ namespace SaaSGame.Tests
             Assert.True(sNoise.StudioAction(new Dictionary<string, object> { ["op"] = "assign", ["id"] = "i1", ["worker"] = "dev" }));
             Hr99Case.Put(sNoise, "rack", new[] { 6, 2 }, new Dictionary<string, object> { ["tier"] = 0 });
             Hr99Case.Put(sNoise, "ac", new[] { 9, 3 }, new Dictionary<string, object> { ["tier"] = 1 });
+            OfficeClock.Advance(sNoise.State, 45.0, false);
             Assert.Equal("noise", WorkstationConditions.Exposure(sNoise.State).GetDict("affected").GetDict("dev").GetString("cause", ""));
         }
     }

@@ -138,7 +138,7 @@ namespace SaaSGame.Core.Office
 
                         if (walls != null && walls.Count > 0)
                         {
-                            var ek = FreeformWalls.EdgeKey(dir.ToString(), c.X, c.Y);
+                            var ek = FreeformWalls.EdgeBetween(c, n);
                             if (ek != "" && walls.ContainsKey(ek))
                             {
                                 return true;

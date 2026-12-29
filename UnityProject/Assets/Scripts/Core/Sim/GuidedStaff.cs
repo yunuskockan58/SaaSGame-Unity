@@ -99,8 +99,8 @@ namespace SaaSGame.Core.Sim
         // so replay must compare values recursively without weakening shape checks.
         public static bool Equal(object a, object b)
         {
-            if (a is int || a is double)
-                return (b is int || b is double) && Math.Abs(Convert.ToDouble(a) - Convert.ToDouble(b)) < 1e-9;
+            if (a is int || a is long || a is float || a is double)
+                return (b is int || b is long || b is float || b is double) && Math.Abs(Convert.ToDouble(a) - Convert.ToDouble(b)) < 1e-9;
 
             if (a.GetType() != b.GetType())
                 return false;

@@ -49,20 +49,14 @@ namespace SaaSGame.Core.Office
 
         public static Vector2Int Cell(Vector3 w)
         {
-            return new Vector2Int(
-                (int)Math.Floor((w.X - (float)C.GetDict("origin").GetInt("x")) / (float)C.GetDict("cell").GetInt("x")),
-                (int)Math.Floor((w.Z - (float)C.GetDict("origin").GetInt("y")) / (float)C.GetDict("cell").GetInt("y"))
-            );
+            var origin = C.GetList("origin");
+            var ox = origin.Count > 0 ? Convert.ToDouble(origin[0]) : 0.0;
+            var oy = origin.Count > 1 ? Convert.ToDouble(origin[1]) : 0.0;
+            var cs = C.GetDouble("cell", 0.48);
+            return new Vector2Int((int)Math.Floor((w.X - ox) / cs), (int)Math.Floor((w.Z - oy) / cs));
         }
 
-        public static Vector3 Ground(Vector2Int c)
-        {
-            return new Vector3(
-                (float)C.GetDict("origin").GetInt("x") + c.X * (float)C.GetDict("cell").GetInt("x"),
-                0,
-                (float)C.GetDict("origin").GetInt("y") + c.Y * (float)C.GetDict("cell").GetInt("y")
-            );
-        }
+        public static Vector3 Ground(Vector2Int c) => Ground(new Vector2(c.X, c.Y));
 
         public static Vector3 Ground(Vector2 c)
         {
@@ -752,7 +746,7 @@ namespace SaaSGame.Core.Office
             {
                 var edgeKey = a.GetString("edge", "");
                 var existing = d.GetDict("walls").GetDict(edgeKey);
-                if (existing != null && (bool)existing.GetOrDefault("door", false))
+                if (existing != null && a.GetBool("door", false))
                 {
                     if (a.ContainsKey("door_type"))
                     {

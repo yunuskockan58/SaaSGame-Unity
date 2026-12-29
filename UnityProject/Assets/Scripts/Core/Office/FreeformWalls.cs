@@ -17,6 +17,7 @@ namespace SaaSGame.Core.Office
         public static readonly string CatalogPath = "Data/wall_catalog.json";
 
         private static Dictionary<string, object> _catalogCache = new Dictionary<string, object>();
+        private static readonly object _cacheLock = new object();
         private static string _cacheKey = "";
         private static List<Dictionary<string, object>> _cacheRooms = new List<Dictionary<string, object>>();
 
@@ -405,7 +406,9 @@ namespace SaaSGame.Core.Office
                 return new List<Dictionary<string, object>>();
             }
             var walls = rawWalls;
-            var cacheKey = $"{walls},{d.GetBool("empty_lot", false)},{d.GetInt("scope", 0)},{d.GetBool("open_floor", false)},{d.GetBool("annex_floor", false)},{d.GetDict("wings", new Dictionary<string, object>())},{d.GetDict("plots", new Dictionary<string, object>())}";
+            var cacheKey = $"{JsonHelper.Stringify(walls)},{d.GetBool("empty_lot", false)},{d.GetInt("scope", 0)},{d.GetBool("open_floor", false)},{d.GetBool("annex_floor", false)},{JsonHelper.Stringify(d.GetDict("wings", new Dictionary<string, object>()))},{JsonHelper.Stringify(d.GetDict("plots", new Dictionary<string, object>()))}";
+            lock (_cacheLock)
+            {
             if (cacheKey == _cacheKey)
             {
                 return new List<Dictionary<string, object>>(_cacheRooms);
@@ -423,7 +426,7 @@ namespace SaaSGame.Core.Office
                 for (var x = bbox.Position.X; x < bbox.End.X; x++)
                 {
                     var c = new Int2(x, y);
-                    if ((bool)layoutCls.GetType().GetMethod("WorkFloor").Invoke(layoutCls, new object[] { d, c }))
+                    if (StudioLayout.WorkFloor(d, c))
                     {
                         walkable[c] = true;
                     }
@@ -500,12 +503,12 @@ namespace SaaSGame.Core.Office
                         foreach (var dir in dirs)
                         {
                             var n = cur + dir;
-                            if (cellMap.ContainsKey(n))
+                            if (!walkable.ContainsKey(n) || exterior.ContainsKey(n) || visited.ContainsKey(n))
                             {
                                 continue;
                             }
                             var ek = EdgeBetween(cur, n);
-                            if (string.IsNullOrEmpty(ek) || !walls.ContainsKey(ek))
+                            if (walls.ContainsKey(ek))
                             {
                                 continue;
                             }
@@ -619,6 +622,7 @@ namespace SaaSGame.Core.Office
             _cacheKey = cacheKey;
             _cacheRooms = rooms;
             return new List<Dictionary<string, object>>(rooms);
+            }
         }
 
         public static Dictionary<string, object> RoomAt(Dictionary<string, object> d, Int2 cell, object layoutCls)

@@ -161,6 +161,7 @@ namespace SaaSGame.Core.Office
                     var t = e.GetInt("tier", 0);
                     switch (kind)
                     {
+                        case "chair": chair = CHAIR[MathHelpers.Clampi(t, 0, 2)]; break;
                         case "monitor": screen = MONITOR[MathHelpers.Clampi(t, 0, 2)]; break;
                         case "headset": head = true; break;
                         case "lamp": lamp = true; break;
@@ -336,7 +337,7 @@ namespace SaaSGame.Core.Office
                 var loud = noise >= 0.35 && fans > 0;
                 cause = loud ? (hot ? "both" : "noise") : (hot ? "heat" : "");
             }
-            var shade = minute < 960.0 ? 0.0 : (b.GetBool("lamp", false) ? 0.09 : 0.045);
+            var shade = minute < 960.0 ? 0.0 : (b.GetBool("lamp", false) ? 0.045 : 0.09);
             var livingLight = 1.0 + 0.065 * b.GetDouble("plant", 0.0) - shade;
             var thermal = MathHelpers.Clamp((Math.Max(0.0, temp - 24.0) + Math.Max(0.0, 20.0 - temp)) / 18.0, 0.0, 1.0);
             var pcMult = EquipmentMaintenance.PcFactor(s, b.GetString("pc_id"));
