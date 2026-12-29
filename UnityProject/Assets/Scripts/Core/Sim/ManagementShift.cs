@@ -7,7 +7,7 @@ namespace SaaSGame.Core.Sim
 {
     public class ManagementShift
     {
-        public static Dictionary<string, object> Cfg = JsonHelper.ParseDict(File.ReadAllText("Data/management_devices.json"));
+        public static Dictionary<string, object> Cfg = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/management_devices.json"));
 
         public static bool Eligible(int phase, Dictionary<string, object> goal, Dictionary<string, object> site)
         {

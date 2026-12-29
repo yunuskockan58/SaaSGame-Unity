@@ -6,7 +6,7 @@ namespace SaaSGame.Core.Office
 {
     public class HostRoom
     {
-        public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/host_catalog.json"));
+        public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/host_catalog.json"));
         public static readonly Dictionary<string, object> HOSTS = new Dictionary<string, object>
         {
             { "annex", C.GetDict("annex").GetList("capacity") },

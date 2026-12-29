@@ -44,7 +44,7 @@ namespace SaaSGame.Core.Office
             return double.IsFinite(d) && d >= lo && d <= hi && Math.Floor(d) == d;
         }
 
-        private static readonly Dictionary<string, object> _OpenCatalog = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/open_company_catalog.json"));
+        private static readonly Dictionary<string, object> _OpenCatalog = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/open_company_catalog.json"));
         private static int _CompanyHours()
         {
             return _OpenCatalog.GetInt("hours", 0);

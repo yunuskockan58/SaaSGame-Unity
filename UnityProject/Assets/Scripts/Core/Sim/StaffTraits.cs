@@ -13,7 +13,7 @@ namespace SaaSGame.Core.Sim
         {
             { "systems", 0 }, { "dev", 2 }, { "support", 4 }, { "network", 1 }, { "sales", 3 }
         };
-        public static Dictionary<string, object> Catalog = JsonHelper.ParseDict(File.ReadAllText("Data/traits_catalog.json"));
+        public static Dictionary<string, object> Catalog = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/traits_catalog.json"));
 
         public static string ForCandidate(string role, int roundNo, int option, int years)
         {

@@ -6,7 +6,7 @@ namespace SaaSGame.Core.Office
 {
     public class StudioLayout
     {
-        public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/studio_catalog.json"));
+        public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/studio_catalog.json"));
         public static readonly RectInt EMPTY_LOT_RECT = new RectInt(-20, -20, 52, 46);
         public static readonly int MAX_PLAYER_ACTIONS = 1200;
         public static readonly int MAX_LOG = 1232;

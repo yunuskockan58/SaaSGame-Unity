@@ -12,7 +12,7 @@ namespace SaaSGame.Core.Sim
         {
             get
             {
-                if (_c == null) _c = JsonHelper.ParseDict(File.ReadAllText("Data/market_catalog.json"));
+                if (_c == null) _c = JsonHelper.ParseDict(JsonHelper.ReadDataFile("Data/market_catalog.json"));
                 return _c;
             }
         }

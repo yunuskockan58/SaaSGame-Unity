@@ -118,6 +118,15 @@ namespace SaaSGame.Core
     /// <summary>JSON utility replacing Godot JSON.parse_string / JSON.stringify.</summary>
     public static class JsonHelper
     {
+        public static string ReadDataFile(string relativePath)
+        {
+            if (File.Exists(relativePath)) return File.ReadAllText(relativePath);
+            var unityAssets = Path.Combine("Assets", relativePath);
+            if (File.Exists(unityAssets)) return File.ReadAllText(unityAssets);
+            var baseDir = Path.Combine(AppContext.BaseDirectory, relativePath);
+            if (File.Exists(baseDir)) return File.ReadAllText(baseDir);
+            return File.ReadAllText(relativePath);
+        }
         public static T LoadFromFile<T>(string path)
         {
             var json = File.ReadAllText(path);
