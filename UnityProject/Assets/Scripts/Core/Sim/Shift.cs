@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SaaSGame.Core.Office;
-using CloudDatacenter = SaaSGame.Core.Sim.CloudDatacenter;
 
 namespace SaaSGame.Core.Sim
 {
@@ -20,6 +19,11 @@ namespace SaaSGame.Core.Sim
         public static Func<Dictionary<string, object>> OfficeCrewVacantRecord = () => new Dictionary<string, object> { ["mode"] = "vacant" };
 
         public Dictionary<string, object> State { get; set; }
+
+        static Shift()
+        {
+            CoreHooks.EnsureInitialized();
+        }
 
         public Shift() : this(new Dictionary<string, object>()) { }
 

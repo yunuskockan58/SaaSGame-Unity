@@ -1,4 +1,7 @@
+using System.Linq;
 using SaaSGame.Core;
+using SaaSGame.Core.Office;
+using SaaSGame.Core.Sim;
 using Xunit;
 
 namespace SaaSGame.Tests
@@ -25,6 +28,38 @@ namespace SaaSGame.Tests
 
             Assert.Equal(r1.RandiRange(1, 100), r2.RandiRange(1, 100));
             Assert.Equal(r1.Randf(), r2.Randf());
+        }
+
+        [Fact]
+        public void CoreHooks_EnsureInitialized_WiresCrossModuleDelegates()
+        {
+            CoreHooks.EnsureInitialized();
+
+            Assert.True(CoreHooks.Initialized);
+            Assert.True(StudioLayout.HiringValidId("dev"));
+            Assert.False(StudioLayout.HiringValidId("not_a_role"));
+            Assert.True(CloudDatacenter.TechHeatMultForGen("gen1") > 0);
+        }
+
+        [Fact]
+        public void Shift_InstantiatesAndRunsCoreHelpers()
+        {
+            var shift = new Shift();
+
+            Assert.Equal(900, shift.Cash);
+            Assert.Equal(100, shift.Trust);
+            Assert.Equal(0, shift.Phase);
+
+            shift.RecordCash("test", 50);
+            _ = shift.Employees();
+            _ = shift.WageBalance();
+        }
+
+        [Fact]
+        public void CoreAssembly_HasNoUnityOrGodotReferences()
+        {
+            var refs = typeof(Shift).Assembly.GetReferencedAssemblies();
+            Assert.DoesNotContain(refs, r => r.Name != null && (r.Name.StartsWith("UnityEngine") || r.Name.StartsWith("Godot")));
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace SaaSGame.Core
 {
@@ -125,8 +126,43 @@ namespace SaaSGame.Core
 
         public static Dictionary<string, object> ParseDict(string json)
         {
-            return JsonConvert.DeserializeObject<Dictionary<string, object>>(json)
+            if (string.IsNullOrWhiteSpace(json))
+                return new Dictionary<string, object>();
+            var token = JToken.Parse(json);
+            return NormalizeJsonToken(token) as Dictionary<string, object>
                    ?? new Dictionary<string, object>();
+        }
+
+        private static object NormalizeJsonToken(JToken token)
+        {
+            if (token == null) return null;
+            switch (token.Type)
+            {
+                case JTokenType.Object:
+                    var dict = new Dictionary<string, object>();
+                    foreach (var prop in ((JObject)token).Properties())
+                        dict[prop.Name] = NormalizeJsonToken(prop.Value);
+                    return dict;
+                case JTokenType.Array:
+                    var list = new List<object>();
+                    foreach (var item in (JArray)token)
+                        list.Add(NormalizeJsonToken(item));
+                    return list;
+                case JTokenType.Integer:
+                    var l = token.Value<long>();
+                    return l >= int.MinValue && l <= int.MaxValue ? (int)l : l;
+                case JTokenType.Float:
+                    return token.Value<double>();
+                case JTokenType.Boolean:
+                    return token.Value<bool>();
+                case JTokenType.String:
+                    return token.Value<string>();
+                case JTokenType.Null:
+                case JTokenType.Undefined:
+                    return null;
+                default:
+                    return (token as JValue)?.Value;
+            }
         }
 
         public static string Stringify(object value, bool indented = false)

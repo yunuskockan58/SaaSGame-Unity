@@ -1257,7 +1257,7 @@ namespace SaaSGame.Core.Office
             }
             if (op == "scope")
             {
-                return !d.ContainsKey("scope") && a.GetBool("passive", false) is bool ? "" : "unknown";
+                return !d.ContainsKey("scope") && (!a.ContainsKey("passive") || a["passive"] is bool) ? "" : "unknown";
             }
             if (op == "annex_floor")
             {

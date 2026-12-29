@@ -88,7 +88,7 @@ namespace SaaSGame.Core.Office
         public static string Reason(Dictionary<string, object> d, Dictionary<string, object> a)
         {
             if (a.Count != 5 + (a.ContainsKey("charge") ? 1 : 0)) return "unknown";
-            var weekday = a.GetOrDefault("weekday", -1);
+            object weekday = a.TryGetValue("weekday", out var wkObj) ? wkObj : -1;
             if (!(weekday is int || weekday is long || weekday is double) || Convert.ToDouble(weekday) < 0 || Convert.ToDouble(weekday) > 4 || Math.Floor(Convert.ToDouble(weekday)) != Convert.ToDouble(weekday)) return "unknown";
             if (a.GetString("half") != "am" && a.GetString("half") != "pm" || !(a["worker"] is string) || !(a["id"] is string)) return "unknown";
             string id = a.GetString("id");
@@ -97,7 +97,7 @@ namespace SaaSGame.Core.Office
             if (desk.GetString("kind") != "desk") return "needs_desk";
             if (who != "" && !HiringValidId(who)) return "unknown";
             if (desk.GetString("worker") != "") return "slot_taken";
-            string key = SlotKey((int)weekday, a.GetString("half"));
+            string key = SlotKey(Convert.ToInt32(weekday), a.GetString("half"));
             var all = d.GetDict("desk_slots");
             string old = all.GetDict(id).GetOrDefault(key, "").ToString();
             if (old == who) return "same";

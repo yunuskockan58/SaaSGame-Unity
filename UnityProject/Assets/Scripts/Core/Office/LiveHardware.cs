@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using SaaSGame.Core;
+using CloudDatacenter = SaaSGame.Core.Sim.CloudDatacenter;
 
 namespace SaaSGame.Core.Office
 {
