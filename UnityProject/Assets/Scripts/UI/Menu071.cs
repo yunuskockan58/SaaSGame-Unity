@@ -42,6 +42,12 @@ namespace SaaSGame.UI
 
         public string Tx(string tr, string en) => Locale == "tr" ? tr : en;
 
+        public override void SetActiveCamera(Camera target)
+        {
+            base.SetActiveCamera(target);
+            if (StageCam != null) StageCam.enabled = StageCam == target;
+        }
+
         public override void OnReady()
         {
             foreach (var arg in DeveloperArgs())
