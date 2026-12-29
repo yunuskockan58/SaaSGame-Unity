@@ -41,7 +41,7 @@ namespace SaaSGame.Core.Sim
         {
             if (_cache.Count == 0)
             {
-                var parsed = JsonHelper.ParseDict(File.ReadAllText(Source));
+                var parsed = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                 if (!ValidCatalog(parsed)) throw new InvalidOperationException("Invalid Data/macro_economy_catalog.json");
                 _cache = parsed;
             }

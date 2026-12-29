@@ -82,9 +82,9 @@ namespace SaaSGame.Core.Sim
         {
             lock (_catalogLock)
             {
-                if (_levels.Count == 0 && File.Exists(Source))
+                if (_levels.Count == 0 && JsonHelper.DataFileExists(Source))
                 {
-                    var raw = JsonHelper.ParseDict(File.ReadAllText(Source));
+                    var raw = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                     if (!ValidCatalog(raw))
                     {
                         return new List<Dictionary<string, object>>();

@@ -55,9 +55,9 @@ namespace SaaSGame.Core.Sim
 
         public static Dictionary<string, object> Catalog()
         {
-            if (_catalog.Count == 0 && File.Exists(Source))
+            if (_catalog.Count == 0 && JsonHelper.DataFileExists(Source))
             {
-                var raw = JsonHelper.ParseDict(File.ReadAllText(Source));
+                var raw = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                 if (ValidCatalog(raw)) _catalog = raw;
             }
             return _catalog.Duplicate(true);

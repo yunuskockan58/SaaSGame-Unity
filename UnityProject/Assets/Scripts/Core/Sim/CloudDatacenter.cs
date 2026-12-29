@@ -73,7 +73,7 @@ namespace SaaSGame.Core.Sim
         {
             if (_data.Count == 0)
             {
-                var v = JsonHelper.ParseDict(File.ReadAllText(Source));
+                var v = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                 if (!ValidCatalog(v)) throw new InvalidOperationException("Invalid Data/datacenter_catalog.json");
                 _data = v;
             }

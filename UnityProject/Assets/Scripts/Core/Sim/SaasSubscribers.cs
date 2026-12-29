@@ -36,9 +36,9 @@ namespace SaaSGame.Core.Sim
 
         private static Dictionary<string, object> B2bCfg()
         {
-            if (_b2bCache.Count == 0 && File.Exists(ProductsSource))
+            if (_b2bCache.Count == 0 && JsonHelper.DataFileExists(ProductsSource))
             {
-                var raw = JsonHelper.ParseDict(File.ReadAllText(ProductsSource));
+                var raw = JsonHelper.ParseDict(JsonHelper.ReadDataFile(ProductsSource));
                 if (raw.TryGetValue("b2b_contracts", out var bObj) && bObj is Dictionary<string, object> bc)
                     _b2bCache = bc;
             }

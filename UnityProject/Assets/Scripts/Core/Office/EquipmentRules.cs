@@ -24,7 +24,7 @@ namespace SaaSGame.Core.Office
         {
             if (_catalogCache.Count == 0)
             {
-                var parsed = JsonHelper.ParseDict(System.IO.File.ReadAllText(CatalogPath));
+                var parsed = JsonHelper.ParseDict(JsonHelper.ReadDataFile(CatalogPath));
                 if (parsed is Dictionary<string, object>)
                 {
                     _catalogCache = parsed;

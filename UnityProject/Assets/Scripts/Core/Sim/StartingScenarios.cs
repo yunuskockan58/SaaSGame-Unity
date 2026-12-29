@@ -23,7 +23,7 @@ namespace SaaSGame.Core.Sim
         public static Dictionary<string, object> Entry(string id)
         {
             if (_catalog.Count == 0)
-                _catalog = JsonHelper.ParseDict(File.ReadAllText(Source));
+                _catalog = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
             return _catalog.GetDict(id).Duplicate(true);
         }
 

@@ -118,18 +118,24 @@ namespace SaaSGame.Core
     /// <summary>JSON utility for parsing and serializing dictionaries/lists.</summary>
     public static class JsonHelper
     {
-        public static string ReadDataFile(string relativePath)
+        public static string ResolveDataPath(string relativePath)
         {
-            if (File.Exists(relativePath)) return File.ReadAllText(relativePath);
+            if (File.Exists(relativePath)) return relativePath;
             var unityAssets = Path.Combine("Assets", relativePath);
-            if (File.Exists(unityAssets)) return File.ReadAllText(unityAssets);
+            if (File.Exists(unityAssets)) return unityAssets;
             var baseDir = Path.Combine(AppContext.BaseDirectory, relativePath);
-            if (File.Exists(baseDir)) return File.ReadAllText(baseDir);
-            return File.ReadAllText(relativePath);
+            if (File.Exists(baseDir)) return baseDir;
+            return relativePath;
         }
+
+        public static bool DataFileExists(string relativePath)
+            => File.Exists(ResolveDataPath(relativePath));
+
+        public static string ReadDataFile(string relativePath)
+            => File.ReadAllText(ResolveDataPath(relativePath));
         public static T LoadFromFile<T>(string path)
         {
-            var json = File.ReadAllText(path);
+            var json = ReadDataFile(path);
             return JsonConvert.DeserializeObject<T>(json);
         }
 

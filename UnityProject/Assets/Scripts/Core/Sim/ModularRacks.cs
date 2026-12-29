@@ -101,7 +101,7 @@ namespace SaaSGame.Core.Sim
         {
             if (_cfgCache.Count == 0)
             {
-                var parsed = JsonHelper.ParseDict(File.ReadAllText(Source));
+                var parsed = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                 var modular = parsed.GetDict("modular");
                 if (!ValidCatalog(modular))
                     throw new InvalidOperationException("Invalid modular catalog in Data/datacenter_catalog.json");

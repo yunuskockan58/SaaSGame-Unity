@@ -21,7 +21,7 @@ namespace SaaSGame.Core.Sim
         {
             if (_defs.Count == 0)
             {
-                var raw = JsonHelper.ParseDict(File.ReadAllText(Source));
+                var raw = JsonHelper.ParseDict(JsonHelper.ReadDataFile(Source));
                 if (raw.GetInt("schema", -1) != 1 || !raw.ContainsKey("products"))
                     throw new InvalidOperationException("Invalid Data/products_catalog.json");
                 foreach (var obj in raw.GetList("products"))

@@ -38,9 +38,9 @@ namespace SaaSGame.Office
         {
             if (_cache.Count > 0) return _cache;
             string text = "";
-            if (File.Exists(CatalogPath))
+            if (JsonHelper.DataFileExists(CatalogPath))
             {
-                text = File.ReadAllText(CatalogPath);
+                text = JsonHelper.ReadDataFile(CatalogPath);
             }
             else
             {
