@@ -1,0 +1,1509 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+using SaaSGame.Adapters;
+using SaaSGame.Core;
+using SaaSGame.Core.Office;
+using SaaSGame.Core.Sim;
+using Vector2 = UnityEngine.Vector2;
+using Vector3 = UnityEngine.Vector3;
+using Vector2Int = UnityEngine.Vector2Int;
+using SysVector3 = System.Numerics.Vector3;
+
+namespace SaaSGame.Office
+{
+    /// <summary>
+    /// 3D office staff simulation presentation, path-following, animation state,
+    /// appearance customization, overhead reaction badges, and save validator.
+    /// </summary>
+    public class OfficeCrew : MonoBehaviour
+    {
+        public event Action<int> DeliveryCompleted;
+
+        public const float Quantum = 0.25f;
+        public static readonly string[] Duties = { "auto", "support_first", "project_first", "support", "project", "off" };
+        public static readonly string[] Modes = { "away", "walking", "work", "break", "idle" };
+        public static readonly string[] Goals = { "desk", "coffee", "rest", "window", "aisle", "entry", "exit", "sofa", "snack" };
+
+        public static readonly Vector3[] Rest = { new Vector3(1.54f, 0f, 0.78f), new Vector3(-0.53f, 0f, 1.55f) };
+        public static readonly Vector3[] Window = { new Vector3(1.68f, 0f, -0.31f), new Vector3(-0.48f, 0f, -0.20f) };
+        public static readonly Vector3[] Aisle = { new Vector3(1.12f, 0f, 2.10f), new Vector3(-0.10f, 0f, 2.36f) };
+        public static readonly Vector3 Coffee = new Vector3(1.12f, 0f, -0.38f);
+        public static readonly Vector3 Entry = new Vector3(0f, 0f, 2.64f);
+        public static readonly Color[] Colors = { Hex("#ca7238"), Hex("#8655ae") };
+
+        public const float HeadYawMax = 0.42f;
+        public const float HeadPitchMax = 0.18f;
+        public const float HeadLookRange = 2.4f;
+        public const float SocialRange = 2.2f;
+        public const float CoffeeCarrySeconds = 12.0f;
+
+        private static readonly Dictionary<string, Color> RoleCoats = new Dictionary<string, Color>
+        {
+            ["sales"] = Hex("#d79852"),
+            ["support"] = Hex("#24ae9c"),
+            ["network"] = Hex("#437cc9"),
+        };
+
+        private static readonly Color[] HairPalette = { Hex("#241b17"), Hex("#42352f"), Hex("#6a4630"), Hex("#8d4f2f"), Hex("#b8915d"), Hex("#565c66") };
+        private static readonly Color[] SkinPalette = { Hex("#f0cbb0"), Hex("#e5b895"), Hex("#dda886"), Hex("#c58a66"), Hex("#a46b4d") };
+        private static readonly Color[] AccessoryPalette = { Hex("#263342"), Hex("#5e4835"), Hex("#3d6175"), Hex("#b0864a") };
+        private static readonly Dictionary<string, Sprite> OverheadSprites = new Dictionary<string, Sprite>();
+
+        public List<int> MentorIndices = new List<int>();
+        public List<int> WorkOrder = new List<int>();
+        public Dictionary<int, List<int>> NearbyMentors = new Dictionary<int, List<int>>();
+
+        public Dictionary<string, object> SocialItems = new Dictionary<string, object>();
+        public Dictionary<string, List<string>> SocialIds = new Dictionary<string, List<string>>
+        {
+            ["sofa"] = new List<string>(),
+            ["snack"] = new List<string>(),
+        };
+
+        public List<GameObject> People = new List<GameObject>();
+        public List<GameObject> Cups = new List<GameObject>();
+        public List<string> VisualDuties = new List<string>();
+        public List<Vector3> VisualPos = new List<Vector3>();
+        public List<bool> VisualValid = new List<bool>();
+        public List<float> VisualSpeed = new List<float>();
+        public List<Vector3> VisualOffsets = new List<Vector3>();
+        public List<Vector2> HeadLookAngles = new List<Vector2>();
+        public List<float> CoffeeCarryTimer = new List<float>();
+        public List<bool> PrevDrinkingCoffee = new List<bool>();
+        public List<int> SocialPartners = new List<int>();
+        public List<float> ChairSlideT = new List<float>();
+        public List<SpriteRenderer> OverheadIcons = new List<SpriteRenderer>();
+        public List<string> WorkerComplaints = new List<string>();
+        public List<string> CoatRoles = new List<string>();
+
+        public float VisualTime;
+        private bool _cachedUrgent;
+        private float _cachedInsolvencyBoost;
+        public float WalkStepPhase;
+        private bool _pendingStepPulse;
+        private float _pendingStepCadence = 1.0f;
+        public Vector3 FounderVisualPos = InfVec();
+        public bool FounderVisualActive;
+
+        public Dictionary<string, object> CachedStudio = new Dictionary<string, object>();
+        public List<GameObject> Desks = new List<GameObject>();
+        public List<GameObject> Chairs = new List<GameObject>();
+        public List<Animator> Animators = new List<Animator>();
+        public List<Dictionary<string, object>> Records = new List<Dictionary<string, object>>();
+
+        public List<Vector3> Seats = new List<Vector3> { InfVec(), InfVec() };
+        public List<float> Headings = new List<float> { Mathf.PI, Mathf.PI };
+        public List<float> Rates = new List<float> { 1.0f, 1.0f };
+        public List<string> StationIds = new List<string>();
+        public List<List<Vector3>> Paths = new List<List<Vector3>> { new List<Vector3>(), new List<Vector3>() };
+        public int Revision = -1;
+        public string StationWindow = "";
+        public Dictionary<string, bool> Scheduled = new Dictionary<string, bool>();
+        public Dictionary<string, bool> LunchHere = new Dictionary<string, bool>();
+        public List<Dictionary<string, object>> Fit = new List<Dictionary<string, object>>();
+
+        public StudioHardware Hardware = new StudioHardware();
+        public List<Dictionary<string, object>> Members = new List<Dictionary<string, object>>();
+        public int CachedRosterSize = -1;
+        public int CachedHrRevision = -1;
+        public bool CachedSys;
+        public bool CachedDev;
+        public bool HasWorkers;
+        public int CoffeeUser = -1;
+        public GameObject ModelPrefab;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterCoreHooks()
+        {
+            ChapterSave.OfficeCrewValid = (d, layout) =>
+                Valid(d as Dictionary<string, object>, layout as Dictionary<string, object>);
+            Shift.OfficeCrewVacantRecord = VacantRecord;
+            LiveHardware.CrewProjectedTask = (simDict, slot) =>
+            {
+                if (simDict == null) return "";
+                var s = new Shift(simDict);
+                var crew = FindFirstObjectByType<OfficeCrew>();
+                return crew != null ? crew.ProjectedTask(s, slot) : "";
+            };
+        }
+
+        private static Vector3 InfVec() => new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        private static bool IsFinite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
+        private static SysVector3 ToSys(Vector3 v) => new SysVector3(v.x, v.y, v.z);
+        private static Vector3 ToUnity(SysVector3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        private static Color Hex(string html)
+        {
+            return ColorUtility.TryParseHtmlString(html, out var c) ? c : Color.white;
+        }
+
+        private static int PosMod(int x, int m)
+        {
+            var r = x % m;
+            return r < 0 ? r + m : r;
+        }
+
+        private static float WrapAngle(float a)
+        {
+            while (a > Mathf.PI) a -= Mathf.PI * 2f;
+            while (a < -Mathf.PI) a += Mathf.PI * 2f;
+            return a;
+        }
+
+        private static int StableSeed(string key)
+        {
+            unchecked
+            {
+                long h = 2166136261L;
+                foreach (var b in Encoding.UTF8.GetBytes(key ?? ""))
+                    h = ((h ^ b) * 16777619L) & 0x7fffffffL;
+                return (int)h;
+            }
+        }
+
+        public static Dictionary<string, object> AppearanceFor(string workerId, string role, int slot = 0)
+        {
+            var basisId = !string.IsNullOrEmpty(workerId) ? workerId : $"slot:{slot}:{role}";
+            var seedVal = StableSeed(basisId);
+            Color baseTint;
+            if (RoleCoats.TryGetValue(role ?? "", out var rc)) baseTint = rc;
+            else if (slot < 2) baseTint = Colors[slot];
+            else baseTint = Color.HSVToRGB((0.61f * slot) % 0.99f, 0.55f, 0.87f);
+
+            var jacket = baseTint;
+            if (!string.IsNullOrEmpty(workerId))
+            {
+                Color.RGBToHSV(baseTint, out var h, out var s, out var v);
+                var hOff = (PosMod(seedVal, 15) - 7) * 0.0045f;
+                var vOff = (PosMod(seedVal >> 4, 11) - 5) * 0.015f;
+                jacket = Color.HSVToRGB(((h + hOff) % 1f + 1f) % 1f, Mathf.Clamp(s, 0.35f, 0.82f), Mathf.Clamp(v + vOff, 0.42f, 0.92f));
+            }
+
+            var seam = new Color(jacket.r * 0.72f, jacket.g * 0.72f, jacket.b * 0.72f, jacket.a);
+            return new Dictionary<string, object>
+            {
+                ["seed"] = seedVal,
+                ["hair_color"] = HairPalette[PosMod(seedVal >> 3, HairPalette.Length)],
+                ["skin_color"] = SkinPalette[PosMod(seedVal >> 7, SkinPalette.Length)],
+                ["jacket_color"] = jacket,
+                ["seam_color"] = seam,
+                ["hair_style"] = PosMod(seedVal >> 11, 4),
+                ["accessory"] = PosMod(seedVal >> 13, 4),
+                ["accessory_color"] = AccessoryPalette[PosMod(seedVal >> 15, AccessoryPalette.Length)],
+            };
+        }
+
+        public void Setup(GameObject ownerScene)
+        {
+            ModelPrefab = Resources.Load<GameObject>("kurucu_03/kurucu_03");
+            EnsurePeople(2);
+            ResetCrew();
+        }
+
+        public void EnsurePeople(int count)
+        {
+            while (People.Count < count)
+            {
+                var kind = People.Count;
+                var placeholder = NodeHelpers.CreateNode3D($"WorkerSlot_{kind}", transform);
+                placeholder.SetActive(false);
+                People.Add(placeholder);
+                Cups.Add(null);
+                Animators.Add(null);
+                VisualDuties.Add("");
+                VisualPos.Add(Vector3.zero);
+                VisualValid.Add(false);
+                VisualSpeed.Add(0f);
+                VisualOffsets.Add(Vector3.zero);
+                HeadLookAngles.Add(Vector2.zero);
+                CoffeeCarryTimer.Add(0f);
+                PrevDrinkingCoffee.Add(false);
+                SocialPartners.Add(-1);
+                ChairSlideT.Add(0f);
+                OverheadIcons.Add(null);
+                WorkerComplaints.Add("");
+                CoatRoles.Add("");
+
+                if (ModelPrefab != null && (kind >= Members.Count || Members[kind].Count > 0))
+                {
+                    SpawnBody(kind);
+                    ApplyCoat(kind, "base");
+                }
+
+                var baseGo = NodeHelpers.CreateNode3D($"WorkerDeskAnchor_{kind}", transform);
+                var chairGo = new GameObject($"WorkerChair_{kind}", typeof(MeshFilter), typeof(MeshRenderer));
+                chairGo.transform.SetParent(baseGo.transform, false);
+                chairGo.GetComponent<MeshFilter>().sharedMesh = Hardware.Model("chair", 0);
+                chairGo.GetComponent<MeshRenderer>().sharedMaterial = NodeHelpers.CreateStandardMaterial(StudioHardware.Slate);
+                baseGo.SetActive(false);
+                Desks.Add(baseGo);
+                Chairs.Add(chairGo);
+            }
+        }
+
+        private void SpawnBody(int i)
+        {
+            if (ModelPrefab == null) return;
+            if (People[i] != null) Destroy(People[i]);
+            var body = Instantiate(ModelPrefab, transform);
+            body.name = $"WorkerBody_{i}";
+            body.SetActive(false);
+            People[i] = body;
+            Cups[i] = OfficeMug.AttachTo(body);
+
+            var iconGo = new GameObject("OverheadReaction");
+            iconGo.transform.SetParent(body.transform, false);
+            var sr = iconGo.AddComponent<SpriteRenderer>();
+            sr.shadowCastingMode = ShadowCastingMode.Off;
+            iconGo.SetActive(false);
+            if (i < OverheadIcons.Count) OverheadIcons[i] = sr;
+            else OverheadIcons.Add(sr);
+
+            Animators[i] = body.GetComponentInChildren<Animator>(true);
+        }
+
+        private void RetireBody(int i)
+        {
+            if (i >= People.Count || Animators[i] == null) return;
+            var placeholder = NodeHelpers.CreateNode3D($"WorkerSlot_{i}", transform);
+            placeholder.SetActive(false);
+            if (People[i] != null) Destroy(People[i]);
+            People[i] = placeholder;
+            Animators[i] = null;
+            Cups[i] = null;
+            if (i < OverheadIcons.Count) OverheadIcons[i] = null;
+            if (i < WorkerComplaints.Count) WorkerComplaints[i] = "";
+            VisualDuties[i] = "";
+            if (i < VisualValid.Count)
+            {
+                VisualValid[i] = false;
+                VisualSpeed[i] = 0f;
+                VisualOffsets[i] = Vector3.zero;
+            }
+            if (i < HeadLookAngles.Count) HeadLookAngles[i] = Vector2.zero;
+            if (i < CoffeeCarryTimer.Count)
+            {
+                CoffeeCarryTimer[i] = 0f;
+                PrevDrinkingCoffee[i] = false;
+            }
+            if (i < SocialPartners.Count) SocialPartners[i] = -1;
+            if (i < ChairSlideT.Count) ChairSlideT[i] = 0f;
+            CoatRoles[i] = "";
+        }
+
+        private void ApplyCoat(int i, string role, string workerId = "")
+        {
+            var key = $"{role}:{workerId}";
+            if (i >= People.Count || CoatRoles[i] == key) return;
+            if (Animators[i] == null && ModelPrefab != null) SpawnBody(i);
+            CoatRoles[i] = key;
+            var look = AppearanceFor(workerId, role, i);
+            var hairStyle = look.GetInt("hair_style", 0);
+            var jacketColor = (Color)look["jacket_color"];
+            var seamColor = (Color)look["seam_color"];
+            var hairColor = (Color)look["hair_color"];
+            var skinColor = (Color)look["skin_color"];
+
+            foreach (var r in People[i].GetComponentsInChildren<Renderer>(true))
+            {
+                var n = r.gameObject.name;
+                if (n == "Dalga sac") r.enabled = hairStyle != 3;
+                else if (n == "Dalga sac_001") r.enabled = hairStyle != 2;
+                else if (n == "Dalga sac_002") r.enabled = hairStyle != 1;
+                else if (n == "Dalga sac_003") r.enabled = hairStyle == 0 || hairStyle == 2;
+
+                var mats = r.materials;
+                for (var s = 0; s < mats.Length; s++)
+                {
+                    var m = mats[s];
+                    if (m == null) continue;
+                    var mname = m.name ?? "";
+                    if (mname.Contains("jacket")) m.color = jacketColor;
+                    else if (mname.Contains("seam")) m.color = seamColor;
+                    else if (mname.Contains("hair")) m.color = hairColor;
+                    else if (mname.Contains("skin")) m.color = skinColor;
+                    else if (mname.Contains("warm")) m.color = Color.Lerp(skinColor, m.color, 0.58f);
+                }
+            }
+            AttachAccessory(People[i], look.GetInt("accessory", 0), (Color)look["accessory_color"], jacketColor);
+        }
+
+        private static void AttachAccessory(GameObject body, int kind, Color tint, Color accent)
+        {
+            if (body == null) return;
+            Transform head = null;
+            foreach (var t in body.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Head") { head = t; break; }
+            }
+            if (head == null) return;
+            var existing = head.Find("HeadAccessory");
+            if (existing != null) Destroy(existing.gameObject);
+            if (kind == 0) return;
+
+            var attach = NodeHelpers.CreateNode3D("HeadAccessory", head);
+            var mat = NodeHelpers.CreateStandardMaterial(tint, 0.42f, 0.62f);
+            if (kind == 1)
+            {
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    var cx = 0.071f * sx;
+                    foreach (var y in new[] { 0.09f, 0.188f })
+                        AccBox(attach.transform, new Vector3(cx, y, 0.182f), new Vector3(0.104f, 0.007f, 0.007f), mat);
+                    foreach (var dx in new[] { -0.050f, 0.050f })
+                        AccBox(attach.transform, new Vector3(cx + dx, 0.139f, 0.182f), new Vector3(0.007f, 0.100f, 0.007f), mat);
+                }
+                AccBox(attach.transform, new Vector3(0f, 0.151f, 0.181f), new Vector3(0.045f, 0.007f, 0.007f), mat);
+            }
+            else if (kind == 2)
+            {
+                var dotMat = NodeHelpers.CreateStandardMaterial(accent, 0f, 0.68f);
+                AccBox(attach.transform, new Vector3(0.205f, 0.100f, 0.018f), new Vector3(0.028f, 0.056f, 0.044f), mat);
+                AccBox(attach.transform, new Vector3(0.221f, 0.100f, 0.018f), new Vector3(0.006f, 0.025f, 0.022f), dotMat);
+            }
+            else if (kind == 3)
+            {
+                var bandMat = NodeHelpers.CreateStandardMaterial(Color.Lerp(accent, Color.white, 0.12f), 0f, 0.45f);
+                foreach (var y in new[] { 0.247f, 0.264f })
+                    AccBox(attach.transform, new Vector3(0.121f, y, 0.125f), new Vector3(0.066f, 0.009f, 0.012f), bandMat);
+            }
+        }
+
+        private static void AccBox(Transform parent, Vector3 pos, Vector3 size, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        public static Dictionary<string, object> VacantRecord()
+        {
+            return new Dictionary<string, object>
+            {
+                ["x"] = (double)Entry.x,
+                ["z"] = (double)Entry.z,
+                ["goal"] = "entry",
+                ["mode"] = "away",
+                ["work"] = 0.0,
+                ["speed"] = 0.0,
+                ["pause"] = 0.0,
+                ["need"] = 0.0,
+                ["worker_id"] = "",
+            };
+        }
+
+        public static bool SupportRole(string role) => role == "systems" || role == "support";
+
+        public static double TaskFactor(string role, bool isProject)
+        {
+            switch (role)
+            {
+                case "sales": return 0.0;
+                case "support": return isProject ? 0.30 : 1.45;
+                case "network": return isProject ? 0.68 : 0.72;
+                case "systems": return isProject ? 0.2 : 1.0;
+                default: return isProject ? 1.0 : 0.2;
+            }
+        }
+
+        private static bool IsNum(object v, double low, double high)
+        {
+            if (v is int i) return i >= low && i <= high;
+            if (v is long l) return l >= low && l <= high;
+            if (v is float f) return float.IsFinite(f) && f >= low && f <= high;
+            if (v is double d) return double.IsFinite(d) && d >= low && d <= high;
+            return false;
+        }
+
+        private static bool ValidPoint(object p, Dictionary<string, object> layout = null)
+        {
+            if (p is not List<object> list || list.Count != 2) return false;
+            if (!IsNum(list[0], -3.1, 6.36) || !IsNum(list[1], -2.6, 8.85)) return false;
+            var x = Convert.ToDouble(list[0]);
+            var z = Convert.ToDouble(list[1]);
+            return x <= 4.25 || StudioNavigation.Interior(new SysVector3((float)x, 0f, (float)z), true);
+        }
+
+        public static bool Valid(Dictionary<string, object> d, Dictionary<string, object> layout = null)
+        {
+            if (d == null || d.Count == 0) return true;
+            if (d.Count != 2 || !d.TryGetValue("day", out var dayObj) || !IsNum(dayObj, 1, 1e9)) return false;
+            var dayD = Convert.ToDouble(dayObj);
+            if (Math.Floor(dayD) != dayD) return false;
+            if (!d.TryGetValue("workers", out var workersObj) || workersObj is not List<object> workers || workers.Count < 2) return false;
+
+            var coffee = false;
+            var claimed = new HashSet<string>();
+            var optionalKeys = new[]
+            {
+                "completed", "duty", "nav", "defer_until", "needs", "credits", "bank",
+                "work_task", "ot", "social_id", "snack_after", "worker_id",
+                "sales_remainder", "lead_sales_remainder", "feature_bank",
+            };
+
+            foreach (var rawW in workers)
+            {
+                if (rawW is not Dictionary<string, object> w) return false;
+                var optional = 0;
+                foreach (var key in optionalKeys) if (w.ContainsKey(key)) optional++;
+
+                if (w.ContainsKey("feature_bank") && !OfficeClock.ValidFeatureBank(w["feature_bank"])) return false;
+                if (w.ContainsKey("worker_id"))
+                {
+                    if (w["worker_id"] is not string wid) return false;
+                    if (wid != "" && !Hiring.ValidId(wid)) return false;
+                }
+                if (w.ContainsKey("needs") && !CrewNeeds.Valid(w["needs"])) return false;
+                var widStr = w.GetString("worker_id", "");
+                var rolePrefix = widStr.Split('_')[0];
+                if (w.ContainsKey("lead_sales_remainder"))
+                {
+                    if (rolePrefix != "sales" || !IsNum(w["lead_sales_remainder"], 0, 19)) return false;
+                    var lv = Convert.ToDouble(w["lead_sales_remainder"]);
+                    if ((int)lv != lv) return false;
+                }
+                if (w.ContainsKey("sales_remainder"))
+                {
+                    if (rolePrefix != "sales" || !IsNum(w["sales_remainder"], 0, 24)) return false;
+                    var sv = Convert.ToDouble(w["sales_remainder"]);
+                    if ((int)sv != sv) return false;
+                }
+                if (w.ContainsKey("snack_after") && !IsNum(w["snack_after"], 0, 1440)) return false;
+                if (w.ContainsKey("credits"))
+                {
+                    if (w["credits"] is not Dictionary<string, object> credits) return false;
+                    foreach (var kv in credits)
+                        if ((kv.Key != "support" && kv.Key != "project") || kv.Value is not bool b || !b) return false;
+                }
+                if (w.ContainsKey("ot"))
+                {
+                    var ot = w["ot"]?.ToString();
+                    if (ot != "weekend" && ot != "afterhours") return false;
+                }
+                if (w.ContainsKey("work_task"))
+                {
+                    var wt = w["work_task"]?.ToString();
+                    if (wt != "" && wt != "support" && wt != "project" && wt != "marketing") return false;
+                }
+                if (w.GetString("work_task", "") == "marketing" && rolePrefix != "sales") return false;
+                if (rolePrefix == "sales")
+                {
+                    var dty = w.GetString("duty", "auto");
+                    var wt = w.GetString("work_task", "");
+                    if ((dty != "auto" && dty != "off") || (wt != "" && wt != "marketing")
+                        || w.GetDouble("work", 0.0) != 0.0 || w.GetDict("credits").Count > 0
+                        || (w.ContainsKey("bank") && w["bank"] is not Dictionary<string, object>)
+                        || (w.ContainsKey("bank") && w.GetDict("bank").Count > 0)) return false;
+                }
+                if (w.ContainsKey("bank"))
+                {
+                    if (w["bank"] is not Dictionary<string, object> bank) return false;
+                    foreach (var kv in bank)
+                    {
+                        if ((kv.Key != "support" && kv.Key != "project") || kv.Key == w.GetString("work_task", "")
+                            || !IsNum(kv.Value, 0, 60) || Convert.ToDouble(kv.Value) >= 60.0) return false;
+                    }
+                }
+                if (w.Count != 8 + optional || Array.IndexOf(Duties, w.GetString("duty", "auto")) < 0
+                    || (w.ContainsKey("completed") && w["completed"] is not bool)
+                    || Array.IndexOf(Modes, w.GetString("mode", "")) < 0) return false;
+
+                var goal = w.GetString("goal", "");
+                if (goal == "sofa" || goal == "snack")
+                {
+                    if (!w.TryGetValue("social_id", out var sidObj) || sidObj is not string sid
+                        || string.IsNullOrEmpty(sid) || sid.Length > 128 || claimed.Contains(sid)) return false;
+                    var mode = w.GetString("mode", "");
+                    if (mode != "walking" && mode != "break") return false;
+                    claimed.Add(sid);
+                }
+                else if (w.ContainsKey("social_id")) return false;
+
+                if (Array.IndexOf(Goals, goal) < 0) return false;
+                if (!IsNum(w.GetOrDefault("work", -1), 0, 60) || w.GetDouble("work", 0) >= 60.0) return false;
+                if (!IsNum(w.GetOrDefault("need", -1), 0, 200)) return false;
+                if (!IsNum(w.GetOrDefault("pause", -1), 0, 50) || !IsNum(w.GetOrDefault("speed", -1), 0, 1)) return false;
+                if (!ValidPoint(new List<object> { w.GetOrDefault("x"), w.GetOrDefault("z") }, layout)) return false;
+                if (w.ContainsKey("defer_until") && !IsNum(w["defer_until"], 0, 1212)) return false;
+
+                if (w.ContainsKey("nav"))
+                {
+                    if (w["nav"] is not Dictionary<string, object> n) return false;
+                    if (n.Count != 4 + (n.ContainsKey("blocked") ? 1 : 0) || !IsNum(n.GetOrDefault("revision", -1), 0, 1e9)) return false;
+                    if (n.ContainsKey("blocked") && (n["blocked"] is not bool bl || !bl)) return false;
+                    if (!ValidPoint(n.GetOrDefault("target"), layout)) return false;
+                    if (n.GetOrDefault("path") is not List<object> pathList || pathList.Count > 1600) return false;
+                    if (Array.IndexOf(Goals, n.GetString("goal", "")) < 0) return false;
+                    foreach (var pt in pathList) if (!ValidPoint(pt, layout)) return false;
+                }
+                if (goal == "coffee")
+                {
+                    if (coffee) return false;
+                    coffee = true;
+                }
+            }
+            return true;
+        }
+
+        public void ResetCrew()
+        {
+            CoffeeUser = -1;
+            Revision = -1;
+            CachedStudio = new Dictionary<string, object>();
+            FounderVisualPos = InfVec();
+            FounderVisualActive = false;
+            VisualTime = 0f;
+            _cachedUrgent = false;
+            _cachedInsolvencyBoost = 0f;
+            WalkStepPhase = 0f;
+            _pendingStepPulse = false;
+            _pendingStepCadence = 1f;
+            for (var i = 0; i < VisualValid.Count; i++)
+            {
+                VisualValid[i] = false;
+                VisualSpeed[i] = 0f;
+                VisualOffsets[i] = Vector3.zero;
+            }
+            for (var i = 0; i < HeadLookAngles.Count; i++) HeadLookAngles[i] = Vector2.zero;
+            for (var i = 0; i < CoffeeCarryTimer.Count; i++)
+            {
+                CoffeeCarryTimer[i] = 0f;
+                PrevDrinkingCoffee[i] = false;
+            }
+            for (var i = 0; i < SocialPartners.Count; i++) SocialPartners[i] = -1;
+            for (var i = 0; i < ChairSlideT.Count; i++) ChairSlideT[i] = 0f;
+            gameObject.SetActive(false);
+            Records.Clear();
+        }
+
+        private void EnsurePresentArrays(int kind)
+        {
+            while (VisualValid.Count <= kind)
+            {
+                var idx = VisualValid.Count;
+                var fb = idx < Records.Count
+                    ? new Vector3((float)Records[idx].GetDouble("x", 0), 0f, (float)Records[idx].GetDouble("z", 0))
+                    : Vector3.zero;
+                VisualPos.Add(fb);
+                VisualValid.Add(false);
+                VisualSpeed.Add(0f);
+                VisualOffsets.Add(Vector3.zero);
+            }
+            while (HeadLookAngles.Count <= kind) HeadLookAngles.Add(Vector2.zero);
+            while (CoffeeCarryTimer.Count <= kind) CoffeeCarryTimer.Add(0f);
+            while (PrevDrinkingCoffee.Count <= kind) PrevDrinkingCoffee.Add(false);
+            while (SocialPartners.Count <= kind) SocialPartners.Add(-1);
+            while (ChairSlideT.Count <= kind) ChairSlideT.Add(0f);
+            while (OverheadIcons.Count <= kind) OverheadIcons.Add(null);
+            while (WorkerComplaints.Count <= kind) WorkerComplaints.Add("");
+        }
+
+        private static Sprite OverheadSprite(string kind)
+        {
+            if (OverheadSprites.TryGetValue(kind, out var cached)) return cached;
+            var ring = Hex("#38bdf8");
+            switch (kind)
+            {
+                case "heat": ring = Hex("#ef4444"); break;
+                case "noise": ring = Hex("#f59e0b"); break;
+                case "both": ring = Hex("#f43f5e"); break;
+                case "coffee": ring = Hex("#d97706"); break;
+                case "social": ring = Hex("#14b8a6"); break;
+            }
+            var bg = new Color(0.09f, 0.13f, 0.20f, 0.92f);
+            const int size = 32;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x - 16f;
+                    var dy = y - 16f;
+                    var d = Mathf.Sqrt(dx * dx + dy * dy);
+                    tex.SetPixel(x, y, d <= 12.2f ? bg : d <= 14.5f ? ring : Color.clear);
+                }
+            }
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
+            OverheadSprites[kind] = sp;
+            return sp;
+        }
+
+        public static Dictionary<string, object> GaitProfile(Dictionary<string, object> needs, bool urgent = false, float distressBoost = 0f)
+        {
+            var energy = needs != null ? (float)needs.GetDouble("energy", 80.0) : 80f;
+            var stress = needs != null ? (float)needs.GetDouble("stress", 20.0) : 20f;
+            if (!float.IsFinite(energy)) energy = 80f;
+            if (!float.IsFinite(stress)) stress = 20f;
+            energy = Mathf.Clamp(energy, 0f, 100f);
+            stress = Mathf.Clamp(stress, 0f, 100f);
+            var boost = float.IsFinite(distressBoost) ? Mathf.Max(0f, distressBoost) : 0f;
+            var effectiveStress = Mathf.Clamp(stress + boost, 0f, 100f);
+            if (urgent)
+                return new Dictionary<string, object> { ["cadence"] = 1.24f, ["lean_x"] = 0.085f, ["slouch"] = 0f, ["tag"] = "urgent" };
+            if (boost >= 12f)
+            {
+                var anxiety = Mathf.Clamp(Mathf.Max((45f - energy) / 45f, Mathf.Max((effectiveStress - 50f) / 50f, boost / 40f)), 0.2f, 1f);
+                return new Dictionary<string, object>
+                {
+                    ["cadence"] = Mathf.Lerp(0.88f, 0.80f, anxiety),
+                    ["lean_x"] = Mathf.Lerp(0.04f, 0.072f, anxiety),
+                    ["slouch"] = Mathf.Lerp(0.025f, 0.052f, anxiety),
+                    ["tag"] = boost >= 20f ? "anxious" : "tired",
+                };
+            }
+            if (energy <= 45f || effectiveStress >= 55f)
+            {
+                var fatigue = Mathf.Clamp01(Mathf.Max((45f - energy) / 45f, (effectiveStress - 55f) / 45f));
+                return new Dictionary<string, object>
+                {
+                    ["cadence"] = Mathf.Lerp(0.89f, 0.82f, fatigue),
+                    ["lean_x"] = Mathf.Lerp(0.035f, 0.065f, fatigue),
+                    ["slouch"] = Mathf.Lerp(0.02f, 0.045f, fatigue),
+                    ["tag"] = "tired",
+                };
+            }
+            if (energy >= 75f && effectiveStress <= 25f)
+                return new Dictionary<string, object> { ["cadence"] = 1.10f, ["lean_x"] = 0.02f, ["slouch"] = 0f, ["tag"] = "energetic" };
+            return new Dictionary<string, object> { ["cadence"] = 1.0f, ["lean_x"] = 0.015f, ["slouch"] = 0f, ["tag"] = "normal" };
+        }
+
+        public static Vector2 ComputeHeadLook(Vector3 origin, float heading, Vector3 target, float maxRange = HeadLookRange)
+        {
+            if (!IsFinite(origin) || !IsFinite(target) || !float.IsFinite(heading) || maxRange <= 0f)
+                return Vector2.zero;
+            var to = target - origin;
+            var horizSq = to.x * to.x + to.z * to.z;
+            if (horizSq < 0.0004f || horizSq > maxRange * maxRange) return Vector2.zero;
+            var desiredYaw = Mathf.Atan2(to.x, to.z);
+            var relYaw = WrapAngle(desiredYaw - heading);
+            if (Mathf.Abs(relYaw) > 1.75f) return Vector2.zero;
+            var pitch = Mathf.Atan2(-to.y, Mathf.Max(Mathf.Sqrt(horizSq), 0.25f));
+            return new Vector2(Mathf.Clamp(relYaw, -HeadYawMax, HeadYawMax), Mathf.Clamp(pitch, -HeadPitchMax, HeadPitchMax));
+        }
+
+        public float ConsumeStepPulse()
+        {
+            if (!_pendingStepPulse) return 0f;
+            _pendingStepPulse = false;
+            return _pendingStepCadence;
+        }
+
+        public Vector3 GetVisualPos(int kind)
+        {
+            if (kind >= 0 && kind < VisualValid.Count && VisualValid[kind])
+                return VisualPos[kind] + VisualOffsets[kind];
+            if (kind >= 0 && kind < Records.Count)
+                return new Vector3((float)Records[kind].GetDouble("x", 0), 0f, (float)Records[kind].GetDouble("z", 0));
+            return Vector3.zero;
+        }
+
+        public void SetFounderVisualPos(Vector3 pos, bool active = true)
+        {
+            if (active && IsFinite(pos))
+            {
+                FounderVisualPos = new Vector3(pos.x, 0f, pos.z);
+                FounderVisualActive = true;
+            }
+            else
+            {
+                FounderVisualPos = InfVec();
+                FounderVisualActive = false;
+            }
+        }
+
+        public bool ReserveFounderCoffee()
+        {
+            if (CoffeeUser >= 0) return false;
+            CoffeeUser = -2;
+            return true;
+        }
+
+        public void ReleaseFounderCoffee()
+        {
+            if (CoffeeUser == -2) CoffeeUser = -1;
+        }
+
+        public Vector3 WaitingPlace(int i)
+        {
+            if (i < 2) return Rest[i];
+            var n = i - 2;
+            return new Vector3(-0.52f + (n % 5) * 0.58f, 0f, 0.43f + ((n / 5) % 5) * 0.48f);
+        }
+
+        public string Status(int kind)
+        {
+            if (!gameObject.activeSelf || kind < 0 || kind >= Records.Count || kind >= Members.Count || Members[kind].Count == 0)
+                return "away";
+            return Records[kind].GetString("mode", "away");
+        }
+
+        public bool Active(int kind) => (Status(kind) == "work" || Status(kind) == "walking") && Records[kind].GetString("goal", "") == "desk";
+
+        public bool Busy()
+        {
+            for (var i = 0; i < Records.Count; i++) if (Active(i)) return true;
+            return false;
+        }
+
+        public float Progress(int kind) => Status(kind) != "away" ? (float)(Records[kind].GetDouble("work", 0.0) / 60.0) : 0f;
+
+        public string DutyFor(int i) => (i >= 0 && i < Records.Count) ? Records[i].GetString("duty", "auto") : "auto";
+
+        public static bool LedShift(Shift sim) => sim.Phase <= 8 && sim.Office.Count > 0 && CeoPolicies.Leader(sim.State) != "";
+
+        public string ProjectedTask(Shift sim, int i)
+        {
+            if (i < 0 || i >= Records.Count || i >= Members.Count || Members[i].Count == 0) return "";
+            var duty = DutyFor(i);
+            var role = Members[i].GetString("role", "");
+            if (role == "sales") return (duty == "auto" && MarketingSales.Available(sim.State)) ? "marketing" : "";
+            var credits = Records[i].GetDict("credits");
+            var canSupport = sim.Phase == 8 && sim.Queue > 0 && !credits.ContainsKey("support");
+            var job = sim.Office.GetString("job", "");
+            var canProject = sim.Phase == 8
+                ? (sim.FeaturePoints() < 6 && !credits.ContainsKey("project"))
+                : (job == "client" || job == "custom" || job == "product" || job == "contract");
+
+            if (duty == "off") return "";
+            if (duty == "support") return canSupport ? "support" : "";
+            if (duty == "project") return canProject ? "project" : "";
+            if (duty == "auto" && sim.Phase == 8 && (LedShift(sim) || CeoPolicies.SupportRoutingActive(sim.State)))
+            {
+                if (canSupport && (sim.Queue >= 4 || Records[i].GetString("work_task", "") == "support")) return "support";
+                if (canProject) return "project";
+                return canSupport ? "support" : "";
+            }
+            if (duty == "auto" && sim.Phase == 8)
+            {
+                var preferSupport = SupportRole(role);
+                if (canSupport && preferSupport) return "support";
+                if (canProject && !preferSupport) return "project";
+                if (!canSupport && !canProject) return "";
+                for (var j = 0; j < Members.Count; j++)
+                {
+                    if (j == i || Members[j].Count == 0 || j >= Seats.Count || !IsFinite(Seats[j])) continue;
+                    var oRole = Members[j].GetString("role", "");
+                    if (oRole == "sales" || SupportRole(oRole) == preferSupport) continue;
+                    var oDuty = DutyFor(j);
+                    if (oDuty != "off" && oDuty != (preferSupport ? "support" : "project")) return "";
+                }
+            }
+            var supportFirst = duty == "support_first" || (duty == "auto" && SupportRole(role));
+            if (canSupport && (supportFirst || !canProject)) return "support";
+            return canProject ? "project" : "";
+        }
+
+        private static void SwitchTask(Dictionary<string, object> w, string task)
+        {
+            var cur = w.GetString("work_task", "");
+            if (cur == task) return;
+            var bank = w.GetDict("bank");
+            var work = w.GetDouble("work", 0.0);
+            if ((cur == "support" || cur == "project") && work > 0.0) bank[cur] = work;
+            w["work"] = bank.GetDouble(task, 0.0);
+            bank.Remove(task);
+            w["bank"] = bank;
+            w["work_task"] = task;
+        }
+
+        public bool SetDuty(Shift sim, string id, string duty)
+        {
+            if (sim.Phase > 8 || Array.IndexOf(Duties, duty) < 0) return false;
+            Sync(sim, gameObject.activeSelf);
+            for (var i = 0; i < Members.Count; i++)
+            {
+                if (i < Records.Count && !string.IsNullOrEmpty(id) && Members[i].GetString("id", "") == id)
+                {
+                    if (Members[i].GetString("role", "") == "sales" && duty != "auto" && duty != "off") return false;
+                    Records[i]["duty"] = duty;
+                    if (sim.Phase == 8) SwitchTask(Records[i], IsFinite(Seats[i]) ? ProjectedTask(sim, i) : "");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public double StationRate(Shift sim, int i, double minute = -1.0)
+        {
+            if (i < 0 || i >= StationIds.Count || !IsFinite(Seats[i]) || Members[i].Count == 0) return 0.0;
+            return Capacity(sim, i, WorkstationConditions.Measure(sim.State, StationIds[i], minute, Members[i].GetString("trait", "")), MentorFor(i) >= 0);
+        }
+
+        private double Capacity(Shift sim, int i, Dictionary<string, object> reading, bool mentored)
+        {
+            var bonus = mentored ? StaffTraits.Catalog.GetDict("mentor").GetDouble("speed", 1.0) : 1.0;
+            return Members[i].GetDouble("rate", 1.0)
+                * CompanyEvents.SpeedFactor(sim.State)
+                * CrisisDirector.ProductivityMultiplier(sim.State, Members[i].GetString("id", ""))
+                * reading.GetDouble("net_speed", 1.0)
+                * CrewNeeds.Efficiency(Records[i].GetDict("needs"))
+                * Fit[i].GetDouble("factor", 1.0)
+                * bonus
+                * (LedShift(sim) ? 1.05 : 1.0);
+        }
+
+        private Dictionary<string, object> NewWorker(int kind, int day)
+        {
+            return new Dictionary<string, object>
+            {
+                ["x"] = (double)Entry.x,
+                ["z"] = (double)Entry.z,
+                ["goal"] = "entry",
+                ["mode"] = "away",
+                ["work"] = 0.0,
+                ["speed"] = 0.0,
+                ["pause"] = 0.0,
+                ["need"] = 42.0 * OfficeSchedule.Variation(day, kind, 0),
+                ["needs"] = CrewNeeds.Seed(),
+                ["work_task"] = "",
+                ["bank"] = new Dictionary<string, object>(),
+                ["credits"] = new Dictionary<string, object>(),
+            };
+        }
+
+        public static Dictionary<string, object> ShiftTimes(int day, int i) => OfficeSchedule.ShiftTimes(day, i);
+
+        private void ClearSocial(Dictionary<string, object> w)
+        {
+            if (!w.ContainsKey("social_id")) return;
+            w.Remove("social_id");
+            w.Remove("nav");
+            w["goal"] = "rest";
+            w["mode"] = "idle";
+            w["pause"] = 0.0;
+        }
+
+        private void Release(int i)
+        {
+            if (CoffeeUser == i) CoffeeUser = -1;
+            if (i < Records.Count) ClearSocial(Records[i]);
+        }
+
+        private void OffSlot(int i, Dictionary<string, object> w)
+        {
+            Release(i);
+            if (w.GetString("mode", "") == "away") { w["goal"] = "entry"; return; }
+            var p = new Vector3((float)w.GetDouble("x", 0), 0f, (float)w.GetDouble("z", 0));
+            if (Vector3.Distance(p, Entry) < 0.001f)
+            {
+                w["mode"] = "away"; w["goal"] = "entry"; w.Remove("nav"); return;
+            }
+            if (w.GetString("goal", "") != "exit")
+            {
+                w["goal"] = "exit"; w["mode"] = "walking"; w["pause"] = 0.0; w.Remove("nav");
+            }
+        }
+
+        public List<int> MentorsNear(Dictionary<string, object> d, string desk)
+        {
+            var matches = new List<int>();
+            foreach (var m in MentorIndices)
+            {
+                if (m < Members.Count && IsFinite(Seats[m]) && WorkstationConditions.WithinMentorRange(d, desk, StationIds[m]))
+                    matches.Add(m);
+            }
+            return matches;
+        }
+
+        public bool AtWork(int i) => Records[i].GetString("mode", "") == "work" && Records[i].GetString("goal", "") == "desk" && DutyFor(i) != "off";
+
+        public int MentorFor(int i)
+        {
+            if (NearbyMentors.TryGetValue(i, out var list) && AtWork(i))
+            {
+                foreach (var m in list) if (AtWork(m)) return m;
+            }
+            return -1;
+        }
+
+        public void SyncStations(Shift sim, double minute)
+        {
+            var d = sim.Studio;
+            CachedStudio = d;
+            var day = sim.Office.GetInt("day", 1);
+            var band = d.GetDict("desk_slots").Count == 0
+                ? "dedicated"
+                : $"{day}/{HybridDesk.Window(day, minute)}{(minute >= 720.0 && minute < 780.0 ? "/lunch" : "")}";
+            var version = d.GetList("log").Count;
+            if (Revision == version && StationWindow == band) return;
+
+            StationWindow = band;
+            SocialItems = d.GetDict("items");
+            SocialIds = new Dictionary<string, List<string>> { ["sofa"] = new List<string>(), ["snack"] = new List<string>() };
+            foreach (var kv in SocialItems)
+            {
+                if (kv.Value is Dictionary<string, object> item)
+                {
+                    var k = item.GetString("kind", "");
+                    if (SocialIds.TryGetValue(k, out var list)) list.Add(kv.Key);
+                }
+            }
+            foreach (var list in SocialIds.Values) list.Sort();
+            Revision = version;
+            Scheduled.Clear();
+            LunchHere.Clear();
+            foreach (var row in d.GetDict("desk_slots").Values)
+            {
+                if (row is Dictionary<string, object> rd)
+                    foreach (var who in rd.Values) Scheduled[who?.ToString() ?? ""] = true;
+            }
+            if (minute >= 720.0 && minute < 780.0)
+            {
+                foreach (var who in Scheduled.Keys)
+                {
+                    if (HybridDesk.StationFor(d, who, day, 719.0) != "" && HybridDesk.StationFor(d, who, day, 780.0) != "")
+                        LunchHere[who] = true;
+                }
+            }
+
+            for (var i = 0; i < Members.Count; i++)
+            {
+                while (Seats.Count <= i) { Seats.Add(InfVec()); Headings.Add(Mathf.PI); Rates.Add(0f); Paths.Add(new List<Vector3>()); }
+                Seats[i] = InfVec();
+                Rates[i] = 0f;
+                Paths[i] = new List<Vector3>();
+                var who = Members[i].GetString("id", "");
+                var id = HybridDesk.StationFor(d, who, day, minute);
+                var prev = i < StationIds.Count ? StationIds[i] : "";
+                while (Fit.Count <= i) Fit.Add(new Dictionary<string, object>());
+                Fit[i] = StaffExpectations.Measure(sim.State, Members[i], id);
+
+                if (prev != id && Records[i].GetDict("nav").Count > 0)
+                {
+                    var ng = Records[i].GetDict("nav").GetString("goal", "");
+                    if ((ng == "desk" || ng == "entry") && (prev != "" || id == ""))
+                        Records[i].Remove("nav");
+                }
+                while (StationIds.Count <= i) StationIds.Add("");
+                StationIds[i] = id;
+                if (i < Chairs.Count) Chairs[i].SetActive(id == "");
+
+                if (id != "" && StudioLayout.Computer(d, id).Count > 0)
+                {
+                    var item = d.GetDict("items").GetDict(id);
+                    var f = StudioLayout.Footprint(item);
+                    var seatSys = StudioNavigation.Scoped(d)
+                        ? StudioNavigation.SeatSpot(d, ToSys(Entry), item)
+                        : StudioNavigation.Approach(d, ToSys(Entry), f);
+                    var seat = ToUnity(seatSys);
+                    if (IsFinite(seat))
+                    {
+                        var face = ToUnity(StudioLayout.Ground(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f)) - seat;
+                        Seats[i] = seat;
+                        Headings[i] = Mathf.Atan2(face.x, face.z);
+                        Rates[i] = (float)(StudioLayout.Speed(d, id) * Members[i].GetDouble("rate", 1.0) * Fit[i].GetDouble("factor", 1.0));
+                        var n = Records[i].GetDict("nav");
+                        var ng = n.GetString("goal", "");
+                        if (ng == "desk" || ng == "entry")
+                        {
+                            var tgt = n.GetList("target");
+                            if (tgt.Count == 2)
+                            {
+                                var tv = new Vector3(Convert.ToSingle(tgt[0]), 0f, Convert.ToSingle(tgt[1]));
+                                if (Vector3.Distance(seat, tv) > 0.001f) Records[i].Remove("nav");
+                            }
+                        }
+                    }
+                }
+                if (IsFinite(Seats[i]) && Records[i].GetString("mode", "") == "work" && Records[i].GetString("goal", "") == "desk")
+                {
+                    var here = new Vector3((float)Records[i].GetDouble("x", 0), 0f, (float)Records[i].GetDouble("z", 0));
+                    if (Vector3.Distance(here, Seats[i]) > 0.001f) { Records[i]["mode"] = "walking"; Records[i].Remove("nav"); }
+                }
+                if (!IsFinite(Seats[i]) && Records[i].GetString("goal", "") == "desk")
+                {
+                    Records[i]["mode"] = "idle"; Records[i]["goal"] = "rest";
+                }
+                if (i < Desks.Count && IsFinite(Seats[i]))
+                {
+                    Desks[i].transform.localPosition = Seats[i];
+                    Desks[i].transform.localRotation = Quaternion.AngleAxis((Headings[i] - Mathf.PI) * Mathf.Rad2Deg, Vector3.up);
+                }
+            }
+
+            MentorIndices.Clear();
+            WorkOrder.Clear();
+            NearbyMentors.Clear();
+            for (var i = 0; i < Members.Count; i++)
+            {
+                if (Members[i].GetString("trait", "") == "mentor") MentorIndices.Add(i);
+                else if (Members[i].Count > 0) WorkOrder.Add(i);
+            }
+            foreach (var i in WorkOrder)
+            {
+                if (IsFinite(Seats[i]) && StaffExpectations.Level(Members[i]) == "junior")
+                    NearbyMentors[i] = MentorsNear(d, StationIds[i]);
+            }
+            var ordered = new List<int>(MentorIndices);
+            ordered.AddRange(WorkOrder);
+            WorkOrder = ordered;
+        }
+
+        public void Sync(Shift sim, bool enabled, double at = -1.0) => SyncInternal(sim, enabled, at, true);
+
+        private void SyncInternal(Shift sim, bool enabled, double at, bool snapVisual)
+        {
+            var present = sim.Phase <= 8 && (sim.Role || sim.Staff > 0 || sim.Roster.Count > 0) && sim.Office.Count > 0;
+            gameObject.SetActive(enabled && present);
+            if (!present)
+            {
+                foreach (var body in People) body.SetActive(false);
+                foreach (var baseGo in Desks) baseGo.SetActive(false);
+                Members.Clear();
+                if (CoffeeUser != -2) CoffeeUser = -1;
+                Records.Clear();
+                Revision = -1;
+                return;
+            }
+            if (!StudioNavigation.Scoped(sim.Studio)) sim.EnsureLayoutScope();
+            var office = sim.Office;
+            var day = office.GetInt("day", 1);
+            var crewDict = office.GetDict("crew");
+            if (crewDict.GetInt("day", 0) != day)
+            {
+                Revision = -1;
+                var prevList = crewDict.GetList("workers");
+                var renewed = new List<object>();
+                for (var i = 0; i < prevList.Count; i++)
+                {
+                    var row = NewWorker(i, day);
+                    if (prevList[i] is Dictionary<string, object> pw)
+                    {
+                        if (pw.ContainsKey("worker_id")) row["worker_id"] = pw["worker_id"];
+                        if (pw.ContainsKey("duty")) row["duty"] = pw["duty"];
+                        if (pw.ContainsKey("needs")) row["needs"] = CrewNeeds.NextDay(pw.GetDict("needs"));
+                    }
+                    renewed.Add(row);
+                }
+                crewDict = new Dictionary<string, object> { ["day"] = day, ["workers"] = renewed };
+                office["crew"] = crewDict;
+            }
+
+            if (Revision < 0 || CachedRosterSize != sim.Roster.Count || CachedHrRevision != sim.HrRevision
+                || Members.Count < 2 || CachedSys != sim.Role || CachedDev != (sim.Staff > 0))
+            {
+                CachedRosterSize = sim.Roster.Count;
+                CachedHrRevision = sim.HrRevision;
+                CachedSys = sim.Role;
+                CachedDev = sim.Staff > 0;
+                Members = sim.Employees();
+                HasWorkers = Members.Any(p => p.Count > 0);
+                EnsurePeople(Members.Count);
+                Revision = -1;
+            }
+            gameObject.SetActive(enabled && HasWorkers);
+
+            var rawWorkers = crewDict.GetList("workers");
+            Records = new List<Dictionary<string, object>>();
+            foreach (var rw in rawWorkers)
+                if (rw is Dictionary<string, object> wd) Records.Add(wd);
+            if (Records.Count > Members.Count) Records.RemoveRange(Members.Count, Records.Count - Members.Count);
+            while (Records.Count < Members.Count) Records.Add(NewWorker(Records.Count, day));
+            crewDict["workers"] = Records.Cast<object>().ToList();
+
+            for (var i = 0; i < Members.Count; i++)
+            {
+                var id = Members[i].GetString("id", "");
+                var w = Records[i];
+                if (id == "")
+                {
+                    if (i >= 2 || (i < CoatRoles.Count && CoatRoles[i] != "" && CoatRoles[i] != "base")) RetireBody(i);
+                    if (w.GetString("worker_id", null) != "" || w.GetString("mode", "") != "away" || w.ContainsKey("needs"))
+                        Records[i] = VacantRecord();
+                    if (i < Paths.Count) Paths[i].Clear();
+                    continue;
+                }
+                if (w.ContainsKey("worker_id") && w.GetString("worker_id", "") != id) Records[i] = NewWorker(i, day);
+                Records[i]["worker_id"] = id;
+                ApplyCoat(i, Members[i].GetString("role", ""), id);
+            }
+
+            if (at < 0.0) at = office.GetDouble("minute", 540.0);
+            _cachedUrgent = IsUrgent(sim, at);
+            _cachedInsolvencyBoost = (float)InsolvencyTracker.StressBoost(sim.State);
+            if (snapVisual) { WalkStepPhase = 0f; _pendingStepPulse = false; _pendingStepCadence = 1f; }
+            SyncStations(sim, at);
+            if (CoffeeUser != -2) CoffeeUser = -1;
+
+            for (var i = 0; i < Members.Count; i++)
+            {
+                var w = Records[i];
+                if (Members[i].Count == 0) { ClearSocial(w); continue; }
+                if (!w.ContainsKey("credits"))
+                    w["credits"] = w.GetBool("completed", false)
+                        ? new Dictionary<string, object> { ["support"] = true, ["project"] = true }
+                        : new Dictionary<string, object>();
+                if (!w.ContainsKey("needs")) w["needs"] = CrewNeeds.Seed();
+                OfficeClock.ApplyOvertimeCost(sim.State, w, Members[i]);
+                if (w.ContainsKey("social_id"))
+                {
+                    if (SocialItems.GetDict(w.GetString("social_id", "")).GetString("kind", "") != w.GetString("goal", ""))
+                        ClearSocial(w);
+                    else if (w.GetDict("nav").GetInt("revision", -1) != Revision)
+                        w["mode"] = "walking";
+                }
+                if (ProductPortfolio.Pending(sim.State).Count > 0 || sim.Phase == 7
+                    || (CalendarLedger.IsWeekend(day) && !OfficeClock.OnOvertime(sim.State, Members[i].GetString("id", ""), "weekend")))
+                {
+                    Release(i);
+                    w["mode"] = "away"; w["goal"] = "entry"; w["x"] = (double)Entry.x; w["z"] = (double)Entry.z; w.Remove("nav");
+                }
+                else if (Scheduled.ContainsKey(Members[i].GetString("id", "")) && StationIds[i] == "" && !LunchHere.ContainsKey(Members[i].GetString("id", "")))
+                {
+                    OffSlot(i, w);
+                }
+                if (!w.ContainsKey("bank")) w["bank"] = new Dictionary<string, object>();
+                if (!w.ContainsKey("work_task"))
+                {
+                    var old = w.GetString("duty", "auto");
+                    w["work_task"] = w.GetDouble("work", 0.0) > 0.0
+                        ? ((old == "support" || old == "project") ? old : (SupportRole(Members[i].GetString("role", "")) ? "support" : "project"))
+                        : "";
+                }
+                if (!Scheduled.ContainsKey(Members[i].GetString("id", "")) && !w.ContainsKey("nav")
+                    && w.GetString("mode", "") != "away" && at >= OfficeClock.Close)
+                {
+                    Release(i);
+                    w["mode"] = "away"; w["goal"] = "exit"; w["x"] = (double)Entry.x; w["z"] = (double)Entry.z;
+                }
+                if (w.GetString("mode", "") == "away")
+                {
+                    var g = w.GetString("goal", "");
+                    if (g != "entry" && g != "exit") { w["goal"] = "entry"; w["x"] = (double)Entry.x; w["z"] = (double)Entry.z; }
+                }
+                if (w.GetString("goal", "") == "coffee") CoffeeUser = i;
+            }
+            crewDict["workers"] = Records.Cast<object>().ToList();
+
+            if (snapVisual)
+            {
+                for (var i = 0; i < People.Count; i++)
+                {
+                    EnsurePresentArrays(i);
+                    CoffeeCarryTimer[i] = 0f;
+                    PrevDrinkingCoffee[i] = false;
+                    HeadLookAngles[i] = Vector2.zero;
+                    SocialPartners[i] = -1;
+                }
+            }
+            RefreshSocialPartners();
+            for (var i = 0; i < People.Count; i++)
+            {
+                var hired = i < Members.Count && Members[i].Count > 0;
+                if (i < WorkerComplaints.Count)
+                {
+                    WorkerComplaints[i] = (hired && enabled && i < StationIds.Count && StationIds[i] != "")
+                        ? WorkstationConditions.Measure(sim.State, StationIds[i], at, Members[i].GetString("trait", "")).GetString("complaint", "")
+                        : "";
+                }
+                People[i].SetActive(hired && Records[i].GetString("mode", "away") != "away");
+                if (i < Desks.Count) Desks[i].SetActive(hired && i < Seats.Count && IsFinite(Seats[i]));
+                if (hired && enabled) DrawWorker(i, 0f, snapVisual);
+            }
+        }
+
+        private static bool IsUrgent(Shift sim, double minute)
+        {
+            var due = sim.Office.GetDict("deadline");
+            return sim.Queue > 3 || (sim.Office.GetString("job", "") != "" && due.Count > 0
+                && (due.GetInt("day", 1) - sim.Office.GetInt("day", 1)) * 1440.0 + due.GetDouble("minute", 0.0) - minute <= 60.0);
+        }
+
+        private static bool SocialEligible(Dictionary<string, object> w)
+        {
+            var m = w.GetString("mode", "away");
+            var g = w.GetString("goal", "");
+            return (m == "break" || m == "idle") && (g == "coffee" || g == "snack" || g == "sofa" || g == "rest" || g == "window" || g == "aisle");
+        }
+
+        private void RefreshSocialPartners()
+        {
+            for (var i = 0; i < Records.Count; i++) { EnsurePresentArrays(i); SocialPartners[i] = -1; }
+            for (var i = 0; i < Records.Count; i++)
+            {
+                if (!SocialEligible(Records[i]) || (i < Members.Count && Members[i].Count == 0)) continue;
+                var posI = GetVisualPos(i);
+                var best = -1;
+                var bestDist = SocialRange + 0.0001f;
+                for (var j = 0; j < Records.Count; j++)
+                {
+                    if (j == i || !SocialEligible(Records[j]) || (j < Members.Count && Members[j].Count == 0)) continue;
+                    var d = Vector3.Distance(posI, GetVisualPos(j));
+                    if (d <= SocialRange && d < bestDist) { bestDist = d; best = j; }
+                }
+                SocialPartners[i] = best;
+            }
+        }
+
+        private void DrawWorker(int kind, float delta, bool snap)
+        {
+            var body = People[kind];
+            var w = Records[kind];
+            var logical = new Vector3((float)w.GetDouble("x", 0), 0f, (float)w.GetDouble("z", 0));
+            EnsurePresentArrays(kind);
+            if (delta > 0f && float.IsFinite(delta)) VisualTime += delta;
+
+            var mustSnap = snap || !VisualValid[kind] || w.GetString("mode", "") == "away" || Vector3.Distance(VisualPos[kind], logical) > 1.2f;
+            if (mustSnap)
+            {
+                VisualPos[kind] = logical;
+                VisualValid[kind] = true;
+                VisualSpeed[kind] = 0f;
+                VisualOffsets[kind] = Vector3.zero;
+            }
+            else if (delta > 0f)
+            {
+                var prevVis = VisualPos[kind];
+                if (w.GetString("mode", "") == "walking")
+                {
+                    var pace = kind % 2 == 0 ? 2.55f : 2.35f;
+                    var oldPace = kind % 2 == 0 ? 1.64f : 1.46f;
+                    var alpha = 1f - Mathf.Exp(-delta * 6.8f * pace / oldPace);
+                    var candidate = Vector3.MoveTowards(prevVis, Vector3.Lerp(prevVis, logical, alpha), pace * delta);
+                    if (CachedStudio.Count > 0 && Vector3.Distance(candidate, prevVis) > 0.001f
+                        && !StudioNavigation.Open(CachedStudio, ToSys(prevVis), ToSys(candidate)))
+                        candidate = logical;
+                    VisualPos[kind] = candidate;
+                    VisualSpeed[kind] = Mathf.MoveTowards(VisualSpeed[kind], Vector3.Distance(prevVis, candidate) / Mathf.Max(delta, 0.001f), delta * 5.2f);
+                }
+                else
+                {
+                    var candidate = Vector3.Lerp(prevVis, logical, 1f - Mathf.Exp(-delta * 10f));
+                    if (Vector3.Distance(candidate, logical) < 0.008f) candidate = logical;
+                    VisualPos[kind] = candidate;
+                    VisualSpeed[kind] = Mathf.MoveTowards(VisualSpeed[kind], 0f, delta * 6f);
+                }
+            }
+
+            var basePos = VisualPos[kind];
+            body.transform.localPosition = basePos + VisualOffsets[kind];
+
+            var mode = w.GetString("mode", "away");
+            var goal = w.GetString("goal", "");
+            var heading = goal == "desk" && kind < Headings.Count ? Headings[kind] : Mathf.PI;
+            var targetChairT = mode == "work" ? 1f : 0f;
+            if (mustSnap) ChairSlideT[kind] = targetChairT;
+            else if (delta > 0f) ChairSlideT[kind] = Mathf.MoveTowards(ChairSlideT[kind], targetChairT, delta * 2.4f);
+            if (kind < Chairs.Count && Chairs[kind] != null)
+            {
+                var cp = Chairs[kind].transform.localPosition;
+                cp.z = Mathf.Lerp(-0.27f, StudioHardware.ChairSetback, Mathf.SmoothStep(0f, 1f, ChairSlideT[kind]));
+                Chairs[kind].transform.localPosition = cp;
+            }
+            body.transform.localRotation = mustSnap
+                ? Quaternion.AngleAxis(heading * Mathf.Rad2Deg, Vector3.up)
+                : Quaternion.Slerp(body.transform.localRotation, Quaternion.AngleAxis(heading * Mathf.Rad2Deg, Vector3.up), 1f - Mathf.Exp(-delta * 8.5f));
+
+            var drinking = mode == "break" && (goal == "coffee" || goal == "snack");
+            if (kind < Cups.Count && Cups[kind] != null) Cups[kind].SetActive(drinking || CoffeeCarryTimer[kind] > 0f);
+
+            var sr = kind < OverheadIcons.Count ? OverheadIcons[kind] : null;
+            if (sr != null)
+            {
+                var complaint = kind < WorkerComplaints.Count ? WorkerComplaints[kind] : "";
+                var iconKey = "";
+                if (mode == "work" && goal == "desk" && (complaint == "heat" || complaint == "noise" || complaint == "both"))
+                    iconKey = complaint;
+                else if (drinking || CoffeeCarryTimer[kind] > 0f)
+                    iconKey = "coffee";
+                else if (SocialPartners[kind] >= 0 || (mode == "break" && (goal == "sofa" || goal == "rest")))
+                    iconKey = "social";
+                if (string.IsNullOrEmpty(iconKey) || mode == "away") sr.gameObject.SetActive(false);
+                else
+                {
+                    sr.sprite = OverheadSprite(iconKey);
+                    var baseY = mode == "work" ? 1.66f : 1.98f;
+                    sr.transform.localPosition = new Vector3(0f, baseY + Mathf.Sin(VisualTime * 3.2f + kind * 1.7f) * 0.025f, 0f);
+                    sr.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        public bool Advance(Shift sim, double minutes, float delta, float elapsedSpeed = -1f)
+        {
+            var gameSpeed = elapsedSpeed < 0f ? (float)sim.Office.GetDouble("speed", 1.0) : elapsedSpeed;
+            if (!gameObject.activeSelf || minutes <= 0.0 || !double.IsFinite(minutes) || gameSpeed <= 0f) return false;
+            var before = Records.Select(r => r.GetString("mode", "away")).ToList();
+            var end = Math.Min(OfficeClock.CloseFor(sim.State), sim.Office.GetDouble("minute", 540.0));
+            SyncInternal(sim, true, Math.Max(540.0, end - minutes), false);
+            if (!gameObject.activeSelf) return true;
+
+            var changed = false;
+            var first = (int)Math.Floor((Math.Max(540.0, end - minutes) + 1e-7) / Quantum);
+            var last = (int)Math.Floor((end + 1e-7) / Quantum);
+            for (var tick = first; tick < last; tick++)
+            {
+                SyncStations(sim, tick * Quantum);
+                foreach (var kind in WorkOrder)
+                    if (Step(sim, kind, tick * Quantum, Quantum)) changed = true;
+            }
+            if (sim.Studio.GetDict("desk_slots").Count > 0)
+            {
+                var day = sim.Office.GetInt("day", 1);
+                var ending = $"{day}/{HybridDesk.Window(day, end)}{(end >= 720.0 && end < 780.0 ? "/lunch" : "")}";
+                if (StationWindow != ending) Sync(sim, true, end);
+            }
+            _cachedUrgent = IsUrgent(sim, end);
+            _cachedInsolvencyBoost = (float)InsolvencyTracker.StressBoost(sim.State);
+            RefreshSocialPartners();
+
+            var drawDelta = Mathf.Min(Mathf.Max(0f, delta) * gameSpeed, (float)(minutes * 1.5));
+            var bestCadence = 0f;
+            for (var kind = 0; kind < People.Count; kind++)
+            {
+                var vis = Status(kind) != "away";
+                People[kind].SetActive(vis);
+                if (vis)
+                {
+                    DrawWorker(kind, drawDelta, false);
+                    if (kind < Records.Count && Records[kind].GetString("mode", "") == "walking")
+                    {
+                        var g = GaitProfile(Records[kind].GetDict("needs"), _cachedUrgent, _cachedInsolvencyBoost);
+                        bestCadence = Mathf.Max(bestCadence, (float)g.GetDouble("cadence", 1.0));
+                    }
+                }
+            }
+            if (bestCadence > 0f && delta > 0f)
+            {
+                WalkStepPhase += Mathf.Min(delta, 0.12f) * bestCadence * 2f;
+                if (WalkStepPhase >= 1f)
+                {
+                    WalkStepPhase %= 1f;
+                    _pendingStepPulse = true;
+                    _pendingStepCadence = bestCadence;
+                }
+            }
+            var after = Records.Select(r => r.GetString("mode", "away")).ToList();
+            return changed || !before.SequenceEqual(after);
+        }
+
+        private bool Step(Shift sim, int kind, double minute, double dt)
+        {
+            var w = Records[kind];
+            var day = sim.Office.GetInt("day", 1);
+            var who = Members[kind].GetString("id", "");
+            if (sim.Phase == 7 || (CalendarLedger.IsWeekend(day) && !OfficeClock.OnOvertime(sim.State, who, "weekend")))
+                return false;
+            if (Scheduled.ContainsKey(who) && StationIds[kind] == "" && !LunchHere.ContainsKey(who))
+            {
+                OffSlot(kind, w);
+                if (sim.Phase == 8) SwitchTask(w, "");
+                return false;
+            }
+            var readings = WorkstationConditions.Measure(sim.State, StationIds[kind], minute, Members[kind].GetString("trait", ""));
+            if (kind < WorkerComplaints.Count) WorkerComplaints[kind] = readings.GetString("complaint", "");
+            readings["trait"] = Members[kind].GetString("trait", "");
+            readings["equipment_fit"] = Fit[kind].GetDouble("coverage", 1.0);
+            var task = IsFinite(Seats[kind]) ? ProjectedTask(sim, kind) : "";
+            if (sim.Phase == 8) SwitchTask(w, task);
+            var due = sim.Office.GetDict("deadline");
+            var urgentDue = sim.Office.GetString("job", "") != "" && due.Count > 0
+                && (due.GetInt("day", 1) - day) * 1440.0 + due.GetDouble("minute", 0.0) - minute <= 60.0;
+            var role = Members[kind].GetString("role", "");
+            var matched = task == "marketing" || TaskFactor(role, task == "project") >= 0.9;
+
+            var changed = false;
+            var mode = w.GetString("mode", "away");
+            if (mode == "work" && task != "")
+            {
+                var mentored = MentorFor(kind) >= 0;
+                Rates[kind] = (float)Capacity(sim, kind, readings, mentored);
+                var need = Math.Min(200.0, w.GetDouble("need", 0.0) + dt * (((kind == 0 || role == "support") && sim.Queue > 3) ? 1.5 : 1.12) * readings.GetDouble("need_rate", 1.0));
+                w["need"] = need;
+                if (role == "sales" && task == "marketing")
+                {
+                    MarketingSales.SalesWork(sim.State, who, dt);
+                    sim.HrContribute(who, day, dt, mentored);
+                    CompanyInventory.RecordUse(sim.State, StationIds[kind], dt);
+                }
+                else
+                {
+                    var isProject = task == "project";
+                    var effort = dt * Rates[kind] * TaskFactor(role, isProject) * StaffTraits.TaskRate(readings.GetString("trait", ""), task);
+                    if (sim.Phase != 8)
+                    {
+                        var was = sim.Office.GetString("job", "");
+                        var cash = sim.Cash;
+                        var used = OfficeClock.Produce(sim.State, dt * Rates[kind], true, 1.0, role, readings.GetString("trait", ""));
+                        var actual = used / Math.Max(0.001, Rates[kind]);
+                        if (actual > 0) sim.HrContribute(who, day, actual, mentored);
+                        CompanyInventory.RecordUse(sim.State, StationIds[kind], actual);
+                        if (sim.Cash > cash) OfficeClock.AfterReceipt(sim.State, sim.Cash - cash);
+                        if ((was == "client" || was == "custom" || was == "product" || was == "contract") && sim.Office.GetString("job", "") == "")
+                            DeliveryCompleted?.Invoke(kind);
+                        changed = sim.Office.GetString("job", "") != was;
+                    }
+                    else
+                    {
+                        CompanyInventory.RecordUse(sim.State, StationIds[kind], dt);
+                        sim.HrContribute(who, day, dt, mentored);
+                        var work = w.GetDouble("work", 0.0) + effort;
+                        if (work >= 60.0)
+                        {
+                            sim.TeamWork(isProject ? 1 : 0, true, true);
+                            var creds = w.GetDict("credits");
+                            creds[task] = true;
+                            w["credits"] = creds;
+                            w["completed"] = true;
+                            w["work"] = 0.0;
+                            changed = true;
+                        }
+                        else w["work"] = work;
+                    }
+                }
+            }
+
+            var activity = w.GetString("mode", "away");
+            if (activity == "walking") activity = "walk";
+            if (activity == "break")
+            {
+                var g = w.GetString("goal", "");
+                activity = g == "snack" ? "snack" : g == "sofa" ? (minute >= 720 && minute < 780 ? "sofa_lunch" : "sofa") : (minute >= 720 && minute < 780 ? "lunch" : "coffee");
+            }
+            CrewNeeds.Advance(w.GetDict("needs"), dt, activity, readings, sim.Queue, urgentDue, matched);
+            return changed;
+        }
+
+        public Dictionary<string, object> AdvanceOffice(Shift sim, double delta, bool producing, double rate = 1.0, string deskId = "")
+        {
+            var changed = false;
+            if (delta <= 0.0 || !double.IsFinite(delta))
+                return new Dictionary<string, object> { ["minutes"] = 0.0, ["changed"] = false };
+            if (sim.Phase == 7)
+            {
+                var state = sim.Office.GetDict("night").GetString("status", "running");
+                var used = OfficeClock.Advance(sim.State, delta, false);
+                return new Dictionary<string, object> { ["minutes"] = used, ["changed"] = sim.Phase != 7 || state != sim.Office.GetDict("night").GetString("status", "") };
+            }
+            if (!gameObject.activeSelf)
+                return new Dictionary<string, object> { ["minutes"] = OfficeClock.Advance(sim.State, delta, producing, rate, deskId), ["changed"] = false };
+            var speed = sim.Office.GetDouble("speed", 1.0);
+            if (speed <= 0.0) return new Dictionary<string, object> { ["minutes"] = 0.0, ["changed"] = false };
+            var start = sim.Office.GetDouble("minute", 540.0);
+            var end = Math.Min(OfficeClock.CloseFor(sim.State), start + delta * speed / 1.5);
+            var pos = start;
+            while (pos < end - 1e-9)
+            {
+                var edge = Math.Min(end, (Math.Floor((pos + 1e-7) / Quantum) + 1.0) * Quantum);
+                var slice = (edge - pos) * 1.5 / speed;
+                var used = OfficeClock.Advance(sim.State, slice, producing, rate, deskId);
+                if (used <= 0.0) break;
+                if (Advance(sim, used, (float)slice, (float)speed)) changed = true;
+                if (sim.Phase == 8) OfficeClock.Sync(sim.State);
+                pos = sim.Office.GetDouble("minute", pos);
+            }
+            return new Dictionary<string, object> { ["minutes"] = pos - start, ["changed"] = changed };
+        }
+    }
+}
