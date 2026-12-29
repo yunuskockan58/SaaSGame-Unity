@@ -7,6 +7,7 @@ namespace SaaSGame.Core.Office
     public class StationTemplates
     {
         public static readonly List<string> Parts = new List<string> { "monitor", "headset", "lamp" };
+        public static List<string> PARTS => Parts;
         public static readonly int MaxTemplates = 40;
         public static readonly int MaxBatch = 64;
         public static readonly int TestBudget = 100000;
@@ -16,26 +17,30 @@ namespace SaaSGame.Core.Office
             return op == "template_save" || op == "template_delete" || op == "template_batch" || op == "place_blueprint";
         }
 
+        private static bool IntField(Dictionary<string, object> dict, string key, int maxVal)
+            => dict != null && dict.TryGetValue(key, out var v) && StudioLayout.Integer(v, maxVal);
+
         public static Dictionary<string, object> Capture(Dictionary<string, object> d, string id, bool legacy = false)
         {
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
             var desk = d.GetDict("items").GetDict(id);
             if (desk.GetString("kind") != "desk") return new Dictionary<string, object>();
-            var pc = l.Computer(d, id);
+            var pc = StudioLayout.Computer(d, id);
             if (pc.Count == 0) return new Dictionary<string, object>();
-            var mounts = l.Parts(d, id);
+            var mounts = StudioLayout.Parts(d, id);
             if (!legacy) mounts.Remove("chair");
+            var mountsObj = new Dictionary<string, object>();
+            foreach (var kv in mounts) mountsObj[kv.Key] = kv.Value;
             return new Dictionary<string, object>
             {
                 { "tier", desk.GetInt("tier", 0) },
                 { "pc_tier", pc.GetInt("tier", 0) },
-                { "parts", mounts }
+                { "parts", mountsObj }
             };
         }
 
         private static bool _ValidName(object n)
         {
-            if (!(n is string str) || string.IsNullOrEmpty(str) || str.Length > 32 || str != str.Trim())
+            if (n is not string str || string.IsNullOrEmpty(str) || str.Length > 32 || str != str.Trim())
                 return false;
             for (int i = 0; i < str.Length; i++)
             {
@@ -51,14 +56,14 @@ namespace SaaSGame.Core.Office
             if (a.ContainsKey("spec") == a.ContainsKey("name"))
                 return new Dictionary<string, object>();
             var raw = a.ContainsKey("spec") ? a.GetDict("spec") : d.GetDict("templates").GetDict(a.GetString("name"));
-            if (raw.Count != 3 || !(raw["parts"] is Dictionary<string, object> parts))
+            if (raw.Count != 3 || !raw.TryGetValue("parts", out var partsObj) || partsObj is not Dictionary<string, object> parts)
                 return new Dictionary<string, object>();
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            if (!l.Integer(raw, "tier", 2) || !l.Integer(raw, "pc_tier", 2))
+            if (!IntField(raw, "tier", 2) || !IntField(raw, "pc_tier", 2))
                 return new Dictionary<string, object>();
+            var assets = StudioLayout.C.GetDict("assets");
             foreach (var k in parts.Keys)
             {
-                if ((k != "chair" && !Parts.Contains(k)) || !l.Integer(parts, k, l.C.Assets.GetDict(k).GetList("upgrades").Count))
+                if ((k != "chair" && !Parts.Contains(k)) || !IntField(parts, k, assets.GetDict(k).GetList("upgrades").Count))
                     return new Dictionary<string, object>();
             }
             var mounts = new Dictionary<string, object>(parts);
@@ -74,11 +79,13 @@ namespace SaaSGame.Core.Office
 
         private static bool _Point(object p)
         {
-            if (!(p is List<object> list) || list.Count != 2)
+            if (p is not List<object> list || list.Count != 2)
                 return false;
             foreach (var v in list)
             {
-                if (!(v is double || v is int) || !double.IsFinite(Convert.ToDouble(v)) || Math.Abs(Convert.ToDouble(v)) > 64.0 || Convert.ToInt32(v) != Convert.ToDouble(v))
+                if (!(v is double || v is int || v is long || v is float)) return false;
+                var dv = Convert.ToDouble(v);
+                if (!double.IsFinite(dv) || Math.Abs(dv) > 64.0 || Math.Floor(dv) != dv)
                     return false;
             }
             return true;
@@ -109,7 +116,6 @@ namespace SaaSGame.Core.Office
                 { "candidates", new List<object>() },
                 { "spec", new Dictionary<string, object>() }
             };
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
             var s = _Spec(d, a);
             if (s.Count == 0)
             {
@@ -117,80 +123,80 @@ namespace SaaSGame.Core.Office
                 return m;
             }
             m["spec"] = s;
-            if (!_Point(a.GetOrDefault("from")) || !_Point(a.GetOrDefault("to")) || !l.Integer(a, "rot", 3))
+            if (!_Point(a.GetOrDefault("from")) || !_Point(a.GetOrDefault("to")) || !IntField(a, "rot", 3))
             {
                 m["reason"] = "bounds";
                 return m;
             }
             var rot = a.GetInt("rot");
-            var start = new Int2 { X = Convert.ToInt32(a.GetList("from")[0]), Y = Convert.ToInt32(a.GetList("from")[1]) };
-            var end = new Int2 { X = Convert.ToInt32(a.GetList("to")[0]), Y = Convert.ToInt32(a.GetList("to")[1]) };
-            var lo = new Int2 { X = Math.Min(start.X, end.X), Y = Math.Min(start.Y, end.Y) };
-            var hi = new Int2 { X = Math.Max(start.X, end.X), Y = Math.Max(start.Y, end.Y) };
-            var span = l.Footprint(_Unit(s, new List<object> { 0, 0 }, rot));
+            var fromL = a.GetList("from");
+            var toL = a.GetList("to");
+            var start = new Int2(Convert.ToInt32(fromL[0]), Convert.ToInt32(fromL[1]));
+            var end = new Int2(Convert.ToInt32(toL[0]), Convert.ToInt32(toL[1]));
+            var lo = new Int2(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y));
+            var hi = new Int2(Math.Max(start.X, end.X), Math.Max(start.Y, end.Y));
+            var span = StudioLayout.Footprint(_Unit(s, new List<object> { 0, 0 }, rot)).Size;
             var nx = 1 + Math.Max(0, hi.X - lo.X + 1 - span.X) / (span.X + 1);
             var ny = 1 + Math.Max(0, hi.Y - lo.Y + 1 - span.Y) / (span.Y + 1);
-            m["count"] = nx * ny;
-            m["total"] = l.Amount(d, _Unit(s, new List<object> { 0, 0 }, rot)) * (int)m["count"];
-            m["balance"] = (int)m["balance"] - (int)m["total"];
-            if ((int)m["count"] > MaxBatch)
+            var count = nx * ny;
+            var total = StudioLayout.Amount(d, _Unit(s, new List<object> { 0, 0 }, rot)) * count;
+            m["count"] = count;
+            m["total"] = total;
+            m["balance"] = cash - total;
+            if (count > MaxBatch)
             {
                 m["reason"] = "batch_limit";
                 return m;
             }
+            var candidates = (List<object>)m["candidates"];
             for (int y = 0; y < ny; y++)
             {
                 for (int x = 0; x < nx; x++)
                 {
-                    var candidate = new Dictionary<string, object>
+                    candidates.Add(new Dictionary<string, object>
                     {
                         { "pos", new List<object> { lo.X + x * (span.X + 1), lo.Y + y * (span.Y + 1) } },
                         { "rot", rot },
                         { "reason", "" }
-                    };
-                    ((List<object>)m["candidates"]).Add(candidate);
+                    });
                 }
             }
             return m;
         }
 
-        private static bool _CopyableKind(StudioLayout l, string kind)
+        private static bool _CopyableKind(string kind)
         {
-            return !string.IsNullOrEmpty(kind) && l.C.Assets.ContainsKey(kind) && !l.MountedKind(kind) &&
-                   (kind == "desk" || kind == "rack" || kind == "ac" || l.StationPurchase(kind));
+            return !string.IsNullOrEmpty(kind) && StudioLayout.C.GetDict("assets").ContainsKey(kind) && !StudioLayout.MountedKind(kind) &&
+                   (kind == "desk" || kind == "rack" || kind == "ac" || StudioLayout.StationPurchase(kind));
         }
 
         public static Dictionary<string, object> CopyBlueprint(Dictionary<string, object> d, List<object> from, List<object> to)
         {
             if (!_Point(from) || !_Point(to))
                 return new Dictionary<string, object>();
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            var start = new Int2 { X = Convert.ToInt32(from[0]), Y = Convert.ToInt32(from[1]) };
-            var end = new Int2 { X = Convert.ToInt32(to[0]), Y = Convert.ToInt32(to[1]) };
-            var lo = new Int2 { X = Math.Min(start.X, end.X), Y = Math.Min(start.Y, end.Y) };
-            var hi = new Int2 { X = Math.Max(start.X, end.X), Y = Math.Max(start.Y, end.Y) };
-            var area = new Rect2i(lo, new Int2 { X = hi.X - lo.X + 1, Y = hi.Y - lo.Y + 1 });
-            var rawEntries = new List<object>();
-            var minPt = new Int2 { X = 999999, Y = 999999 };
-            var maxPt = new Int2 { X = -999999, Y = -999999 };
-            var ids = d.GetDict("items").Keys;
+            var start = new Int2(Convert.ToInt32(from[0]), Convert.ToInt32(from[1]));
+            var end = new Int2(Convert.ToInt32(to[0]), Convert.ToInt32(to[1]));
+            var lo = new Int2(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y));
+            var hi = new Int2(Math.Max(start.X, end.X), Math.Max(start.Y, end.Y));
+            var area = new Rect2i(lo, new Int2(hi.X - lo.X + 1, hi.Y - lo.Y + 1));
+            var rawEntries = new List<Dictionary<string, object>>();
+            var minPt = new Int2(999999, 999999);
+            var maxPt = new Int2(-999999, -999999);
+            var items = d.GetDict("items");
+            var ids = new List<string>(items.Keys);
             ids.Sort();
-            foreach (var rawId in ids)
+            foreach (var id in ids)
             {
-                var id = rawId.ToString();
-                var item = d.GetDict("items").GetDict(id);
+                var item = items.GetDict(id);
                 var kind = item.GetString("kind");
-                if (!_CopyableKind(l, kind))
-                    continue;
-                var fp = l.Footprint(item);
-                if (!area.Intersects(fp))
-                    continue;
-                var entry = new Dictionary<string, object>();
+                if (!_CopyableKind(kind)) continue;
+                var fp = StudioLayout.Footprint(item);
+                if (!area.Intersects(fp)) continue;
+                Dictionary<string, object> entry;
                 if (kind == "desk")
                 {
                     var cap = Capture(d, id, false);
-                    if (cap.Count == 0)
-                        continue;
+                    if (cap.Count == 0) continue;
                     entry = new Dictionary<string, object>
                     {
                         { "kind", "desk" },
@@ -214,27 +220,28 @@ namespace SaaSGame.Core.Office
                     };
                 }
                 rawEntries.Add(entry);
-                minPt = new Int2 { X = Math.Min(minPt.X, fp.Position.X), Y = Math.Min(minPt.Y, fp.Position.Y) };
-                maxPt = new Int2 { X = Math.Max(maxPt.X, fp.End.X), Y = Math.Max(maxPt.Y, fp.End.Y) };
+                minPt = new Int2(Math.Min(minPt.X, fp.Position.X), Math.Min(minPt.Y, fp.Position.Y));
+                maxPt = new Int2(Math.Max(maxPt.X, fp.End.X), Math.Max(maxPt.Y, fp.End.Y));
             }
-            if (rawEntries.Count == 0)
-                return new Dictionary<string, object>();
-            var boxSize = new Int2 { X = maxPt.X - minPt.X, Y = maxPt.Y - minPt.Y };
+            if (rawEntries.Count == 0) return new Dictionary<string, object>();
+            var boxSize = new Int2(maxPt.X - minPt.X, maxPt.Y - minPt.Y);
             var entries = new List<object>();
             foreach (var e in rawEntries)
             {
-                var rel = new Int2 { X = ((Dictionary<string, object>)e)["pos"].GetInt(0) - minPt.X, Y = ((Dictionary<string, object>)e)["pos"].GetInt(1) - minPt.Y };
+                var posL = e.GetList("pos");
+                var rel = new Int2(Convert.ToInt32(posL[0]) - minPt.X, Convert.ToInt32(posL[1]) - minPt.Y);
+                var kind = e.GetString("kind");
                 var output = new Dictionary<string, object>
                 {
-                    { "kind", ((Dictionary<string, object>)e)["kind"] },
+                    { "kind", kind },
                     { "offset", new List<object> { rel.X, rel.Y } },
-                    { "rot", ((Dictionary<string, object>)e)["rot"] },
-                    { "tier", ((Dictionary<string, object>)e)["tier"] }
+                    { "rot", e["rot"] },
+                    { "tier", e["tier"] }
                 };
-                if (((Dictionary<string, object>)e)["kind"] == "desk")
+                if (kind == "desk")
                 {
-                    output["pc_tier"] = ((Dictionary<string, object>)e)["pc_tier"];
-                    output["parts"] = new Dictionary<string, object>((Dictionary<string, object>)((Dictionary<string, object>)e)["parts"]);
+                    output["pc_tier"] = e["pc_tier"];
+                    output["parts"] = new Dictionary<string, object>(e.GetDict("parts"));
                 }
                 entries.Add(output);
             }
@@ -248,13 +255,10 @@ namespace SaaSGame.Core.Office
 
         public static Dictionary<string, object> CopyRoomBlueprint(Dictionary<string, object> d, string roomId)
         {
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            var rm = l.RoomById(d, roomId);
-            if (rm.Count == 0)
-                return new Dictionary<string, object>();
-            var r = l.Rect(rm.GetList("rect"));
-            if (!r.HasArea())
-                return new Dictionary<string, object>();
+            var rm = StudioLayout.RoomById(d, roomId);
+            if (rm.Count == 0) return new Dictionary<string, object>();
+            var r = StudioLayout.Rect(rm.GetList("rect"));
+            if (!r.HasArea()) return new Dictionary<string, object>();
             return CopyBlueprint(d, new List<object> { r.Position.X, r.Position.Y }, new List<object> { r.End.X - 1, r.End.Y - 1 });
         }
 
@@ -269,9 +273,8 @@ namespace SaaSGame.Core.Office
                 { "candidates", new List<object>() },
                 { "spec", new Dictionary<string, object>() }
             };
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            var bp = a.GetOrDefault("blueprint");
-            if (!(bp is Dictionary<string, object>) || ((Dictionary<string, object>)bp).GetInt("schema", 0) != 1 || !_Point(((Dictionary<string, object>)bp).GetOrDefault("size")) || !(((Dictionary<string, object>)bp)["entries"] is List<object> entries))
+            if (a.GetOrDefault("blueprint") is not Dictionary<string, object> bp || bp.GetInt("schema", 0) != 1
+                || !_Point(bp.GetOrDefault("size")) || !bp.TryGetValue("entries", out var entObj) || entObj is not List<object> entries)
             {
                 m["reason"] = "template_missing";
                 return m;
@@ -281,52 +284,50 @@ namespace SaaSGame.Core.Office
                 m["reason"] = entries.Count == 0 ? "template_missing" : "batch_limit";
                 return m;
             }
-            if (!_Point(a.GetOrDefault("at")) || !l.Integer(a, "rot", 3))
+            if (!_Point(a.GetOrDefault("at")) || !IntField(a, "rot", 3))
             {
                 m["reason"] = "bounds";
                 return m;
             }
-            var boxW = ((Dictionary<string, object>)bp).GetInt("size", 0);
-            var boxH = ((Dictionary<string, object>)bp).GetInt("size", 1);
+            var sizeL = bp.GetList("size");
+            var boxW = Convert.ToInt32(sizeL[0]);
+            var boxH = Convert.ToInt32(sizeL[1]);
             if (boxW <= 0 || boxH <= 0 || boxW > 64 || boxH > 64)
             {
                 m["reason"] = "bounds";
                 return m;
             }
-            var at = new Int2 { X = a.GetList("at")[0].ToInt32(), Y = a.GetList("at")[1].ToInt32() };
+            var atL = a.GetList("at");
+            var at = new Int2(Convert.ToInt32(atL[0]), Convert.ToInt32(atL[1]));
             var rot = a.GetInt("rot");
             var total = 0;
+            var assets = StudioLayout.C.GetDict("assets");
+            var candidates = (List<object>)m["candidates"];
             foreach (var rawE in entries)
             {
-                if (!(rawE is Dictionary<string, object> entry))
+                if (rawE is not Dictionary<string, object> entry)
                 {
                     m["reason"] = "template_missing";
                     return m;
                 }
                 var kind = entry.GetString("kind");
-                if (!_CopyableKind(l, kind) || !_Point(entry.GetOrDefault("offset")) || !l.Integer(entry, "rot", 3))
+                if (!_CopyableKind(kind) || !_Point(entry.GetOrDefault("offset")) || !IntField(entry, "rot", 3))
                 {
                     m["reason"] = "template_missing";
                     return m;
                 }
                 var erot = entry.GetInt("rot");
-                var span = l.Two(l.C.Assets.GetDict(kind).GetDict("span"));
-                if (erot % 2 == 1)
-                    span = new Int2 { X = span.Y, Y = span.X };
-                var ox = entry.GetInt("offset", 0);
-                var oy = entry.GetInt("offset", 1);
-                var rpos = new Int2 { X = ox, Y = oy };
+                var span = StudioLayout.Two(assets.GetDict(kind).GetList("span"));
+                if (erot % 2 == 1) span = new Vector2Int(span.Y, span.X);
+                var offL = entry.GetList("offset");
+                var ox = Convert.ToInt32(offL[0]);
+                var oy = Convert.ToInt32(offL[1]);
+                var rpos = new Int2(ox, oy);
                 switch (rot)
                 {
-                    case 1:
-                        rpos = new Int2 { X = boxH - oy - span.Y, Y = ox };
-                        break;
-                    case 2:
-                        rpos = new Int2 { X = boxW - ox - span.X, Y = boxH - oy - span.Y };
-                        break;
-                    case 3:
-                        rpos = new Int2 { X = oy, Y = boxW - ox - span.X };
-                        break;
+                    case 1: rpos = new Int2(boxH - oy - span.Y, ox); break;
+                    case 2: rpos = new Int2(boxW - ox - span.X, boxH - oy - span.Y); break;
+                    case 3: rpos = new Int2(oy, boxW - ox - span.X); break;
                 }
                 var pos = new List<object> { at.X + rpos.X, at.Y + rpos.Y };
                 var frot = (erot + rot) % 4;
@@ -338,13 +339,13 @@ namespace SaaSGame.Core.Office
                     { "pos", pos },
                     { "rot", frot }
                 };
-                if (kind == "desk" || kind == "pc" || kind == "monitor" || (kind == "rack" || kind == "ac" && tier > 0))
+                if (kind == "desk" || kind == "pc" || kind == "monitor" || ((kind == "rack" || kind == "ac") && tier > 0))
                     unit["tier"] = tier;
                 if (kind == "rack" || kind == "ac")
                     unit["freeform"] = 1;
                 if (kind == "desk")
                 {
-                    if (!l.Integer(unit, "tier", 2) || !l.Integer(entry, "pc_tier", 2) || !(entry["parts"] is Dictionary<string, object> parts))
+                    if (!IntField(unit, "tier", 2) || !IntField(entry, "pc_tier", 2) || !entry.TryGetValue("parts", out var pObj) || pObj is not Dictionary<string, object> parts)
                     {
                         m["reason"] = "template_missing";
                         return m;
@@ -355,7 +356,7 @@ namespace SaaSGame.Core.Office
                     mounts.Remove("chair");
                     foreach (var pk in mounts.Keys)
                     {
-                        if (!Parts.Contains(pk) || !l.Integer(mounts, pk, l.C.Assets.GetDict(pk).GetList("upgrades").Count))
+                        if (!Parts.Contains(pk) || !IntField(mounts, pk, assets.GetDict(pk).GetList("upgrades").Count))
                         {
                             m["reason"] = "template_missing";
                             return m;
@@ -363,9 +364,9 @@ namespace SaaSGame.Core.Office
                     }
                     unit["parts"] = mounts;
                 }
-                var unitCost = l.Amount(d, unit);
+                var unitCost = StudioLayout.Amount(d, unit);
                 total += unitCost;
-                ((List<object>)m["candidates"]).Add(new Dictionary<string, object>
+                candidates.Add(new Dictionary<string, object>
                 {
                     { "kind", kind },
                     { "pos", pos },
@@ -378,125 +379,102 @@ namespace SaaSGame.Core.Office
                     { "reason", "" }
                 });
             }
-            m["count"] = ((List<object>)m["candidates"]).Count;
+            m["count"] = candidates.Count;
             m["total"] = total;
-            m["balance"] = (int)m["balance"] - total;
+            m["balance"] = cash - total;
             return m;
         }
 
         public static Dictionary<string, object> PreviewBlueprint(Dictionary<string, object> d, Dictionary<string, object> a, int cash)
         {
             var m = _BlueprintPlan(d, a, cash);
-            if (m.GetString("reason") != "")
-                return m;
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            var n = JsonHelper.LoadFromFile<StudioNavigation>("Data/studio_navigation.json");
-            var trial = l.Draft(d);
-            foreach (var c in (List<object>)m["candidates"])
+            if (m.GetString("reason") != "") return m;
+            var trial = StudioLayout.Draft(d);
+            var candidates = (List<object>)m["candidates"];
+            foreach (var raw in candidates)
             {
-                var unit = ((Dictionary<string, object>)c)["unit"];
-                var why = l.Reason(trial, unit, TestBudget);
+                var c = (Dictionary<string, object>)raw;
+                var unit = c.GetDict("unit");
+                var why = StudioLayout.Reason(trial, unit, TestBudget);
                 if (why != "")
                 {
-                    ((Dictionary<string, object>)c)["reason"] = why;
-                    if (m.GetString("reason") == "")
-                        m["reason"] = why;
+                    c["reason"] = why;
+                    if (m.GetString("reason") == "") m["reason"] = why;
                 }
-                else
-                {
-                    _PutUnlogged(trial, unit);
-                }
+                else _PutUnlogged(trial, unit);
             }
-            var route = n.Certified(trial);
+            var route = StudioNavigation.Certified(trial);
             if (route != "")
             {
-                var checkedState = l.Draft(d);
-                foreach (var c in (List<object>)m["candidates"])
+                var checkedState = StudioLayout.Draft(d);
+                foreach (var raw in candidates)
                 {
-                    if (((Dictionary<string, object>)c)["reason"] != "")
-                        continue;
-                    var step = l.Draft(checkedState);
-                    if (!_PutUnlogged(step, ((Dictionary<string, object>)c)["unit"]))
-                        continue;
-                    var why = n.Certified(step);
-                    if (why != "")
-                        ((Dictionary<string, object>)c)["reason"] = why;
-                    else
-                        checkedState = step;
+                    var c = (Dictionary<string, object>)raw;
+                    if (c.GetString("reason") != "") continue;
+                    var step = StudioLayout.Draft(checkedState);
+                    if (!_PutUnlogged(step, c.GetDict("unit"))) continue;
+                    var why = StudioNavigation.Certified(step);
+                    if (why != "") c["reason"] = why;
+                    else checkedState = step;
                 }
-                if (m.GetString("reason") == "")
-                    m["reason"] = route;
+                if (m.GetString("reason") == "") m["reason"] = route;
             }
-            if ((int)m["balance"] < 0 && m.GetString("reason") == "")
-                m["reason"] = "cash";
+            if ((int)m["balance"] < 0 && m.GetString("reason") == "") m["reason"] = "cash";
             return m;
         }
 
         public static int Amount(Dictionary<string, object> d, Dictionary<string, object> a)
         {
-            if (a.GetString("op") == "template_batch")
-                return (int)_Plan(d, a, 0)["total"];
-            if (a.GetString("op") == "place_blueprint")
-                return (int)_BlueprintPlan(d, a, 0)["total"];
+            if (a.GetString("op") == "template_batch") return (int)_Plan(d, a, 0)["total"];
+            if (a.GetString("op") == "place_blueprint") return (int)_BlueprintPlan(d, a, 0)["total"];
             return 0;
         }
 
         private static bool _PutUnlogged(Dictionary<string, object> d, Dictionary<string, object> a)
         {
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            if (!l.Apply(d, a, TestBudget, false))
-                return false;
-            ((List<object>)d["log"]).RemoveAt(((List<object>)d["log"]).Count - 1);
+            if (!StudioLayout.Apply(d, a, TestBudget, false)) return false;
+            var log = d.GetList("log");
+            if (log.Count > 0) log.RemoveAt(log.Count - 1);
             return true;
         }
 
         public static Dictionary<string, object> Preview(Dictionary<string, object> d, Dictionary<string, object> a, int cash)
         {
-            if (a.GetString("op") == "place_blueprint")
-                return PreviewBlueprint(d, a, cash);
+            if (a.GetString("op") == "place_blueprint") return PreviewBlueprint(d, a, cash);
             var m = _Plan(d, a, cash);
-            if (m.GetString("reason") != "")
-                return m;
-            var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-            var n = JsonHelper.LoadFromFile<StudioNavigation>("Data/studio_navigation.json");
-            var trial = l.Draft(d);
-            foreach (var c in (List<object>)m["candidates"])
+            if (m.GetString("reason") != "") return m;
+            var trial = StudioLayout.Draft(d);
+            var candidates = (List<object>)m["candidates"];
+            var spec = m.GetDict("spec");
+            foreach (var raw in candidates)
             {
-                var unit = _Unit(m.GetDict("spec"), (List<object>)c["pos"], c.GetInt("rot"));
-                var why = l.Reason(trial, unit, TestBudget);
+                var c = (Dictionary<string, object>)raw;
+                var unit = _Unit(spec, c.GetList("pos"), c.GetInt("rot"));
+                var why = StudioLayout.Reason(trial, unit, TestBudget);
                 if (why != "")
                 {
-                    ((Dictionary<string, object>)c)["reason"] = why;
-                    if (m.GetString("reason") == "")
-                        m["reason"] = why;
+                    c["reason"] = why;
+                    if (m.GetString("reason") == "") m["reason"] = why;
                 }
-                else
-                {
-                    _PutUnlogged(trial, unit);
-                }
+                else _PutUnlogged(trial, unit);
             }
-            var route = n.Certified(trial);
+            var route = StudioNavigation.Certified(trial);
             if (route != "")
             {
-                var checkedState = l.Draft(d);
-                foreach (var c in (List<object>)m["candidates"])
+                var checkedState = StudioLayout.Draft(d);
+                foreach (var raw in candidates)
                 {
-                    if (((Dictionary<string, object>)c)["reason"] != "")
-                        continue;
-                    var step = l.Draft(checkedState);
-                    if (!_PutUnlogged(step, _Unit(m.GetDict("spec"), (List<object>)c["pos"], c.GetInt("rot"))))
-                        continue;
-                    var why = n.Certified(step);
-                    if (why != "")
-                        ((Dictionary<string, object>)c)["reason"] = why;
-                    else
-                        checkedState = step;
+                    var c = (Dictionary<string, object>)raw;
+                    if (c.GetString("reason") != "") continue;
+                    var step = StudioLayout.Draft(checkedState);
+                    if (!_PutUnlogged(step, _Unit(spec, c.GetList("pos"), c.GetInt("rot")))) continue;
+                    var why = StudioNavigation.Certified(step);
+                    if (why != "") c["reason"] = why;
+                    else checkedState = step;
                 }
-                if (m.GetString("reason") == "")
-                    m["reason"] = route;
+                if (m.GetString("reason") == "") m["reason"] = route;
             }
-            if ((int)m["balance"] < 0 && m.GetString("reason") == "")
-                m["reason"] = "cash";
+            if ((int)m["balance"] < 0 && m.GetString("reason") == "") m["reason"] = "cash";
             return m;
         }
 
@@ -506,16 +484,14 @@ namespace SaaSGame.Core.Office
             switch (a.GetString("op"))
             {
                 case "template_save":
-                    if (!_ValidName(a.GetOrDefault("name")))
-                        return "template_name";
+                    if (!_ValidName(a.GetOrDefault("name"))) return "template_name";
+                    var nameLower = a.GetString("name").ToLower();
                     foreach (var existing in book.Keys)
                     {
-                        if (existing.ToLower() == a.GetString("name").ToLower())
-                            return "template_exists";
+                        if (existing.ToLower() == nameLower) return "template_exists";
                     }
-                    if (book.Count >= MaxTemplates)
-                        return "template_limit";
-                    if (!(a.GetOrDefault("id") is string id) || Capture(d, id, !a.GetBool("unified", false)).Count == 0)
+                    if (book.Count >= MaxTemplates) return "template_limit";
+                    if (a.GetOrDefault("id") is not string id || Capture(d, id, !a.GetBool("unified", false)).Count == 0)
                         return "needs_desk";
                     return "";
                 case "template_delete":
@@ -543,30 +519,26 @@ namespace SaaSGame.Core.Office
                     d["templates"] = book;
                     break;
                 case "template_batch":
-                    var l = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-                    var work = l.Draft(d);
+                    var work = StudioLayout.Draft(d);
                     var m = _Plan(d, a, TestBudget);
-                    if (m.GetString("reason") != "")
-                        return;
-                    foreach (var c in (List<object>)m["candidates"])
+                    if (m.GetString("reason") != "") return;
+                    var spec = m.GetDict("spec");
+                    foreach (var raw in (List<object>)m["candidates"])
                     {
-                        var unit = _Unit(m.GetDict("spec"), (List<object>)c["pos"], c.GetInt("rot"));
-                        if (!_PutUnlogged(work, unit))
-                            return;
+                        var c = (Dictionary<string, object>)raw;
+                        if (!_PutUnlogged(work, _Unit(spec, c.GetList("pos"), c.GetInt("rot")))) return;
                     }
                     d["items"] = work["items"];
                     d["next"] = work["next"];
                     break;
                 case "place_blueprint":
-                    var layout = JsonHelper.LoadFromFile<StudioLayout>("Data/studio_layout.json");
-                    var state = layout.Draft(d);
+                    var state = StudioLayout.Draft(d);
                     var plan = _BlueprintPlan(d, a, TestBudget);
-                    if (plan.GetString("reason") != "")
-                        return;
-                    foreach (var c in (List<object>)plan["candidates"])
+                    if (plan.GetString("reason") != "") return;
+                    foreach (var raw in (List<object>)plan["candidates"])
                     {
-                        if (!_PutUnlogged(state, ((Dictionary<string, object>)c)["unit"]))
-                            return;
+                        var c = (Dictionary<string, object>)raw;
+                        if (!_PutUnlogged(state, c.GetDict("unit"))) return;
                     }
                     d["items"] = state["items"];
                     d["next"] = state["next"];

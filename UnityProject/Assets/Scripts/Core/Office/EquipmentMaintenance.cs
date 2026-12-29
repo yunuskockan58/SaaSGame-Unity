@@ -25,7 +25,7 @@ namespace SaaSGame.Core.Office
 
         public static double Condition(Dictionary<string, object> sim, string id)
         {
-            return CompanyInventory.Condition(sim, id);
+            return CompanyInventory.ConditionOf(sim, id);
         }
 
         private static Dictionary<string, object> ItemOf(Dictionary<string, object> sim, string id)
@@ -37,7 +37,7 @@ namespace SaaSGame.Core.Office
             return studio.GetDict("items").GetDict(id);
         }
 
-        private static bool IsItemFaulted(Dictionary<string, object> sim, string id, Dictionary<string, object> item)
+        public static bool IsItemFaulted(Dictionary<string, object> sim, string id, Dictionary<string, object> item)
         {
             if (item.GetBool("fault", false))
             {
@@ -160,7 +160,7 @@ namespace SaaSGame.Core.Office
             return StudioLayout.Price(kind, item.GetInt("tier", 0));
         }
 
-        public static Dictionary<string, object> Quote(Dictionary<string, object> sim, string id)
+        public static Dictionary<string, object> Quote(Dictionary<string, object> sim, string id, ISimStudioHost host = null)
         {
             var item = ItemOf(sim, id);
             if (item.Count == 0 || !IsTracked(item.GetString("kind", "")))
@@ -194,7 +194,7 @@ namespace SaaSGame.Core.Office
             }
             else if (faulted && item.GetBool("fault", false))
             {
-                var layoutWhy = sim.StudioReason(new Dictionary<string, object> { { "op", "fault" }, { "id", id } });
+                var layoutWhy = host != null ? host.StudioReason(new Dictionary<string, object> { { "op", "fault" }, { "id", id } }) : StudioLayout.Reason(sim.GetDict("studio"), new Dictionary<string, object> { { "op", "fault" }, { "id", id } }, sim.GetInt("cash", 0));
                 if (!string.IsNullOrEmpty(layoutWhy))
                 {
                     reason = layoutWhy;
@@ -377,7 +377,7 @@ namespace SaaSGame.Core.Office
             ledger["days"] = days;
         }
 
-        public static Dictionary<string, object> Perform(Dictionary<string, object> sim, string id)
+        public static Dictionary<string, object> Perform(Dictionary<string, object> sim, string id, ISimStudioHost host = null)
         {
             var q = Quote(sim, id);
             if (q.Count == 0)
@@ -399,19 +399,22 @@ namespace SaaSGame.Core.Office
             }
             if (q.GetBool("manual_fault", false))
             {
-                if (!sim.StudioAction(new Dictionary<string, object> { { "op", "fault" }, { "id", id } }))
+                var acted = host != null
+                    ? host.StudioAction(new Dictionary<string, object> { { "op", "fault" }, { "id", id } })
+                    : StudioLayout.Apply(sim.GetDict("studio"), new Dictionary<string, object> { { "op", "fault" }, { "id", id } }, sim.GetInt("cash", 0));
+                if (!acted)
                 {
                     return new Dictionary<string, object> { { "ok", false }, { "reason", "plant_busy" }, { "cost", cost }, { "action", q.GetString("action") } };
                 }
             }
             CompanyInventory.ResetWear(sim, id);
             sim["cash"] = (int)sim.GetOrDefault("cash", 0) - cost;
-            sim.RecordCash("maintenance_cost", cost);
+            host?.RecordCash("maintenance_cost", cost);
             RecordLedger(sim, cost);
             return new Dictionary<string, object> { { "ok", true }, { "reason", "" }, { "cost", cost }, { "action", q.GetString("action") }, { "id", id } };
         }
 
-        public static Dictionary<string, object> PerformAll(Dictionary<string, object> sim)
+        public static Dictionary<string, object> PerformAll(Dictionary<string, object> sim, ISimStudioHost host = null)
         {
             var list = Devices(sim);
             var targets = new List<Dictionary<string, object>>();
@@ -424,7 +427,7 @@ namespace SaaSGame.Core.Office
                 }
                 if (q.GetBool("manual_fault", false))
                 {
-                    var layoutWhy = sim.StudioReason(new Dictionary<string, object> { { "op", "fault" }, { "id", q.GetString("id") } });
+                    var layoutWhy = host != null ? host.StudioReason(new Dictionary<string, object> { { "op", "fault" }, { "id", q.GetString("id") } }) : StudioLayout.Reason(sim.GetDict("studio"), new Dictionary<string, object> { { "op", "fault" }, { "id", q.GetString("id") } }, sim.GetInt("cash", 0));
                     if (!string.IsNullOrEmpty(layoutWhy))
                     {
                         return new Dictionary<string, object> { { "ok", false }, { "reason", layoutWhy }, { "cost", total }, { "count", 0 } };

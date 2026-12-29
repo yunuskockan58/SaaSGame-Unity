@@ -106,13 +106,13 @@ namespace SaaSGame.Core.Office
 
         public static float HostCooling(Dictionary<string, object> s, string host)
         {
-            return PhysicalPlant.Bound(s, host) != "-" ? PhysicalPlant.Cooling(s) : Cooling(s);
+            return PhysicalPlant.Bound(s, host) != "-" ? (float)PhysicalPlant.Cooling(s) : Cooling(s);
         }
 
         public static float Cooling(Dictionary<string, object> s)
         {
-            return (s.GetBool("base_on") ? Convert.ToDouble(C.GetDict("primary_wall").GetInt("cooling")) : 0.0) +
-                   (s.GetString("extra") != "" ? Convert.ToDouble(C.GetDict(s.GetString("extra")).GetInt("cooling")) : 0.0);
+            return (float)((s.GetBool("base_on") ? Convert.ToDouble(C.GetDict("primary_wall").GetInt("cooling")) : 0.0) +
+                   (s.GetString("extra") != "" ? Convert.ToDouble(C.GetDict(s.GetString("extra")).GetInt("cooling")) : 0.0));
         }
 
         public static string Reason(Dictionary<string, object> s, string a, int cash)
@@ -166,7 +166,7 @@ namespace SaaSGame.Core.Office
                 var need = Demand(bits[0], h);
                 for (int i = 0; i < 3; i++)
                 {
-                    if (Convert.ToInt32(used[i]) + Convert.ToInt32(need[i]) > Convert.ToInt32(HOSTS[bits[1]][i]))
+                    if (Convert.ToInt32(used[i]) + Convert.ToInt32(need[i]) > Convert.ToInt32(((List<object>)HOSTS[bits[1]])[i]))
                         return new List<string> { "cpu", "ram", "disk" }[i];
                 }
             }

@@ -93,9 +93,9 @@ namespace SaaSGame.Core.Office
                     }
                 }
             }
-            else if (rawRooms is List<object>)
+            else if (rawRooms is System.Collections.IList rawRoomsList)
             {
-                foreach (var entry in (List<object>)rawRooms)
+                foreach (var entry in rawRoomsList)
                 {
                     if (entry is Dictionary<string, object>)
                     {
@@ -189,7 +189,7 @@ namespace SaaSGame.Core.Office
                     continue;
                 }
 
-                var cur = rawC as Int2;
+                var cur = (Int2)rawC;
                 foreach (var dir in Directions)
                 {
                     var n = cur + dir;
@@ -315,10 +315,10 @@ namespace SaaSGame.Core.Office
                 }
             }
 
-            workPct = MathHelpers.Clamp(workPct, 0, workCap);
-            supportPct = MathHelpers.Clamp(supportPct, 0, supportCap);
-            stressPct = MathHelpers.Clamp(stressPct, 0, stressCap);
-            fatiguePct = MathHelpers.Clamp(fatiguePct, 0, fatigueCap);
+            workPct = (int)MathHelpers.Clamp(workPct, 0, workCap);
+            supportPct = (int)MathHelpers.Clamp(supportPct, 0, supportCap);
+            stressPct = (int)MathHelpers.Clamp(stressPct, 0, stressCap);
+            fatiguePct = (int)MathHelpers.Clamp(fatiguePct, 0, fatigueCap);
 
             return new Dictionary<string, object>
             {

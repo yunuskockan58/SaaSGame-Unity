@@ -5,8 +5,15 @@ namespace SaaSGame.Core.Office
 {
     public class HybridDesk
     {
-        public static readonly Hiring Hiring = JsonHelper.LoadFromFile<Hiring>("Data/sim/hiring.json");
-        private const string OP = "reserve_slot";
+        private static readonly HashSet<string> _hiringRoles = new HashSet<string> { "systems", "dev", "support", "network", "sales" };
+        private static bool HiringValidId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            if (_hiringRoles.Contains(id)) return true;
+            var parts = id.Split('_');
+            return parts.Length == 2 && _hiringRoles.Contains(parts[0]) && int.TryParse(parts[1], out var n) && n >= 2 && n.ToString() == parts[1];
+        }
+        public const string OP = "reserve_slot";
 
         public static string SlotKey(int weekday, string half)
         {
@@ -42,7 +49,7 @@ namespace SaaSGame.Core.Office
             if (worker == "") return false;
             foreach (var row in d.GetDict("desk_slots").Values)
             {
-                if (row.ContainsValue(worker)) return true;
+                if (row is Dictionary<string, object> rowDict && rowDict.ContainsValue(worker)) return true;
             }
             return false;
         }
@@ -51,7 +58,7 @@ namespace SaaSGame.Core.Office
         {
             string dedicated = d.GetDict("items").GetDict(deskId).GetString("worker");
             if (dedicated != "" || !HasSlots(d, deskId)) return dedicated;
-            return d.GetDict("desk_slots").GetDict(deskId).GetOrDefault(window(day, minute), "").ToString();
+            return d.GetDict("desk_slots").GetDict(deskId).GetOrDefault(Window(day, minute), "").ToString();
         }
 
         public static string StationFor(Dictionary<string, object> d, string worker, int day, double minute)
@@ -61,7 +68,7 @@ namespace SaaSGame.Core.Office
             {
                 if (d.GetDict("items").GetDict(id).GetString("worker") == worker) return id.ToString();
             }
-            string key = window(day, minute);
+            string key = Window(day, minute);
             if (key != "")
             {
                 foreach (var id in d.GetDict("desk_slots").Keys)
@@ -82,13 +89,13 @@ namespace SaaSGame.Core.Office
         {
             if (a.Count != 5 + (a.ContainsKey("charge") ? 1 : 0)) return "unknown";
             var weekday = a.GetOrDefault("weekday", -1);
-            if (!(weekday is int || weekday is double) || (int)weekday < 0 || (int)weekday > 4 || (int)weekday != (double)weekday) return "unknown";
+            if (!(weekday is int || weekday is long || weekday is double) || Convert.ToDouble(weekday) < 0 || Convert.ToDouble(weekday) > 4 || Math.Floor(Convert.ToDouble(weekday)) != Convert.ToDouble(weekday)) return "unknown";
             if (a.GetString("half") != "am" && a.GetString("half") != "pm" || !(a["worker"] is string) || !(a["id"] is string)) return "unknown";
             string id = a.GetString("id");
             string who = a.GetString("worker");
             var desk = d.GetDict("items").GetDict(id);
             if (desk.GetString("kind") != "desk") return "needs_desk";
-            if (who != "" && !Hiring.ValidId(who)) return "unknown";
+            if (who != "" && !HiringValidId(who)) return "unknown";
             if (desk.GetString("worker") != "") return "slot_taken";
             string key = SlotKey((int)weekday, a.GetString("half"));
             var all = d.GetDict("desk_slots");
@@ -163,7 +170,8 @@ namespace SaaSGame.Core.Office
             }
             foreach (var a in d.GetList("log"))
             {
-                if (a.GetDict().GetString("op") == OP && a.GetDict().GetString("worker") != "" && !ids.ContainsKey(a.GetDict().GetString("worker"))) return false;
+                var ad = a as Dictionary<string, object>;
+                if (ad.GetString("op") == OP && ad.GetString("worker") != "" && !ids.ContainsKey(ad.GetString("worker"))) return false;
             }
             return true;
         }

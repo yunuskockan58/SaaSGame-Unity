@@ -9,7 +9,9 @@ namespace SaaSGame.Core.Office
         public static readonly int MaxCoord = 64;
         public static readonly List<string> WallKinds = new List<string> { "server", "office" };
         public static readonly List<string> WallTypes = new List<string> { "office_std", "office_half_glass", "office_glass", "insulated_tech" };
+        public static List<string> WALL_TYPES => WallTypes;
         public static readonly List<string> DoorTypes = new List<string> { "wood", "glass", "tech_steel" };
+        public static List<string> DOOR_TYPES => DoorTypes;
         public static readonly int WindowCost = 25;
         public static readonly int WindowRefund = 12;
         public static readonly string CatalogPath = "Data/wall_catalog.json";
@@ -34,9 +36,9 @@ namespace SaaSGame.Core.Office
         public static Dictionary<string, object> WallSpec(string wallType)
         {
             var types = WallCatalog().GetDict("types", new Dictionary<string, object>());
-            if (types.ContainsKey(wallType))
+            if (types.TryGetValue(wallType, out var val) && val is Dictionary<string, object> d)
             {
-                return types[wallType];
+                return d;
             }
             return types.GetDict("office_std", new Dictionary<string, object>());
         }
@@ -44,9 +46,9 @@ namespace SaaSGame.Core.Office
         public static Dictionary<string, object> DoorSpec(string doorType)
         {
             var dtypes = WallCatalog().GetDict("door_types", new Dictionary<string, object>());
-            if (dtypes.ContainsKey(doorType))
+            if (dtypes.TryGetValue(doorType, out var val) && val is Dictionary<string, object> d)
             {
-                return dtypes[doorType];
+                return d;
             }
             return dtypes.GetDict("wood", new Dictionary<string, object>());
         }
@@ -166,7 +168,7 @@ namespace SaaSGame.Core.Office
             var ly = fy - cy;
             var bestKey = EdgeKey("h", cx, cy);
             var bestD = ly;
-            var dBottom = 1.0 - ly;
+            var dBottom = 1.0f - ly;
             if (dBottom < bestD)
             {
                 bestD = dBottom;
@@ -503,7 +505,7 @@ namespace SaaSGame.Core.Office
                                 continue;
                             }
                             var ek = EdgeBetween(cur, n);
-                            if (string.IsNullOrEmpty(ek) || cellMap.ContainsKey(new Int2(ek)) || !walls.ContainsKey(ek))
+                            if (string.IsNullOrEmpty(ek) || !walls.ContainsKey(ek))
                             {
                                 continue;
                             }
@@ -540,7 +542,7 @@ namespace SaaSGame.Core.Office
                                 continue;
                             }
                             seenEdges[ek] = true;
-                            var w = walls[ek];
+                            var w = walls[ek] as Dictionary<string, object>;
                             var wtype = WallTypeFor(w);
                             var spec = WallSpec(wtype);
                             var isDoor = w.GetBool("door", false);
@@ -623,7 +625,7 @@ namespace SaaSGame.Core.Office
         {
             foreach (var rm in DetectRooms(d, layoutCls))
             {
-                if (rm.GetDict("cell_map", new Dictionary<Int2, bool>()).ContainsKey(cell))
+                if (rm.TryGetValue("cell_map", out var cmObj) && cmObj is Dictionary<Int2, bool> cm && cm.ContainsKey(cell))
                 {
                     return rm;
                 }
@@ -639,7 +641,7 @@ namespace SaaSGame.Core.Office
             }
             foreach (var rm in DetectRooms(d, layoutCls))
             {
-                var cm = rm.GetDict("cell_map", new Dictionary<Int2, bool>());
+                var cm = rm.TryGetValue("cell_map", out var cmObj) && cmObj is Dictionary<Int2, bool> map ? map : new Dictionary<Int2, bool>();
                 var allIn = true;
                 for (var y = f.Position.Y; y < f.End.Y; y++)
                 {
@@ -667,9 +669,9 @@ namespace SaaSGame.Core.Office
         public static Rect2i ServerRoomEnclosing(Dictionary<string, object> d, Rect2i f, object layoutCls)
         {
             var rm = RoomEnclosing(d, f, layoutCls);
-            if (rm.Count > 0 && rm.GetString("kind", "server") == "server")
+            if (rm.Count > 0 && rm.GetString("kind", "server") == "server" && rm.TryGetValue("bounds", out var bObj) && bObj is Rect2i b)
             {
-                return rm.GetRect2i("bounds", new Rect2i());
+                return b;
             }
             return new Rect2i();
         }

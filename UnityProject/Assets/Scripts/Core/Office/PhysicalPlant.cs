@@ -6,54 +6,47 @@ namespace SaaSGame.Core.Office
 {
     public class PhysicalPlant
     {
-        public static readonly StudioLayout L = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
         private const string EMPTY = "-";
 
         public static string Bound(Dictionary<string, object> s, string host)
         {
-            return ((Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>())).GetOrDefault(host, EMPTY).ToString();
+            return s.GetDict("plant").GetOrDefault(host, EMPTY).ToString();
         }
 
         public static string Snapshot(Dictionary<string, object> d, string a, string b, int index = -1)
         {
-            var room = L.Rect((List<object>)d.GetOrDefault("room", new List<object>()));
+            var room = StudioLayout.Rect(d.GetList("room"));
             var cool = 0;
             var other = 0;
-            foreach (var e in ((Dictionary<string, object>)d.GetOrDefault("items", new Dictionary<string, object>())).Values)
+            foreach (var raw in d.GetDict("items").Values)
             {
-                if (!room.Encloses(L.Footprint((Dictionary<string, object>)e)))
-                    continue;
-                if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "ac" && (bool)((Dictionary<string, object>)e).GetOrDefault("power", true) && !(bool)((Dictionary<string, object>)e).GetOrDefault("fault", false))
-                    cool++;
-                if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "pc")
-                    other += 4;
-                if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "coffee")
-                    other += 1;
+                if (raw is not Dictionary<string, object> e) continue;
+                if (!room.Encloses(StudioLayout.Footprint(e))) continue;
+                var kind = e.GetString("kind", "");
+                if (kind == "ac" && e.GetBool("power", true) && !e.GetBool("fault", false)) cool++;
+                if (kind == "pc") other += 4;
+                if (kind == "coffee") other += 1;
             }
-            return $"plant:{(index < 0 ? ((List<object>)d.GetOrDefault("log", new List<object>())).Count : index)}:{a}:{b}:{room.Size.X}:{room.Size.Y}:{cool}:{other}";
+            return $"plant:{(index < 0 ? d.GetList("log").Count : index)}:{a}:{b}:{room.Size.X}:{room.Size.Y}:{cool}:{other}";
         }
 
         public static bool ValidId(string id)
         {
-            return id == EMPTY || (id.StartsWith("i") && int.TryParse(id.Substring(1), out int num) && num >= 1 && num <= L.MaxPlayerActions * (2 + L.Accessories.Count) && num.ToString() == id.Substring(1));
+            return id == EMPTY || (id.StartsWith("i") && int.TryParse(id.Substring(1), out int num) && num >= 1 && num <= StudioLayout.MAX_PLAYER_ACTIONS * (2 + StudioLayout.ACCESSORIES.Count) && num.ToString() == id.Substring(1));
         }
 
         public static string Reason(Dictionary<string, object> s, string action)
         {
             var p = action.Split(':');
-            if (p.Length != 8)
-                return "unknown";
+            if (p.Length != 8) return "unknown";
             for (int i = 1; i <= 7; i++)
             {
-                if (!int.TryParse(p[i], out int num) || num < 0 || num > (i == 1 ? L.MaxLog : 1200) || num.ToString() != p[i])
+                if (!int.TryParse(p[i], out int num) || num < 0 || num > (i == 1 ? StudioLayout.MAX_LOG : 1200) || num.ToString() != p[i])
                     return "unknown";
             }
-            if (int.Parse(p[1]) < ((Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>())).GetInt("rev", 0))
-                return "unknown";
-            if (!ValidId(p[2]) || !ValidId(p[3]) || (p[2] != "-" && p[2] == p[3]))
-                return "unknown";
-            if (p[3] != "-" && !(bool)s.GetOrDefault("rack", false))
-                return "rack_first";
+            if (int.Parse(p[1]) < s.GetDict("plant").GetInt("rev", 0)) return "unknown";
+            if (!ValidId(p[2]) || !ValidId(p[3]) || (p[2] != "-" && p[2] == p[3])) return "unknown";
+            if (p[3] != "-" && !s.GetBool("rack", false)) return "rack_first";
             if (int.Parse(p[4]) < 3 || int.Parse(p[5]) < 3 || int.Parse(p[4]) > 13 || int.Parse(p[5]) > 10 || int.Parse(p[6]) > int.Parse(p[4]) * int.Parse(p[5]))
                 return "unknown";
             return "";
@@ -62,7 +55,7 @@ namespace SaaSGame.Core.Office
         public static void Apply(Dictionary<string, object> s, string action)
         {
             var p = action.Split(':');
-            var old = (Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>());
+            var old = s.GetDict("plant");
             s["plant"] = new Dictionary<string, object>
             {
                 { "annex", p[2] },
@@ -71,25 +64,27 @@ namespace SaaSGame.Core.Office
                 { "area", int.Parse(p[4]) * int.Parse(p[5]) },
                 { "active_ac", int.Parse(p[6]) },
                 { "other", int.Parse(p[7]) },
-                { "temp", double.Parse(old.GetOrDefault("temp", 22.0).ToString()) },
+                { "temp", old.GetDouble("temp", 22.0) },
                 { "hot", old.GetInt("hot", 0) }
             };
         }
 
         public static bool Mounted(Dictionary<string, object> d, string id)
         {
-            return id == EMPTY || (((Dictionary<string, object>)d.GetOrDefault("items", new Dictionary<string, object>())).GetOrDefault(id, new Dictionary<string, object>()).GetOrDefault("kind", "").ToString() == "rack" && L.ServerRoomEnclosing(d, L.Footprint((Dictionary<string, object>)d.GetOrDefault("items", new Dictionary<string, object>()).GetOrDefault(id, new Dictionary<string, object>()))).HasArea());
+            if (id == EMPTY) return true;
+            var item = d.GetDict("items").GetDict(id);
+            return item.GetString("kind", "") == "rack" && StudioLayout.ServerRoomEnclosing(d, StudioLayout.Footprint(item)).HasArea();
         }
 
         public static Dictionary<string, object> RoomMetrics(Dictionary<string, object> d, string roomId)
         {
-            var rm = L.RoomById(d, roomId);
+            var rm = StudioLayout.RoomById(d, roomId);
             var isFreeform = false;
             if (rm.Count == 0)
             {
-                foreach (var fr in L.Walls.DetectRooms(d, L))
+                foreach (var fr in FreeformWalls.DetectRooms(d, typeof(StudioLayout)))
                 {
-                    if (fr.Id.ToString() == roomId)
+                    if (fr.GetString("id", "") == roomId)
                     {
                         rm = fr;
                         isFreeform = true;
@@ -97,19 +92,19 @@ namespace SaaSGame.Core.Office
                     }
                 }
             }
-            if (rm.Count == 0)
-                return new Dictionary<string, object>();
+            if (rm.Count == 0) return new Dictionary<string, object>();
 
-            var r = L.Rect(rm.Rect);
-            var cellMap = (Dictionary<string, object>)rm.GetOrDefault("cell_map", new Dictionary<string, object>());
+            var r = StudioLayout.Rect(rm.GetList("rect"));
+            var cellMapObj = rm.GetOrDefault("cell_map");
             var racks = 0;
             var activeAc = 0;
             var coolingUnits = 0.0;
             var other = 0;
 
-            foreach (var e in ((Dictionary<string, object>)d.GetOrDefault("items", new Dictionary<string, object>())).Values)
+            foreach (var raw in d.GetDict("items").Values)
             {
-                var fp = L.Footprint((Dictionary<string, object>)e);
+                if (raw is not Dictionary<string, object> e) continue;
+                var fp = StudioLayout.Footprint(e);
                 var inside = true;
                 if (isFreeform)
                 {
@@ -117,39 +112,32 @@ namespace SaaSGame.Core.Office
                     {
                         for (int x = fp.Position.X; x < fp.End.X; x++)
                         {
-                            if (!cellMap.ContainsKey($"{x},{y}"))
-                            {
-                                inside = false;
-                                break;
-                            }
+                            var has = cellMapObj is Dictionary<Int2, bool> cm ? cm.ContainsKey(new Int2(x, y))
+                                : cellMapObj is Dictionary<string, object> cms && cms.ContainsKey($"{x},{y}");
+                            if (!has) { inside = false; break; }
                         }
-                        if (!inside)
-                            break;
+                        if (!inside) break;
                     }
-                    if (!inside)
-                        continue;
+                    if (!inside) continue;
                 }
-                else if (!r.Encloses(fp))
-                    continue;
+                else if (!r.Encloses(fp)) continue;
 
-                if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "rack" && (bool)((Dictionary<string, object>)e).GetOrDefault("power", true) && !(bool)((Dictionary<string, object>)e).GetOrDefault("fault", false))
-                    racks++;
-                else if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "ac" && (bool)((Dictionary<string, object>)e).GetOrDefault("power", true) && !(bool)((Dictionary<string, object>)e).GetOrDefault("fault", false))
+                var kind = e.GetString("kind", "");
+                if (kind == "rack" && e.GetBool("power", true) && !e.GetBool("fault", false)) racks++;
+                else if (kind == "ac" && e.GetBool("power", true) && !e.GetBool("fault", false))
                 {
                     activeAc++;
-                    coolingUnits += int.Parse(((Dictionary<string, object>)e).GetOrDefault("tier", 0).ToString()) >= 1 ? 1.75 : 1.0;
+                    coolingUnits += e.GetInt("tier", 0) >= 1 ? 1.75 : 1.0;
                 }
-                else if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "pc")
-                    other += 4;
-                else if (((Dictionary<string, object>)e).GetOrDefault("kind", "").ToString() == "coffee")
-                    other += 1;
+                else if (kind == "pc") other += 4;
+                else if (kind == "coffee") other += 1;
             }
 
             return new Dictionary<string, object>
             {
-                { "id", rm.Id.ToString() },
-                { "kind", rm.Kind.ToString() },
-                { "area", rm.GetInt("area", r.GetArea()) },
+                { "id", rm.GetString("id", "") },
+                { "kind", rm.GetString("kind", "") },
+                { "area", rm.GetInt("area", r.Area) },
                 { "racks", racks },
                 { "active_ac", activeAc },
                 { "cooling_units", coolingUnits },
@@ -166,52 +154,51 @@ namespace SaaSGame.Core.Office
 
         public static bool ValidHistory(Dictionary<string, object> s, Dictionary<string, object> d)
         {
-            if (!s.ContainsKey("plant"))
-                return true;
-            if (!(d.GetOrDefault("log", new List<object>()) is List<object> log))
-                return false;
+            if (!s.ContainsKey("plant")) return true;
+            if (d.GetOrDefault("log") is not List<object> log) return false;
 
-            var replay = L.Seed();
-            if ((bool)d.GetOrDefault("open_floor", false))
-                replay.OpenFloor = true;
+            var replay = StudioLayout.Seed();
+            if (d.GetBool("open_floor", false)) replay["open_floor"] = true;
 
-            foreach (var eventItem in (List<object>)s.GetOrDefault("log", new List<object>()))
+            foreach (var eventItem in s.GetList("log"))
             {
-                if (!(eventItem is string eventStr) || !eventStr.StartsWith("plant:"))
-                    continue;
+                if (eventItem is not string eventStr || !eventStr.StartsWith("plant:")) continue;
                 var p = eventStr.Split(':');
-                if (p.Length != 8)
-                    return false;
+                if (p.Length != 8) return false;
                 var stop = int.Parse(p[1]);
-                if (stop < replay.Log.Count || stop > log.Count)
-                    return false;
-                while (replay.Log.Count < stop)
+                var replayLog = replay.GetList("log");
+                if (stop < replayLog.Count || stop > log.Count) return false;
+                while (replayLog.Count < stop)
                 {
-                    var a = (Dictionary<string, object>)log[replay.Log.Count];
-                    if (!L.Apply(replay, a, 100000, int.Parse(a.GetOrDefault("charge", "0").ToString()) != 0))
-                        return false;
+                    var a = log[replayLog.Count] as Dictionary<string, object>;
+                    if (!StudioLayout.Apply(replay, a, 100000, a.GetInt("charge", 0) != 0)) return false;
+                    replayLog = replay.GetList("log");
                 }
-                if (!Matches(eventStr, replay))
-                    return false;
+                if (!Matches(eventStr, replay)) return false;
             }
 
-            var v = (Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>());
-            if (v.GetOrDefault("annex", "").ToString() == "-" && v.GetOrDefault("rack", "").ToString() == "-")
-                return true;
-            return Mounted(d, v.GetOrDefault("annex", "").ToString()) && Mounted(d, v.GetOrDefault("rack", "").ToString()) && Snapshot(d, v.GetOrDefault("annex", "").ToString(), v.GetOrDefault("rack", "").ToString(), v.GetInt("rev", 0)) == Snapshot(replay, v.GetOrDefault("annex", "").ToString(), v.GetOrDefault("rack", "").ToString(), v.GetInt("rev", 0));
+            var v = s.GetDict("plant");
+            var annex = v.GetString("annex", "");
+            var rack = v.GetString("rack", "");
+            if (annex == "-" && rack == "-") return true;
+            return Mounted(d, annex) && Mounted(d, rack)
+                && Snapshot(d, annex, rack, v.GetInt("rev", 0)) == Snapshot(replay, annex, rack, v.GetInt("rev", 0));
         }
 
         public static double Cooling(Dictionary<string, object> s)
         {
-            return 2.2 * ((Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>())).GetInt("active_ac", 0);
+            return 2.2 * s.GetDict("plant").GetInt("active_ac", 0);
         }
 
         public static void Advance(Dictionary<string, object> s, double heat)
         {
-            var p = (Dictionary<string, object>)s.GetOrDefault("plant", new Dictionary<string, object>());
-            var factor = MathHelpers.Clamp(16.0 / p.GetInt("area", 1), 0.24, 1.65);
-            p["temp"] = MathHelpers.Clamp(double.Parse(p.GetOrDefault("temp", 22.0).ToString()) + factor * (heat + 0.1 * p.GetInt("other", 0) - Cooling(s) - 0.12 * (double.Parse(p.GetOrDefault("temp", 22.0).ToString()) - 22.0)), 19.0, 50.0);
-            p["hot"] = double.Parse(p.GetOrDefault("temp", 22.0).ToString()) >= 28.0 ? p.GetInt("hot", 0) + 1 : p.GetInt("hot", 0);
+            var p = s.GetDict("plant");
+            var area = Math.Max(1, p.GetInt("area", 1));
+            var curTemp = p.GetDouble("temp", 22.0);
+            var factor = MathHelpers.Clamp(16.0 / area, 0.24, 1.65);
+            var nextTemp = MathHelpers.Clamp(curTemp + factor * (heat + 0.1 * p.GetInt("other", 0) - Cooling(s) - 0.12 * (curTemp - 22.0)), 19.0, 50.0);
+            p["temp"] = nextTemp;
+            p["hot"] = nextTemp >= 28.0 ? p.GetInt("hot", 0) + 1 : p.GetInt("hot", 0);
         }
     }
 }

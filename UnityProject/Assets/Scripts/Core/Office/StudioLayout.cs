@@ -7,9 +7,17 @@ namespace SaaSGame.Core.Office
     public class StudioLayout
     {
         public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/studio_catalog.json"));
+        public static readonly RectInt EMPTY_LOT_RECT = new RectInt(-20, -20, 52, 46);
         public static readonly int MAX_PLAYER_ACTIONS = 1200;
         public static readonly int MAX_LOG = 1232;
         private static int _navRev = 0;
+        public static int NavRev { get => _navRev; set => _navRev = value; }
+
+        public static bool WingPos(Dictionary<string, object> d, object pos)
+            => pos is List<object> p && p.Count == 2 && d.GetInt("scope", 0) == 1 && WorkFloor(d, Two(p));
+
+        public static bool PlotPos(Dictionary<string, object> d, object pos)
+            => pos is List<object> p && p.Count == 2 && d.GetBool("empty_lot", false) && EMPTY_LOT_RECT.Contains(Two(p));
 
         public static Dictionary<string, object> Seed()
         {
@@ -56,6 +64,15 @@ namespace SaaSGame.Core.Office
             );
         }
 
+        public static Vector3 Ground(Vector2 c)
+        {
+            var origin = C.GetList("origin");
+            var ox = origin.Count > 0 ? Convert.ToSingle(origin[0]) : 0f;
+            var oy = origin.Count > 1 ? Convert.ToSingle(origin[1]) : 0f;
+            var cs = (float)C.GetDouble("cell", 0.48);
+            return new Vector3(ox + c.X * cs, 0f, oy + c.Y * cs);
+        }
+
         public static Vector2Int Two(List<object> a)
         {
             return new Vector2Int((int)(double)a[0], (int)(double)a[1]);
@@ -68,7 +85,7 @@ namespace SaaSGame.Core.Office
 
         public static RectInt Bounds()
         {
-            return new RectInt(Vector2Int.Zero, Two(C.GetDict("grid")));
+            return new RectInt(Vector2Int.Zero, Two(C.GetList("grid")));
         }
 
         public static bool WorkFloor(Dictionary<string, object> d, Vector2Int c)
@@ -83,7 +100,7 @@ namespace SaaSGame.Core.Office
             }
             if (d.GetInt("scope", 0) == 1)
             {
-                return Rect(C.GetDict("regions").GetDict("office")).Contains(c) || (d.GetBool("annex_floor", false) && Rect(C.GetDict("regions").GetDict("annex")).Contains(c));
+                return Rect(C.GetDict("regions").GetList("office")).Contains(c) || (d.GetBool("annex_floor", false) && Rect(C.GetDict("regions").GetList("annex")).Contains(c));
             }
             if (!d.GetBool("open_floor", false))
             {
@@ -366,7 +383,7 @@ namespace SaaSGame.Core.Office
 
         private static string _RoomFloorReason(Dictionary<string, object> d, RectInt r, string ignoreId = "", string side = "north")
         {
-            if (Rect(C.GetDict("regions").GetDict("annex")).Intersects(r))
+            if (Rect(C.GetDict("regions").GetList("annex")).Intersects(r))
             {
                 return "bounds";
             }
@@ -383,7 +400,7 @@ namespace SaaSGame.Core.Office
             }
             var dr = DoorForSide(r, side);
             var outside = dr + DoorOutward(side);
-            if (!WorkFloor(d, dr) || !WorkFloor(d, outside) || Rect(C.GetDict("regions").GetDict("annex")).Contains(outside))
+            if (!WorkFloor(d, dr) || !WorkFloor(d, outside) || Rect(C.GetDict("regions").GetList("annex")).Contains(outside))
             {
                 return "doorway";
             }
@@ -394,7 +411,7 @@ namespace SaaSGame.Core.Office
                     continue;
                 }
                 var rr = Rect(rm.GetList("rect"));
-                if (rr.Intersects(r) || r.Contains(room_door_outside(rm)) || rr.Contains(outside))
+                if (rr.Intersects(r) || r.Contains(RoomDoorOutside(rm)) || rr.Contains(outside))
                 {
                     return "room_overlap";
                 }
@@ -404,26 +421,27 @@ namespace SaaSGame.Core.Office
 
         private static void _ReconcileEquipmentSupport(Dictionary<string, object> d)
         {
-            if (((Dictionary<string, object>)d["items"]).Count == 0)
+            var items = d.GetDict("items");
+            if (items.Count == 0)
             {
                 return;
             }
-            foreach (var id in ((Dictionary<string, object>)d["items"]).Keys)
+            foreach (var id in new List<string>(items.Keys))
             {
-                var item = ((Dictionary<string, object>)d["items"])[id];
+                var item = items.GetDict(id);
                 if (!new List<string> { "rack", "ac" }.Contains(item.GetString("kind", "")))
                 {
                     continue;
                 }
                 var f = Footprint(item);
                 var r = ServerRoomEnclosing(d, f);
-                var needsPortable = (!r.area > 0 && !item.GetBool("portable_floor", false));
+                var needsPortable = (r.area <= 0 && !item.GetBool("portable_floor", false));
                 var needsSupportChange = WallAc(item) && (WallAttached(item) != (r.area > 0 && f.Position.Y == r.Position.Y + r.Size.Y - 1));
                 if (needsPortable || needsSupportChange)
                 {
                     var converted = new Dictionary<string, object>(item);
                     SetupEquipment(d, converted, true, item);
-                    ((Dictionary<string, object>)d["items"])[id] = converted;
+                    items[id] = converted;
                 }
             }
         }
@@ -439,6 +457,7 @@ namespace SaaSGame.Core.Office
         }
 
         public static readonly List<string> ACCESSORIES = new List<string> { "chair", "monitor", "headset", "lamp" };
+        public static List<string> Accessories => ACCESSORIES;
 
         public static bool MountedKind(string kind)
         {
@@ -472,7 +491,7 @@ namespace SaaSGame.Core.Office
             }
             e["portable_floor"] = true;
             var r = ServerRoomEnclosing(d, Footprint(e));
-            if (WallAc(e) && (!r.area > 0 || !r.Encloses(Footprint(e)) || Footprint(e).Position.Y != r.Position.Y + r.Size.Y - 1))
+            if (WallAc(e) && (r.area <= 0 || !r.Encloses(Footprint(e)) || Footprint(e).Position.Y != r.Position.Y + r.Size.Y - 1))
             {
                 e["open_support"] = true;
             }
@@ -510,7 +529,7 @@ namespace SaaSGame.Core.Office
                     }
                 }
             }
-            var a = Rect(C.GetDict("regions").GetDict("annex"));
+            var a = Rect(C.GetDict("regions").GetList("annex"));
             if (AnnexItem(id))
             {
                 return d.GetBool("annex_floor", false) && a.Encloses(f);
@@ -535,26 +554,28 @@ namespace SaaSGame.Core.Office
         public static Dictionary<string, object> OwnedEntry(Dictionary<string, object> d, string id, object at = null)
         {
             var spec = (List<object>)C.GetDict("owned")[id];
-            var pos = at == null ? new List<object> { (int)(double)spec[1], (int)(double)spec[2] } : at;
+            var pos = at is List<object> atList ? atList : new List<object> { Convert.ToInt32(spec[1]), Convert.ToInt32(spec[2]) };
             var e = new Dictionary<string, object>
             {
                 { "kind", spec[0] },
-                { "pos", new List<object> { (int)(double)pos[0], (int)(double)pos[1] } },
-                { "rot", (int)(double)spec[3] },
+                { "pos", new List<object> { Convert.ToInt32(pos[0]), Convert.ToInt32(pos[1]) } },
+                { "rot", Convert.ToInt32(spec[3]) },
                 { "desk", "" },
                 { "power", true },
                 { "fault", false }
             };
             if (id == "legacy_pc")
             {
-                if (!((Dictionary<string, object>)d["items"]).ContainsKey("legacy_desk"))
+                var items = d.GetDict("items");
+                if (!items.ContainsKey("legacy_desk"))
                 {
                     return new Dictionary<string, object>();
                 }
-                e["pos"] = new List<object> { (int)(double)((Dictionary<string, object>)d["items"]["legacy_desk"])["pos"][0], (int)(double)((Dictionary<string, object>)d["items"]["legacy_desk"])["pos"][1] };
-                e["rot"] = (int)(double)((Dictionary<string, object>)d["items"]["legacy_desk"])["rot"];
+                var deskPos = items.GetDict("legacy_desk").GetList("pos");
+                e["pos"] = new List<object> { Convert.ToInt32(deskPos[0]), Convert.ToInt32(deskPos[1]) };
+                e["rot"] = items.GetDict("legacy_desk").GetInt("rot", 0);
                 e["desk"] = "legacy_desk";
-                if (at != null && Two((List<object>)at) != Two((List<object>)e["pos"]))
+                if (at is List<object> atL && Two(atL) != Two(deskPos))
                 {
                     return new Dictionary<string, object>();
                 }
@@ -564,12 +585,14 @@ namespace SaaSGame.Core.Office
 
         public static List<Vector2Int> OwnedPositions(Dictionary<string, object> d, string id)
         {
-            if (id == "legacy_pc" && ((Dictionary<string, object>)d["items"]).ContainsKey("legacy_desk"))
+            var items = d.GetDict("items");
+            if (id == "legacy_pc" && items.ContainsKey("legacy_desk"))
             {
-                return new List<Vector2Int> { Two((List<object>)((Dictionary<string, object>)d["items"])["legacy_desk"]["pos"]) };
+                return new List<Vector2Int> { Two(items.GetDict("legacy_desk").GetList("pos")) };
             }
             var spec = (List<object>)C.GetDict("owned")[id];
-            var area = Rect(C.GetDict("regions").ContainsKey(id) ? C.GetDict("regions").GetDict(id) : C.GetDict("regions").GetDict("office"));
+            var regions = C.GetDict("regions");
+            var area = Rect(regions.ContainsKey(id) ? regions.GetList(id) : regions.GetList("office"));
             var cells = new List<Vector2Int>();
             for (int y = area.Position.Y; y < area.Position.Y + area.Size.Y; y++)
             {
@@ -591,12 +614,12 @@ namespace SaaSGame.Core.Office
         public static int Price(string kind, int tier = 0)
         {
             var asset = C.GetDict("assets").GetDict(kind);
-            return tier == 0 ? (int)(double)asset["cost"] : (int)(double)asset.GetDict("upgrades")[tier - 1]["cost"];
+            return tier == 0 ? asset.GetInt("cost", 0) : asset.GetList("upgrades")[tier - 1].GetInt("cost", 0);
         }
 
         public static double Rate(string kind, int tier = 0)
         {
-            return tier == 0 ? 1.0 : (double)C.GetDict("assets").GetDict(kind).GetDict("upgrades")[tier - 1]["rate"];
+            return tier == 0 ? 1.0 : C.GetDict("assets").GetDict(kind).GetList("upgrades")[tier - 1].GetDouble("rate", 1.0);
         }
 
         public static int Amount(Dictionary<string, object> d, Dictionary<string, object> a)
@@ -1004,7 +1027,7 @@ namespace SaaSGame.Core.Office
             return true;
         }
 
-        private static bool Integer(object v, int limit)
+        public static bool Integer(object v, int limit)
         {
             return (v is int || v is double) && (double)v >= 0 && (double)v <= limit && (int)(double)v == (double)v;
         }
@@ -1039,7 +1062,7 @@ namespace SaaSGame.Core.Office
                 if (!isEmptyLot)
                 {
                     var entry = Cell(new Vector3(0, 0, 2.64f));
-                    if (Solid(e) && (f.Contains(entry) || (d.GetBool("annex_floor", false) && (f.Contains(new Vector2Int(10, -5)) || f.Contains(new Vector2Int(12, -5)))))
+                    if (Solid(e) && (f.Contains(entry) || (d.GetBool("annex_floor", false) && (f.Contains(new Vector2Int(10, -5)) || f.Contains(new Vector2Int(12, -5))))))
                     {
                         return "doorway";
                     }
@@ -1051,13 +1074,16 @@ namespace SaaSGame.Core.Office
             }
             if (MountedKind(e.GetString("kind", "")))
             {
-                if (!((Dictionary<string, object>)d["items"]).ContainsKey(e.GetString("desk", "")) || ((Dictionary<string, object>)d["items"])[e.GetString("desk", "")].GetString("kind", "") != "desk" || !Footprint(((Dictionary<string, object>)d["items"])[e.GetString("desk", "")]).Contains(f.Position))
+                var items = d.GetDict("items");
+                var deskId = e.GetString("desk", "");
+                if (!items.ContainsKey(deskId) || items.GetDict(deskId).GetString("kind", "") != "desk" || !Footprint(items.GetDict(deskId)).Contains(f.Position))
                 {
                     return "needs_desk";
                 }
-                foreach (var k in ((Dictionary<string, object>)d["items"]).Keys)
+                foreach (var k in items.Keys)
                 {
-                    if (k != id && ((Dictionary<string, object>)d["items"])[k].GetString("kind", "") == e.GetString("kind", "") && ((Dictionary<string, object>)d["items"])[k].GetString("desk", "") == e.GetString("desk", ""))
+                    var o = items.GetDict(k);
+                    if (k != id && o.GetString("kind", "") == e.GetString("kind", "") && o.GetString("desk", "") == deskId)
                     {
                         return "occupied";
                     }
@@ -1066,18 +1092,18 @@ namespace SaaSGame.Core.Office
             }
             if (isEmptyLot)
             {
-                if (EquipmentRules.RequiresWallMount(e.GetString("kind", ""), (int)(double)e.GetOrDefault("tier", 0)) && !EquipmentRules.HasAdjacentWall(d, f.Position, f.Size))
+                if (EquipmentRules.RequiresWallMount(e.GetString("kind", ""), e.GetInt("tier", 0)) && !EquipmentRules.HasAdjacentWall(d, f.Position, f.Size))
                 {
                     return "needs_wall";
                 }
             }
             else
             {
-                if (new List<string> { "rack", "ac" }.Contains(e.GetString("kind", "")) && !e.GetBool("portable_floor", false) && !srv.area > 0)
+                if (new List<string> { "rack", "ac" }.Contains(e.GetString("kind", "")) && !e.GetBool("portable_floor", false) && srv.area <= 0)
                 {
                     return "needs_room";
                 }
-                if (WallAttached(e) && (!srv.area > 0 || f.Position.Y != srv.Position.Y + srv.Size.Y - 1))
+                if (WallAttached(e) && (srv.area <= 0 || f.Position.Y != srv.Position.Y + srv.Size.Y - 1))
                 {
                     return "needs_wall";
                 }
@@ -1103,13 +1129,14 @@ namespace SaaSGame.Core.Office
                     }
                 }
             }
-            foreach (var k in ((Dictionary<string, object>)d["items"]).Keys)
+            var allItems = d.GetDict("items");
+            foreach (var k in allItems.Keys)
             {
                 if (k == id)
                 {
                     continue;
                 }
-                var o = ((Dictionary<string, object>)d["items"])[k];
+                var o = allItems.GetDict(k);
                 if (e.GetString("kind", "") == "ac" && o.GetString("kind", "") == "ac" && f.Intersects(Footprint(o)))
                 {
                     return "occupied";
@@ -1131,7 +1158,8 @@ namespace SaaSGame.Core.Office
 
         private static void _RoomState(Dictionary<string, object> d, Dictionary<string, object> a)
         {
-            d["room"] = new List<object> { (int)(double)a.GetList("rect")[0], (int)(double)a.GetList("rect")[1], (int)(double)a.GetList("rect")[2], (int)(double)a.GetList("rect")[3] };
+            var rectList = a.GetList("rect");
+            d["room"] = new List<object> { Convert.ToInt32(rectList[0]), Convert.ToInt32(rectList[1]), Convert.ToInt32(rectList[2]), Convert.ToInt32(rectList[3]) };
             if (a.ContainsKey("door_side"))
             {
                 var s = a.GetString("door_side", "north");
@@ -1149,9 +1177,10 @@ namespace SaaSGame.Core.Office
                 return;
             }
             var r = Rect(d.GetList("room"));
-            foreach (var id in ((Dictionary<string, object>)d["items"]).Keys)
+            var items = d.GetDict("items");
+            foreach (var id in new List<string>(items.Keys))
             {
-                var item = ((Dictionary<string, object>)d["items"])[id];
+                var item = items.GetDict(id);
                 if (!new List<string> { "rack", "ac" }.Contains(item.GetString("kind", "")))
                 {
                     continue;
@@ -1161,16 +1190,16 @@ namespace SaaSGame.Core.Office
                 {
                     var converted = new Dictionary<string, object>(item);
                     SetupEquipment(d, converted, true, item);
-                    ((Dictionary<string, object>)d["items"])[id] = converted;
+                    items[id] = converted;
                 }
             }
         }
 
         public static Dictionary<string, object> Component(Dictionary<string, object> d, string id, string kind)
         {
-            foreach (var item in ((Dictionary<string, object>)d["items"]).Values)
+            foreach (var raw in d.GetDict("items").Values)
             {
-                if (item.GetString("kind", "") == kind && item.GetString("desk", "") == id)
+                if (raw is Dictionary<string, object> item && item.GetString("kind", "") == kind && item.GetString("desk", "") == id)
                 {
                     return item;
                 }
@@ -1242,6 +1271,1102 @@ namespace SaaSGame.Core.Office
                 {
                     return "bounds";
                 }
-                return !OwnedEntry(d, key, at).Count > 0 ? "occupied" : "";
+                return OwnedEntry(d, key, at).Count == 0 ? "occupied" : "";
             }
-            if (((List<object>)d["
+            if (((List<object>)d["log"]).Count - d.GetInt("system_ops", 0) >= MAX_PLAYER_ACTIONS)
+            {
+                return "layout_limit";
+            }
+            if (a.ContainsKey("day") && (!Integer(a["day"], 1000001) || (int)Convert.ToDouble(a["day"]) < 1))
+            {
+                return "unknown";
+            }
+            if (op == HybridDesk.OP)
+            {
+                var why = HybridDesk.Reason(d, a);
+                if (!string.IsNullOrEmpty(why)) return why;
+                return Computer(d, a.GetString("id", "")).Count == 0 ? "needs_desk" : "";
+            }
+            if (op == "upgrade_desk")
+            {
+                var idVal = a.GetOrDefault("id");
+                var items = d.GetDict("items");
+                if (idVal is not string idStr || !items.TryGetValue(idStr, out var rawItem) || rawItem is not Dictionary<string, object> itemDict || itemDict.GetString("kind", "") != "desk")
+                    return "needs_desk";
+                var dayObj = a.GetOrDefault("day", 1);
+                if (!Integer(dayObj, CompanyInventory.MAX_DAY) || (int)Convert.ToDouble(dayObj) < 1)
+                    return "unknown";
+                var dayInt = (int)Convert.ToDouble(dayObj);
+                var legacyObj = a.GetOrDefault("legacy_day", 1);
+                if (!Integer(legacyObj, dayInt) || (int)Convert.ToDouble(legacyObj) < 1)
+                    return "unknown";
+                if (itemDict.GetInt("tier", 0) >= 2)
+                    return "tier_upgrade";
+                return Amount(d, a) <= cash ? "" : "cash";
+            }
+            if (StationTemplates.IsOp(op)) return StationTemplates.Reason(d, a, cash);
+            if (CompanyInventory.IsOp(op)) return CompanyInventory.Reason(d, a, cash);
+            if (a.ContainsKey("pc_tier") && (op != "put" || a.GetString("kind", "") != "desk" || !Integer(a["pc_tier"], 2)))
+                return "unknown";
+            if (a.ContainsKey("parts"))
+            {
+                if (op != "put" || a.GetString("kind", "") != "desk" || !a.ContainsKey("pc_tier") || a["parts"] is not Dictionary<string, object> partsDict)
+                    return "unknown";
+                foreach (var kv in partsDict)
+                {
+                    if (!ACCESSORIES.Contains(kv.Key)) return "unknown";
+                    var maxUp = C.GetDict("assets").GetDict(kv.Key).GetList("upgrades").Count;
+                    if (!Integer(kv.Value, maxUp)) return "unknown";
+                }
+            }
+            if (op == "room")
+            {
+                if (!Shape(a.GetOrDefault("rect"), 4)) return "bounds";
+                var r = Rect(a.GetList("rect"));
+                var minRoom = C.GetDict("room").GetInt("min", 2);
+                if (r.Size.X < minRoom || r.Size.Y < minRoom) return "small";
+                if (!Bounds().Encloses(r)) return "bounds";
+                var oldSide = d.GetString("room_door_side", "north");
+                var side = _ActionDoorSide(a, oldSide);
+                if (string.IsNullOrEmpty(side)) return "unknown";
+                if (Rect(d.GetList("room")) == r && side == oldSide) return "same";
+                var legacyOut = DoorForSide(r, side) + DoorOutward(side);
+                foreach (var rm in AllRooms(d))
+                {
+                    if (rm.GetString("id", "") == "legacy") continue;
+                    var rr = Rect(rm.GetList("rect"));
+                    if (rr.Intersects(r)) return "room_overlap";
+                    if (r.Contains(RoomDoorOutside(rm)) || rr.Contains(legacyOut)) return "doorway";
+                }
+                var candidate = new Dictionary<string, object>(d);
+                candidate["items"] = new Dictionary<string, object>(d.GetDict("items"));
+                _RoomState(candidate, a);
+                var oldRect = Rect(d.GetList("room"));
+                foreach (var kv in candidate.GetDict("items"))
+                {
+                    var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    var kind = item.GetString("kind", "");
+                    if (a.ContainsKey("freeform") && kind != "rack" && kind != "ac" && r.Intersects(Footprint(item)) && !oldRect.Encloses(Footprint(item)))
+                        return "room_occupied";
+                    var why = ItemReason(candidate, item, kv.Key);
+                    if (!string.IsNullOrEmpty(why)) return why;
+                }
+            }
+            else if (op == "add_room")
+            {
+                var kind = a.GetString("kind", "");
+                if (!ROOM_KINDS.Contains(kind)) return "unknown";
+                var side = _ActionDoorSide(a, "north");
+                if (string.IsNullOrEmpty(side)) return "unknown";
+                if (!_RoomRectShape(a.GetOrDefault("rect"))) return "bounds";
+                var r = Rect(a.GetList("rect"));
+                var minRoom = C.GetDict("room").GetInt("min", 2);
+                if (r.Size.X < minRoom || r.Size.Y < minRoom) return "small";
+                var fwhy = _RoomFloorReason(d, r, "", side);
+                if (!string.IsNullOrEmpty(fwhy)) return fwhy;
+                var candidate = Draft(d);
+                var rid = $"r{candidate.GetInt("next", 1)}";
+                var dr = DoorForSide(r, side);
+                var roomsMap = DeepCopyDict(candidate.GetDict("rooms"));
+                var entry = new Dictionary<string, object>
+                {
+                    { "id", rid },
+                    { "kind", kind },
+                    { "rect", new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y } },
+                    { "door", new List<object> { dr.X, dr.Y } },
+                };
+                if (side != "north") entry["door_side"] = side;
+                roomsMap[rid] = entry;
+                candidate["rooms"] = roomsMap;
+                _ReconcileEquipmentSupport(candidate);
+                foreach (var kv in candidate.GetDict("items"))
+                {
+                    var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    var ikind = item.GetString("kind", "");
+                    if (kind == "server" && ikind != "rack" && ikind != "ac" && r.Intersects(Footprint(item))) return "room_occupied";
+                    if (kind == "office" && (ikind == "rack" || ikind == "ac") && r.Intersects(Footprint(item))) return "room_occupied";
+                    var why = ItemReason(candidate, item, kv.Key);
+                    if (!string.IsNullOrEmpty(why)) return why;
+                }
+            }
+            else if (op == "resize_room")
+            {
+                var rid = a.GetString("id", "");
+                var existing = RoomById(d, rid);
+                if (existing.Count == 0) return "unknown";
+                var oldSide = RoomDoorSide(existing);
+                var side = _ActionDoorSide(a, oldSide);
+                if (string.IsNullOrEmpty(side)) return "unknown";
+                if (!_RoomRectShape(a.GetOrDefault("rect"))) return "bounds";
+                var r = Rect(a.GetList("rect"));
+                var minRoom = C.GetDict("room").GetInt("min", 2);
+                if (r.Size.X < minRoom || r.Size.Y < minRoom) return "small";
+                if (rid == "legacy" && !Bounds().Encloses(r)) return "bounds";
+                var oldR = Rect(existing.GetList("rect"));
+                if (oldR == r && side == oldSide) return "same";
+                var fwhy = _RoomFloorReason(d, r, rid, side);
+                if (!string.IsNullOrEmpty(fwhy)) return fwhy;
+                var candidate = Draft(d);
+                var dr = DoorForSide(r, side);
+                if (rid == "legacy")
+                {
+                    candidate["room"] = new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y };
+                    if (side == "north") candidate.Remove("room_door_side");
+                    else candidate["room_door_side"] = side;
+                }
+                else
+                {
+                    var roomsMap = DeepCopyDict(candidate.GetDict("rooms"));
+                    var entry = DeepCopyDict(roomsMap.GetDict(rid));
+                    entry["rect"] = new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y };
+                    entry["door"] = new List<object> { dr.X, dr.Y };
+                    if (side == "north") entry.Remove("door_side");
+                    else entry["door_side"] = side;
+                    roomsMap[rid] = entry;
+                    candidate["rooms"] = roomsMap;
+                }
+                _ReconcileEquipmentSupport(candidate);
+                var kind = existing.GetString("kind", "");
+                foreach (var kv in candidate.GetDict("items"))
+                {
+                    var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    var ikind = item.GetString("kind", "");
+                    var fp = Footprint(item);
+                    if (kind == "server" && ikind != "rack" && ikind != "ac" && r.Intersects(fp) && !oldR.Encloses(fp)) return "room_occupied";
+                    if (kind == "office" && (ikind == "rack" || ikind == "ac") && r.Intersects(fp) && !oldR.Encloses(fp)) return "room_occupied";
+                    var why = ItemReason(candidate, item, kv.Key);
+                    if (!string.IsNullOrEmpty(why)) return why;
+                }
+            }
+            else if (op == "rotate_room_door")
+            {
+                var rid = a.GetString("id", "");
+                var existing = RoomById(d, rid);
+                if (existing.Count == 0) return "unknown";
+                var side = a.GetString("door_side", "");
+                if (!DOOR_SIDES.Contains(side)) return "unknown";
+                if (side == RoomDoorSide(existing)) return "same";
+                var r = Rect(existing.GetList("rect"));
+                var fwhy = _RoomFloorReason(d, r, rid, side);
+                if (!string.IsNullOrEmpty(fwhy)) return fwhy;
+                var candidate = Draft(d);
+                var dr = DoorForSide(r, side);
+                if (rid == "legacy")
+                {
+                    if (side == "north") candidate.Remove("room_door_side");
+                    else candidate["room_door_side"] = side;
+                }
+                else
+                {
+                    var roomsMap = DeepCopyDict(candidate.GetDict("rooms"));
+                    var entry = DeepCopyDict(roomsMap.GetDict(rid));
+                    entry["door"] = new List<object> { dr.X, dr.Y };
+                    if (side == "north") entry.Remove("door_side");
+                    else entry["door_side"] = side;
+                    roomsMap[rid] = entry;
+                    candidate["rooms"] = roomsMap;
+                }
+                foreach (var kv in candidate.GetDict("items"))
+                {
+                    var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    var why = ItemReason(candidate, item, kv.Key);
+                    if (!string.IsNullOrEmpty(why)) return why;
+                }
+            }
+            else if (op == "remove_room")
+            {
+                var rid = a.GetString("id", "");
+                if (RoomById(d, rid).Count == 0) return "unknown";
+                var candidate = Draft(d);
+                if (rid == "legacy")
+                {
+                    candidate["room"] = new List<object>();
+                }
+                else
+                {
+                    var roomsMap = DeepCopyDict(candidate.GetDict("rooms"));
+                    roomsMap.Remove(rid);
+                    if (roomsMap.Count == 0) candidate.Remove("rooms");
+                    else candidate["rooms"] = roomsMap;
+                }
+                _ReconcileEquipmentSupport(candidate);
+                foreach (var kv in candidate.GetDict("items"))
+                {
+                    var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    var why = ItemReason(candidate, item, kv.Key);
+                    if (!string.IsNullOrEmpty(why)) return why;
+                }
+            }
+            else if (op == "add_wall")
+            {
+                var edgeKey = a.GetString("edge", "");
+                var hasType = a.ContainsKey("type");
+                var wtype = a.GetString("type", "");
+                var defaultKind = hasType ? FreeformWalls.WallSpec(wtype).GetString("kind", "server") : "server";
+                var kind = a.GetString("kind", defaultKind);
+                if (FreeformWalls.ParseEdge(edgeKey).Count == 0 || !ROOM_KINDS.Contains(kind)) return "unknown";
+                if (hasType && !FreeformWalls.WALL_TYPES.Contains(wtype)) return "unknown";
+                var adj = FreeformWalls.EdgeCells(edgeKey);
+                var touchesFloor = false;
+                foreach (var c in adj)
+                {
+                    if (WorkFloor(d, c)) { touchesFloor = true; break; }
+                }
+                if (!touchesFloor) return "bounds";
+                var wallsD = d.GetDict("walls");
+                if (wallsD.TryGetValue(edgeKey, out var exRaw) && exRaw is Dictionary<string, object> exDict)
+                {
+                    if (hasType)
+                    {
+                        if (FreeformWalls.WallTypeFor(exDict) == wtype) return "same";
+                    }
+                    else if (exDict.GetString("kind", "server") == kind) return "same";
+                }
+            }
+            else if (op == "add_walls")
+            {
+                if (a.GetOrDefault("edges") is not List<object> rawEdges || rawEdges.Count == 0) return "unknown";
+                var hasType = a.ContainsKey("type");
+                var wtype = a.GetString("type", "");
+                var defaultKind = hasType ? FreeformWalls.WallSpec(wtype).GetString("kind", "server") : "server";
+                var kind = a.GetString("kind", defaultKind);
+                if (!ROOM_KINDS.Contains(kind)) return "unknown";
+                if (hasType && !FreeformWalls.WALL_TYPES.Contains(wtype)) return "unknown";
+                var wallsD = d.GetDict("walls");
+                var changedAny = false;
+                foreach (var rawE in rawEdges)
+                {
+                    if (rawE is not string ek) return "unknown";
+                    if (FreeformWalls.ParseEdge(ek).Count == 0) return "unknown";
+                    var adj = FreeformWalls.EdgeCells(ek);
+                    var touchesFloor = false;
+                    foreach (var c in adj)
+                    {
+                        if (WorkFloor(d, c)) { touchesFloor = true; break; }
+                    }
+                    if (!touchesFloor) return "bounds";
+                    if (wallsD.TryGetValue(ek, out var exRaw) && exRaw is Dictionary<string, object> exDict)
+                    {
+                        if (hasType)
+                        {
+                            if (FreeformWalls.WallTypeFor(exDict) != wtype) changedAny = true;
+                        }
+                        else if (exDict.GetString("kind", "server") != kind) changedAny = true;
+                    }
+                    else
+                    {
+                        changedAny = true;
+                    }
+                }
+                if (!changedAny) return "same";
+            }
+            else if (op == "remove_wall")
+            {
+                var edgeKey = a.GetString("edge", "");
+                if (!d.GetDict("walls").ContainsKey(edgeKey)) return "unknown";
+            }
+            else if (op == "remove_walls")
+            {
+                if (a.GetOrDefault("edges") is not List<object> rawEdgesR || rawEdgesR.Count == 0) return "unknown";
+                var wallsDr = d.GetDict("walls");
+                if (wallsDr.Count == 0) return "unknown";
+                var foundAny = false;
+                foreach (var rawE in rawEdgesR)
+                {
+                    if (rawE is not string ek) return "unknown";
+                    if (FreeformWalls.ParseEdge(ek).Count == 0) return "unknown";
+                    if (wallsDr.ContainsKey(ek)) foundAny = true;
+                }
+                if (!foundAny) return "unknown";
+            }
+            else if (op == "set_wall_door")
+            {
+                var edgeKey = a.GetString("edge", "");
+                if (a.GetOrDefault("door") is not bool doorVal) return "unknown";
+                var wallsD = d.GetDict("walls");
+                if (!wallsD.TryGetValue(edgeKey, out var exRaw) || exRaw is not Dictionary<string, object> existing) return "unknown";
+                if (a.ContainsKey("door_type"))
+                {
+                    var dt = a.GetString("door_type", "");
+                    if (!FreeformWalls.DOOR_TYPES.Contains(dt)) return "unknown";
+                    if (existing.GetBool("door", false) == doorVal && (!doorVal || existing.GetString("door_type", "") == dt))
+                        return "same";
+                }
+                else if (existing.GetBool("door", false) == doorVal) return "same";
+            }
+            else if (op == "set_wall_window")
+            {
+                var edgeKey = a.GetString("edge", "");
+                if (a.GetOrDefault("window") is not bool winVal) return "unknown";
+                var wallsD = d.GetDict("walls");
+                if (!wallsD.TryGetValue(edgeKey, out var exRaw) || exRaw is not Dictionary<string, object> existing) return "unknown";
+                if (existing.GetBool("door", false)) return "occupied";
+                if (existing.GetBool("window", false) == winVal) return "same";
+            }
+            else if (op == "set_floors")
+            {
+                var fid = a.GetString("floor", "");
+                if (FloorTiles.Spec(fid).Count == 0) return "unknown";
+                if (a.GetOrDefault("cells") is not List<object> rawCells || rawCells.Count == 0) return "bounds";
+                var changedAny = false;
+                foreach (var rawC in rawCells)
+                {
+                    if (!_FloorCellShape(rawC)) return "bounds";
+                    var cc = Two((List<object>)rawC);
+                    if (!WorkFloor(d, cc)) return "bounds";
+                    if (FloorTiles.FloorAt(d, cc) != fid) changedAny = true;
+                }
+                if (!changedAny) return "same";
+            }
+            else if (op == "remove_floors")
+            {
+                if (a.GetOrDefault("cells") is not List<object> rawCellsR || rawCellsR.Count == 0) return "bounds";
+                var removedAny = false;
+                foreach (var rawC in rawCellsR)
+                {
+                    if (!_FloorCellShape(rawC)) return "bounds";
+                    var cc = Two((List<object>)rawC);
+                    if (!WorkFloor(d, cc)) return "bounds";
+                    if (!string.IsNullOrEmpty(FloorTiles.FloorAt(d, cc))) removedAny = true;
+                }
+                if (!removedAny) return "same";
+            }
+            else if (op == "put" || op == "move")
+            {
+                var posObj = a.GetOrDefault("pos");
+                if (!Shape(posObj, 2) && !(d.GetBool("empty_lot", false) && _FloorCellShape(posObj)))
+                {
+                    if ((!d.GetBool("open_floor", false) && d.GetInt("scope", 0) != 1)
+                        || posObj is not List<object> p || p.Count != 2
+                        || !Integer(p[0], d.GetInt("scope", 0) == 1 ? 15 : 10)
+                        || !IsNumber(p[1]) || !Integer(-Convert.ToDouble(p[1]), 9))
+                    {
+                        return "bounds";
+                    }
+                }
+                if (!Integer(a.GetOrDefault("rot"), 3)) return "bounds";
+                if (op == "put" && a.ContainsKey("id")) return "unknown";
+                var items = d.GetDict("items");
+                var idStr = a.GetString("id", "");
+                if (op == "move" && !items.ContainsKey(idStr)) return "unknown";
+                var kind = op == "move" ? items.GetDict(idStr).GetString("kind", "") : a.GetString("kind", "");
+                var assets = C.GetDict("assets");
+                if (!assets.ContainsKey(kind)) return "unknown";
+                if (op == "put" && assets.GetDict(kind).GetBool("owned_only", false)) return "owned_fixture";
+                if (op == "move" && idStr == "legacy_pc" && a.GetString("desk", "") != "legacy_desk") return "detach_pc";
+                if (op == "put" && !Integer(a.GetOrDefault("tier", 0), assets.GetDict(kind).GetList("upgrades").Count)) return "unknown";
+                if (op == "move" && a.ContainsKey("tier")) return "unknown";
+                if (op == "move" && kind == "pc" && items.GetDict(idStr).GetString("desk", "") != a.GetString("desk", "") && HybridDesk.Reserved(d, items.GetDict(idStr).GetString("desk", "")))
+                    return "unassign";
+                var level = op == "move" ? items.GetDict(idStr).GetInt("tier", 0) : a.GetInt("tier", 0);
+                var entry = new Dictionary<string, object>
+                {
+                    { "kind", kind },
+                    { "tier", level },
+                    { "pos", a.GetOrDefault("pos") },
+                    { "rot", a.GetOrDefault("rot") },
+                    { "desk", a.GetString("desk", "") },
+                };
+                if (d.GetBool("empty_lot", false) && EquipmentRules.RequiresWallMount(kind, level))
+                {
+                    var ef = Footprint(entry);
+                    if (!EquipmentRules.HasAdjacentWall(d, ef.Position, ef.Size)) return "needs_wall";
+                }
+                var prior = items.TryGetValue(idStr, out var priorRaw) && priorRaw is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
+                SetupEquipment(d, entry, a.ContainsKey("freeform"), prior);
+                var why = ItemReason(d, entry, idStr);
+                if (!string.IsNullOrEmpty(why)) return why;
+            }
+            else if (op == "assign")
+            {
+                var idStr = a.GetString("id", "");
+                var items = d.GetDict("items");
+                if (!items.ContainsKey(idStr) || items.GetDict(idStr).GetString("kind", "") != "desk" || Computer(d, idStr).Count == 0)
+                    return "needs_desk";
+                var workerObj = a.GetOrDefault("worker");
+                var workerStr = workerObj?.ToString() ?? "";
+                if (workerStr != "" && !HiringValidId(workerObj)) return "unknown";
+                var conflict = HybridDesk.FulltimeReason(d, idStr, workerStr);
+                if (!string.IsNullOrEmpty(conflict)) return conflict;
+                if (items.GetDict(idStr).GetString("worker", "") == workerStr) return "same";
+            }
+            else if (op == "remove")
+            {
+                var idStr = a.GetString("id", "");
+                if (Owned(idStr)) return "owned_fixture";
+                var items = d.GetDict("items");
+                if (!items.ContainsKey(idStr)) return "unknown";
+                var item = items.GetDict(idStr);
+                if (item.GetString("kind", "") == "pc" && HybridDesk.Reserved(d, item.GetString("desk", ""))) return "unassign";
+                foreach (var kv in items)
+                {
+                    var other = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    if (other.GetString("desk", "") == idStr)
+                    {
+                        var okind = other.GetString("kind", "");
+                        if (okind == "pc") return "detach_pc";
+                        if (StationTemplates.PARTS.Contains(okind)) return "detach_part";
+                    }
+                }
+            }
+            else if (op == "bulldoze")
+            {
+                var bdWhy = _BulldozeSummary(d, a).GetString("reason", "");
+                if (!string.IsNullOrEmpty(bdWhy)) return bdWhy;
+            }
+            else if (op == "power" || op == "fault")
+            {
+                var device = a.GetString("id", "");
+                var items = d.GetDict("items");
+                if (!items.ContainsKey(device)) return "needs_wall";
+                var dkind = items.GetDict(device).GetString("kind", "");
+                if (dkind != "ac" && dkind != "rack") return "needs_wall";
+            }
+            else
+            {
+                return "unknown";
+            }
+            return Amount(d, a) <= cash ? "" : "cash";
+        }
+
+        private static readonly HashSet<string> _hiringRoles = new HashSet<string> { "systems", "dev", "support", "network", "sales" };
+
+        public static Func<object, bool> HiringValidId = id =>
+        {
+            if (id is not string s) return false;
+            if (_hiringRoles.Contains(s)) return true;
+            var parts = s.Split('_');
+            return parts.Length == 2 && _hiringRoles.Contains(parts[0]) && int.TryParse(parts[1], out var n) && n >= 2 && n.ToString() == parts[1];
+        };
+
+        private static bool IsNumber(object v) => v is int || v is long || v is float || v is double || v is decimal;
+
+        private static Dictionary<string, object> DeepCopyDict(Dictionary<string, object> src)
+        {
+            return JsonHelper.ParseDict(JsonHelper.Stringify(src));
+        }
+
+        public static Vector2Int MountedPosition(Dictionary<string, object> pc, Dictionary<string, object> desk, Dictionary<string, object> move)
+        {
+            var old = Footprint(desk);
+            var target = Footprint(new Dictionary<string, object>
+            {
+                { "kind", "desk" },
+                { "rot", move.GetOrDefault("rot", 0) },
+                { "pos", move.GetOrDefault("pos", new List<object> { 0, 0 }) },
+            });
+            var offset = (Two(pc.GetList("pos")) - old.Position) * 2 + Vector2Int.One - old.Size;
+            var steps = MathHelpers.PosMod(move.GetInt("rot", 0) - desk.GetInt("rot", 0), 4);
+            for (int i = 0; i < steps; i++)
+            {
+                offset = new Vector2Int(offset.Y, -offset.X);
+            }
+            return target.Position + (target.Size + offset - Vector2Int.One) / 2;
+        }
+
+        public static bool Apply(Dictionary<string, object> d, Dictionary<string, object> a, int cash, bool ledger = false)
+        {
+            if (!string.IsNullOrEmpty(Reason(d, a, cash))) return false;
+            var cost = Amount(d, a);
+            var firstNew = d.GetInt("next", 1);
+            var op = a.GetString("op", "");
+            var items = d.GetDict("items");
+            if (!d.ContainsKey("items")) d["items"] = items;
+
+            switch (op)
+            {
+                case "scope":
+                    d["scope"] = 1;
+                    d["system_ops"] = 1;
+                    if (a.GetBool("passive", false)) d["passive"] = true;
+                    foreach (var val in items.Values)
+                    {
+                        if (val is Dictionary<string, object> e && e.GetString("kind", "") == "desk")
+                            e["front_legacy"] = true;
+                    }
+                    break;
+                case "annex_floor":
+                    d["annex_floor"] = true;
+                    d["system_ops"] = d.GetInt("system_ops", 0) + 1;
+                    break;
+                case "own":
+                    items[a.GetString("id", "")] = OwnedEntry(d, a.GetString("id", ""), a.GetList("at"));
+                    d["system_ops"] = d.GetInt("system_ops", 0) + 1;
+                    break;
+                case "room":
+                    _RoomState(d, a);
+                    break;
+                case "add_room":
+                {
+                    var rid = $"r{d.GetInt("next", 1)}";
+                    d["next"] = d.GetInt("next", 1) + 1;
+                    var r = Rect(a.GetList("rect"));
+                    var side = _ActionDoorSide(a, "north");
+                    var dr = DoorForSide(r, side);
+                    var roomsMap = DeepCopyDict(d.GetDict("rooms"));
+                    var entry = new Dictionary<string, object>
+                    {
+                        { "id", rid },
+                        { "kind", a.GetString("kind", "server") },
+                        { "rect", new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y } },
+                        { "door", new List<object> { dr.X, dr.Y } },
+                    };
+                    if (side != "north") entry["door_side"] = side;
+                    roomsMap[rid] = entry;
+                    d["rooms"] = roomsMap;
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "resize_room":
+                {
+                    var rid = a.GetString("id", "");
+                    var r = Rect(a.GetList("rect"));
+                    var existing = RoomById(d, rid);
+                    var side = _ActionDoorSide(a, RoomDoorSide(existing));
+                    var dr = DoorForSide(r, side);
+                    if (rid == "legacy")
+                    {
+                        d["room"] = new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y };
+                        if (side == "north") d.Remove("room_door_side");
+                        else d["room_door_side"] = side;
+                    }
+                    else
+                    {
+                        var roomsMap = DeepCopyDict(d.GetDict("rooms"));
+                        var entry = DeepCopyDict(roomsMap.GetDict(rid));
+                        entry["rect"] = new List<object> { r.Position.X, r.Position.Y, r.Size.X, r.Size.Y };
+                        entry["door"] = new List<object> { dr.X, dr.Y };
+                        if (side == "north") entry.Remove("door_side");
+                        else entry["door_side"] = side;
+                        roomsMap[rid] = entry;
+                        d["rooms"] = roomsMap;
+                    }
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "rotate_room_door":
+                {
+                    var rid = a.GetString("id", "");
+                    var side = a.GetString("door_side", "north");
+                    var existing = RoomById(d, rid);
+                    var r = Rect(existing.GetList("rect"));
+                    var dr = DoorForSide(r, side);
+                    if (rid == "legacy")
+                    {
+                        if (side == "north") d.Remove("room_door_side");
+                        else d["room_door_side"] = side;
+                    }
+                    else
+                    {
+                        var roomsMap = DeepCopyDict(d.GetDict("rooms"));
+                        var entry = DeepCopyDict(roomsMap.GetDict(rid));
+                        entry["door"] = new List<object> { dr.X, dr.Y };
+                        if (side == "north") entry.Remove("door_side");
+                        else entry["door_side"] = side;
+                        roomsMap[rid] = entry;
+                        d["rooms"] = roomsMap;
+                    }
+                    break;
+                }
+                case "remove_room":
+                {
+                    var rid = a.GetString("id", "");
+                    if (rid == "legacy")
+                    {
+                        d["room"] = new List<object>();
+                        d.Remove("room_door_side");
+                    }
+                    else
+                    {
+                        var roomsMap = DeepCopyDict(d.GetDict("rooms"));
+                        roomsMap.Remove(rid);
+                        if (roomsMap.Count == 0) d.Remove("rooms");
+                        else d["rooms"] = roomsMap;
+                    }
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "add_wall":
+                {
+                    var edgeKey = a.GetString("edge", "");
+                    var wallsMap = DeepCopyDict(d.GetDict("walls"));
+                    if (a.ContainsKey("type"))
+                    {
+                        var wtype = a.GetString("type", "");
+                        var specKind = FreeformWalls.WallSpec(wtype).GetString("kind", "office");
+                        if (wallsMap.TryGetValue(edgeKey, out var ex) && ex is Dictionary<string, object> exDict)
+                        {
+                            exDict["kind"] = specKind;
+                            exDict["type"] = wtype;
+                        }
+                        else
+                        {
+                            wallsMap[edgeKey] = new Dictionary<string, object> { { "kind", specKind }, { "type", wtype }, { "door", false } };
+                        }
+                    }
+                    else
+                    {
+                        var kind = a.GetString("kind", "server");
+                        if (wallsMap.TryGetValue(edgeKey, out var ex) && ex is Dictionary<string, object> exDict)
+                        {
+                            exDict["kind"] = kind;
+                        }
+                        else
+                        {
+                            wallsMap[edgeKey] = new Dictionary<string, object> { { "kind", kind }, { "door", false } };
+                        }
+                    }
+                    d["walls"] = wallsMap;
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "add_walls":
+                {
+                    var wallsMapB = DeepCopyDict(d.GetDict("walls"));
+                    var hasTB = a.ContainsKey("type");
+                    var wtypeB = a.GetString("type", "");
+                    var specKindB = hasTB ? FreeformWalls.WallSpec(wtypeB).GetString("kind", "office") : a.GetString("kind", "server");
+                    foreach (var rawE in a.GetList("edges"))
+                    {
+                        var ek = rawE?.ToString() ?? "";
+                        if (hasTB)
+                        {
+                            if (wallsMapB.TryGetValue(ek, out var ex) && ex is Dictionary<string, object> exDict)
+                            {
+                                exDict["kind"] = specKindB;
+                                exDict["type"] = wtypeB;
+                            }
+                            else
+                            {
+                                wallsMapB[ek] = new Dictionary<string, object> { { "kind", specKindB }, { "type", wtypeB }, { "door", false } };
+                            }
+                        }
+                        else
+                        {
+                            if (wallsMapB.TryGetValue(ek, out var ex) && ex is Dictionary<string, object> exDict)
+                            {
+                                exDict["kind"] = specKindB;
+                            }
+                            else
+                            {
+                                wallsMapB[ek] = new Dictionary<string, object> { { "kind", specKindB }, { "door", false } };
+                            }
+                        }
+                    }
+                    d["walls"] = wallsMapB;
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "remove_wall":
+                {
+                    var edgeKey = a.GetString("edge", "");
+                    var wallsMap = DeepCopyDict(d.GetDict("walls"));
+                    wallsMap.Remove(edgeKey);
+                    if (wallsMap.Count == 0) d.Remove("walls");
+                    else d["walls"] = wallsMap;
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "remove_walls":
+                {
+                    var wallsMapRb = DeepCopyDict(d.GetDict("walls"));
+                    foreach (var rawE in a.GetList("edges"))
+                        wallsMapRb.Remove(rawE?.ToString() ?? "");
+                    if (wallsMapRb.Count == 0) d.Remove("walls");
+                    else d["walls"] = wallsMapRb;
+                    _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "set_wall_door":
+                {
+                    var edgeKey = a.GetString("edge", "");
+                    var wallsMap = DeepCopyDict(d.GetDict("walls"));
+                    var entry = wallsMap.GetDict(edgeKey);
+                    var doorVal = a.GetBool("door", false);
+                    entry["door"] = doorVal;
+                    if (doorVal)
+                    {
+                        if (a.ContainsKey("door_type")) entry["door_type"] = a.GetString("door_type", "");
+                        entry.Remove("window");
+                    }
+                    else
+                    {
+                        entry.Remove("door_type");
+                    }
+                    wallsMap[edgeKey] = entry;
+                    d["walls"] = wallsMap;
+                    break;
+                }
+                case "set_wall_window":
+                {
+                    var edgeKey = a.GetString("edge", "");
+                    var wallsMap = DeepCopyDict(d.GetDict("walls"));
+                    var entry = wallsMap.GetDict(edgeKey);
+                    if (a.GetBool("window", false)) entry["window"] = true;
+                    else entry.Remove("window");
+                    wallsMap[edgeKey] = entry;
+                    d["walls"] = wallsMap;
+                    break;
+                }
+                case "set_floors":
+                {
+                    var fid = a.GetString("floor", "");
+                    var floorsMap = DeepCopyDict(d.GetDict("floors"));
+                    foreach (var rawC in a.GetList("cells"))
+                        floorsMap[FloorTiles.CellKey(Two((List<object>)rawC))] = fid;
+                    d["floors"] = floorsMap;
+                    break;
+                }
+                case "remove_floors":
+                {
+                    var floorsMapR = DeepCopyDict(d.GetDict("floors"));
+                    foreach (var rawC in a.GetList("cells"))
+                        floorsMapR.Remove(FloorTiles.CellKey(Two((List<object>)rawC)));
+                    if (floorsMapR.Count == 0) d.Remove("floors");
+                    else d["floors"] = floorsMapR;
+                    break;
+                }
+                case "put":
+                case "move":
+                {
+                    var id = op == "move" ? a.GetString("id", "") : $"i{d.GetInt("next", 1)}";
+                    var existing = op == "move" ? items.GetDict(id) : new Dictionary<string, object>();
+                    var kind = op == "move" ? existing.GetString("kind", "") : a.GetString("kind", "");
+                    var worker = op == "move" ? existing.GetString("worker", "") : "";
+                    var tier = op == "move" ? existing.GetInt("tier", 0) : a.GetInt("tier", 0);
+                    if (op == "move" && kind == "desk")
+                    {
+                        foreach (var val in items.Values)
+                        {
+                            if (val is not Dictionary<string, object> pc) continue;
+                            if (!MountedKind(pc.GetString("kind", "")) || pc.GetString("desk", "") != id) continue;
+                            var pos = MountedPosition(pc, existing, a);
+                            pc["pos"] = new List<object> { pos.X, pos.Y };
+                            pc["rot"] = MathHelpers.PosMod(pc.GetInt("rot", 0) + a.GetInt("rot", 0) - existing.GetInt("rot", 0), 4);
+                        }
+                    }
+                    var prior = items.TryGetValue(id, out var priorRaw) && priorRaw is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
+                    var newItem = new Dictionary<string, object>
+                    {
+                        { "kind", kind },
+                        { "pos", new List<object>(a.GetList("pos")) },
+                        { "rot", a.GetInt("rot", 0) },
+                        { "desk", (MountedKind(kind) || !d.ContainsKey("scope")) ? a.GetString("desk", "") : "" },
+                        { "power", op == "move" ? existing.GetBool("power", true) : true },
+                        { "fault", op == "move" ? existing.GetBool("fault", false) : false },
+                    };
+                    if (tier > 0) newItem["tier"] = tier;
+                    SetupEquipment(d, newItem, a.ContainsKey("freeform"), prior);
+                    if (!string.IsNullOrEmpty(worker)) newItem["worker"] = worker;
+                    items[id] = newItem;
+                    if (op == "put") d["next"] = d.GetInt("next", 1) + 1;
+                    if (a.ContainsKey("pc_tier"))
+                    {
+                        var pcId = $"i{d.GetInt("next", 1)}";
+                        var pcItem = new Dictionary<string, object>
+                        {
+                            { "kind", "pc" },
+                            { "pos", new List<object>(a.GetList("pos")) },
+                            { "rot", a.GetInt("rot", 0) },
+                            { "desk", id },
+                            { "power", true },
+                            { "fault", false },
+                        };
+                        var pcTier = a.GetInt("pc_tier", 0);
+                        if (pcTier > 0) pcItem["tier"] = pcTier;
+                        items[pcId] = pcItem;
+                        d["next"] = d.GetInt("next", 1) + 1;
+                        var parts = a.GetDict("parts");
+                        foreach (var part in ACCESSORIES)
+                        {
+                            if (!parts.ContainsKey(part)) continue;
+                            var addon = new Dictionary<string, object>
+                            {
+                                { "kind", part },
+                                { "pos", new List<object>(a.GetList("pos")) },
+                                { "rot", a.GetInt("rot", 0) },
+                                { "desk", id },
+                                { "power", true },
+                                { "fault", false },
+                            };
+                            var partTier = parts.GetInt(part, 0);
+                            if (partTier > 0) addon["tier"] = partTier;
+                            items[$"i{d.GetInt("next", 1)}"] = addon;
+                            d["next"] = d.GetInt("next", 1) + 1;
+                        }
+                    }
+                    break;
+                }
+                case "reserve_slot":
+                    HybridDesk.Mutate(d, a);
+                    break;
+                case "assign":
+                {
+                    var id = a.GetString("id", "");
+                    var worker = a.GetString("worker", "");
+                    if (worker == "")
+                    {
+                        items.GetDict(id).Remove("worker");
+                    }
+                    else
+                    {
+                        foreach (var val in items.Values)
+                        {
+                            if (val is Dictionary<string, object> item && item.GetString("worker", "") == worker)
+                                item.Remove("worker");
+                        }
+                        items.GetDict(id)["worker"] = worker;
+                    }
+                    break;
+                }
+                case "upgrade_desk":
+                {
+                    var id = a.GetString("id", "");
+                    if (CompanyInventory.Portable(d, id))
+                    {
+                        var basis = CompanyInventory._Origin(d, id, a.GetInt("legacy_day", a.GetInt("day", 1)));
+                        CompanyInventory.RegisterNew(d, id, basis.GetInt("purchase_price", 0), basis.GetInt("acquired_day", 1));
+                        var meta = d.GetDict("asset_meta");
+                        meta.GetDict(id)["purchase_price"] = basis.GetInt("purchase_price", 0) + cost;
+                        d["asset_meta"] = meta;
+                    }
+                    var item = items.GetDict(id);
+                    item["tier"] = item.GetInt("tier", 0) + 1;
+                    break;
+                }
+                case "remove":
+                {
+                    var id = a.GetString("id", "");
+                    if (items.GetDict(id).GetString("kind", "") == "desk")
+                    {
+                        var toRemove = new List<string>();
+                        foreach (var kv in items)
+                        {
+                            if (kv.Value is Dictionary<string, object> ch && ch.GetString("kind", "") == "chair" && ch.GetString("desk", "") == id)
+                                toRemove.Add(kv.Key);
+                        }
+                        foreach (var key in toRemove)
+                        {
+                            items.Remove(key);
+                            CompanyInventory.Forget(d, key);
+                        }
+                    }
+                    items.Remove(id);
+                    CompanyInventory.Forget(d, id);
+                    break;
+                }
+                case "bulldoze":
+                {
+                    var bdApp = _BulldozeSummary(d, a);
+                    var bdWalls = bdApp.GetList("walls");
+                    if (bdWalls.Count > 0)
+                    {
+                        var wallsBd = DeepCopyDict(d.GetDict("walls"));
+                        foreach (var ek in bdWalls) wallsBd.Remove(ek?.ToString() ?? "");
+                        if (wallsBd.Count == 0) d.Remove("walls");
+                        else d["walls"] = wallsBd;
+                    }
+                    var bdFloors = bdApp.GetList("floors");
+                    if (bdFloors.Count > 0)
+                    {
+                        var floorsBd = DeepCopyDict(d.GetDict("floors"));
+                        foreach (var fc in bdFloors) floorsBd.Remove(FloorTiles.CellKey(Two((List<object>)fc)));
+                        if (floorsBd.Count == 0) d.Remove("floors");
+                        else d["floors"] = floorsBd;
+                    }
+                    var bdItems = bdApp.GetList("items");
+                    foreach (var idObj in bdItems)
+                    {
+                        var id = idObj?.ToString() ?? "";
+                        if (items.ContainsKey(id) && items.GetDict(id).GetString("kind", "") == "desk")
+                        {
+                            var toRemove = new List<string>();
+                            foreach (var kv in items)
+                            {
+                                if (kv.Value is Dictionary<string, object> ch && ch.GetString("kind", "") == "chair" && ch.GetString("desk", "") == id)
+                                    toRemove.Add(kv.Key);
+                            }
+                            foreach (var key in toRemove)
+                            {
+                                items.Remove(key);
+                                CompanyInventory.Forget(d, key);
+                            }
+                        }
+                    }
+                    foreach (var idObj in bdItems)
+                    {
+                        var id = idObj?.ToString() ?? "";
+                        if (items.ContainsKey(id))
+                        {
+                            items.Remove(id);
+                            CompanyInventory.Forget(d, id);
+                        }
+                    }
+                    if (bdWalls.Count > 0) _ReconcileEquipmentSupport(d);
+                    break;
+                }
+                case "power":
+                {
+                    var item = items.GetDict(a.GetString("id", ""));
+                    item["power"] = !item.GetBool("power", true);
+                    break;
+                }
+                case "fault":
+                {
+                    var item = items.GetDict(a.GetString("id", ""));
+                    item["fault"] = !item.GetBool("fault", false);
+                    break;
+                }
+                default:
+                    if (StationTemplates.IsOp(op)) StationTemplates.Mutate(d, a);
+                    else if (CompanyInventory.IsOp(op)) CompanyInventory.Mutate(d, a);
+                    break;
+            }
+
+            if (a.ContainsKey("day") && (op == "put" || op == "template_batch" || op == "place_blueprint"))
+            {
+                var nextInt = d.GetInt("next", 1);
+                var dayInt = a.GetInt("day", 1);
+                for (int serial = firstNew; serial < nextInt; serial++)
+                {
+                    var key = $"i{serial}";
+                    var item = items.GetDict(key);
+                    CompanyInventory.RegisterNew(d, key, Price(item.GetString("kind", ""), item.GetInt("tier", 0)), dayInt);
+                }
+            }
+            if (op != "scope" && op != "own" && op != "annex_floor")
+                d.Remove("passive");
+            var record = DeepCopyDict(a);
+            record["charge"] = ledger ? cost : 0;
+            d.GetList("log").Add(record);
+            _navRev++;
+            return true;
+        }
+
+        public static bool PayloadEqual(Dictionary<string, object> a, Dictionary<string, object> b)
+        {
+            return JsonHelper.Stringify(a) == JsonHelper.Stringify(b);
+        }
+
+        public static Dictionary<string, object> Validate(Dictionary<string, object> raw)
+        {
+            if (raw.GetOrDefault("log") is not List<object> rawLog || rawLog.Count > MAX_LOG)
+                return new Dictionary<string, object>();
+            var d = Seed();
+            if (raw.GetBool("open_floor", false)) d["open_floor"] = true;
+            if (raw.GetBool("empty_lot", false)) d["empty_lot"] = true;
+            var charges = new Dictionary<string, object>();
+            var early = 0;
+            var amounts = new Dictionary<string, object>();
+            foreach (var rawA in rawLog)
+            {
+                if (rawA is not Dictionary<string, object> a) return new Dictionary<string, object>();
+                var chargeObj = a.GetOrDefault("charge");
+                if (!IsNumber(chargeObj) || !Integer(Math.Abs(Convert.ToDouble(chargeObj)), 1000000))
+                    return new Dictionary<string, object>();
+                if (!string.IsNullOrEmpty(Reason(d, a, 1000000))) return new Dictionary<string, object>();
+                var cost = Amount(d, a);
+                var idxKey = d.GetList("log").Count.ToString();
+                if (cost != 0) amounts[idxKey] = cost;
+                var chargeInt = (int)Convert.ToDouble(chargeObj);
+                if (chargeInt != 0)
+                {
+                    if (chargeInt != cost) return new Dictionary<string, object>();
+                    charges[idxKey] = cost;
+                }
+                else
+                {
+                    early += cost;
+                }
+                if (!Apply(d, a, 1000000, chargeInt != 0)) return new Dictionary<string, object>();
+            }
+            if (!PayloadEqual(d, raw)) return new Dictionary<string, object>();
+            return new Dictionary<string, object>
+            {
+                { "charges", charges },
+                { "early", early },
+                { "amounts", amounts },
+            };
+        }
+
+        public static bool Obstructed(Dictionary<string, object> d, Vector3 a, Vector3 b)
+        {
+            foreach (var val in d.GetDict("items").Values)
+            {
+                if (val is not Dictionary<string, object> e || !Solid(e)) continue;
+                var f = Footprint(e);
+                var lo = Ground(f.Position);
+                var hi = Ground(f.End);
+                if (b.X > lo.X - 0.14f && b.X < hi.X + 0.14f && b.Z > lo.Z - 0.14f && b.Z < hi.Z + 0.14f)
+                    return true;
+            }
+            var cs = (float)C.GetDouble("cell", 0.48);
+            foreach (var rm in AllRooms(d))
+            {
+                var r = Rect(rm.GetList("rect"));
+                if (r.Area <= 0) continue;
+                var p = Ground(r.Position);
+                var q = Ground(r.End);
+                var side = RoomDoorSide(rm);
+                var dr = Ground(RoomDoor(rm));
+                if (b.Z >= p.Z - 0.13f && b.Z <= q.Z + 0.13f)
+                {
+                    if (Math.Abs(b.X - p.X) < 0.13f || (a.X - p.X) * (b.X - p.X) < 0)
+                        if (side != "west" || b.Z < dr.Z + 0.12f || b.Z > dr.Z + cs - 0.12f) return true;
+                    if (Math.Abs(b.X - q.X) < 0.13f || (a.X - q.X) * (b.X - q.X) < 0)
+                        if (side != "east" || b.Z < dr.Z + 0.12f || b.Z > dr.Z + cs - 0.12f) return true;
+                }
+                if (b.X >= p.X - 0.13f && b.X <= q.X + 0.13f)
+                {
+                    if (Math.Abs(b.Z - q.Z) < 0.13f || (a.Z - q.Z) * (b.Z - q.Z) < 0)
+                        if (side != "south" || b.X < dr.X + 0.12f || b.X > dr.X + cs - 0.12f) return true;
+                    if (Math.Abs(b.Z - p.Z) < 0.13f || (a.Z - p.Z) * (b.Z - p.Z) < 0)
+                        if (side != "north" || b.X < dr.X + 0.12f || b.X > dr.X + cs - 0.12f) return true;
+                }
+            }
+            var wd = d.GetDict("walls");
+            if (wd.Count > 0)
+            {
+                var ca = Cell(a);
+                var cb = Cell(b);
+                var loX = Math.Min(ca.X, cb.X) - 1;
+                var hiX = Math.Max(ca.X, cb.X) + 1;
+                var loY = Math.Min(ca.Y, cb.Y) - 1;
+                var hiY = Math.Max(ca.Y, cb.Y) + 1;
+                var origin = C.GetList("origin");
+                var ox = origin.Count > 0 ? Convert.ToSingle(origin[0]) : 0f;
+                var oy = origin.Count > 1 ? Convert.ToSingle(origin[1]) : 0f;
+                for (int y = loY; y <= hiY; y++)
+                {
+                    var wz = oy + y * cs;
+                    var zHit = Math.Abs(b.Z - wz) < 0.13f || (a.Z - wz) * (b.Z - wz) < 0;
+                    for (int x = loX; x <= hiX; x++)
+                    {
+                        var wx = ox + x * cs;
+                        if (zHit)
+                        {
+                            var hk = $"h:{x},{y}";
+                            if (wd.ContainsKey(hk) && !wd.GetDict(hk).GetBool("door", false))
+                            {
+                                var xLo = wd.GetDict($"h:{x - 1},{y}").GetBool("door", false) ? wx + 0.02f : wx - 0.13f;
+                                var xHi = wd.GetDict($"h:{x + 1},{y}").GetBool("door", false) ? wx + cs - 0.02f : wx + cs + 0.13f;
+                                if (b.X >= xLo && b.X <= xHi) return true;
+                            }
+                        }
+                        if (Math.Abs(b.X - wx) < 0.13f || (a.X - wx) * (b.X - wx) < 0)
+                        {
+                            var vk = $"v:{x},{y}";
+                            if (wd.ContainsKey(vk) && !wd.GetDict(vk).GetBool("door", false))
+                            {
+                                var zLo = wd.GetDict($"v:{x},{y - 1}").GetBool("door", false) ? wz + 0.02f : wz - 0.13f;
+                                var zHi = wd.GetDict($"v:{x},{y + 1}").GetBool("door", false) ? wz + cs - 0.02f : wz + cs + 0.13f;
+                                if (b.Z >= zLo && b.Z <= zHi) return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+    }
+}

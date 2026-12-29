@@ -8,7 +8,7 @@ namespace SaaSGame.Core.Office
     public class StudioNavigation
     {
         public static readonly double STEP = 0.24;
-        private static readonly StudioLayout L = new StudioLayout();
+        private static readonly Vector3 INF = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
 
         public static Vector3 P(Int2 v)
         {
@@ -43,8 +43,8 @@ namespace SaaSGame.Core.Office
         public static bool EmptyLotSpace(Dictionary<string, object> d, Vector3 b)
         {
             if (!d.GetOrDefault<bool>("empty_lot", false)) return false;
-            var lo = L.Ground(new Vector2(L.EMPTY_LOT_RECT.Position.X, L.EMPTY_LOT_RECT.Position.Y));
-            var hi = L.Ground(new Vector2(L.EMPTY_LOT_RECT.End.X, L.EMPTY_LOT_RECT.End.Y));
+            var lo = StudioLayout.Ground(new Vector2(StudioLayout.EMPTY_LOT_RECT.Position.X, StudioLayout.EMPTY_LOT_RECT.Position.Y));
+            var hi = StudioLayout.Ground(new Vector2(StudioLayout.EMPTY_LOT_RECT.End.X, StudioLayout.EMPTY_LOT_RECT.End.Y));
             return b.X >= lo.X - 0.15 && b.X <= hi.X + 0.15 && b.Z >= lo.Z - 0.15 && b.Z <= hi.Z + 0.15;
         }
 
@@ -59,15 +59,15 @@ namespace SaaSGame.Core.Office
                 for (int i = 1; i <= count; i++)
                 {
                     var point = Vector3.Lerp(a, b, (float)i / count);
-                    if ((!Interior(point, extra) && !EmptyLotSpace(d, point)) || L.Obstructed(d, last, point)) return false;
+                    if ((!Interior(point, extra) && !EmptyLotSpace(d, point)) || StudioLayout.Obstructed(d, last, point)) return false;
                     last = point;
                 }
                 return true;
             }
             var vacant = d.GetOrDefault<bool>("open_floor", false);
-            if (b.Z < (-2.60 if vacant && b.X < -0.60 else -0.46) && (!annex || b.X < 3.75 || b.Z < -2.27)) return false;
-            if (b.Z > 8.85 || b.X < -3.10) return false;
-            if (b.X > (6.36 if annex && b.Z < 1.65 else (3.08 if b.Z < 2.94 else 4.25))) return false;
+            if (b.Z < ((vacant && b.X < -0.60) ? -2.60f : -0.46f) && (!annex || b.X < 3.75f || b.Z < -2.27f)) return false;
+            if (b.Z > 8.85f || b.X < -3.10f) return false;
+            if (b.X > ((annex && b.Z < 1.65f) ? 6.36f : ((b.Z < 2.94f) ? 3.08f : 4.25f))) return false;
             if (b.Z < 2.85)
             {
                 if (!vacant && b.X > -2.05 && b.X < -1.02 && b.Z > 0.09 && b.Z < 1.04 && a.DistanceTo(b) > 0.01)
@@ -77,7 +77,7 @@ namespace SaaSGame.Core.Office
                 if (!vacant && b.X > 1.83 && b.X < 3.01 && b.Z > 0.96 && b.Z < 2.08) return false;
                 if (annex && ((a.X < 3.61 && b.X >= 3.61) || (a.X >= 3.61 && b.X < 3.61)) && (b.Z < -0.39 || b.Z > 0.86)) return false;
             }
-            return !L.Obstructed(d, a, b);
+            return !StudioLayout.Obstructed(d, a, b);
         }
 
         public static void Block(AStarGrid2D grid, float x, float z, float right, float bottom)
@@ -90,12 +90,12 @@ namespace SaaSGame.Core.Office
         public static List<List<object>> WallRuns(Rect2i r, object doorCell = null, string doorSide = "north")
         {
             if (!r.HasArea()) return new List<List<object>>();
-            var a = L.Ground(new Vector2(r.Position.X, r.Position.Y));
-            var b = L.Ground(new Vector2(r.End.X, r.End.Y));
-            var side = L.DOOR_SIDES.Contains(doorSide) ? doorSide : "north";
-            var dc = doorCell is Int2 ? (Int2)doorCell : L.DoorForSide(r, side);
-            var door = L.Ground(new Vector2(dc.X, dc.Y));
-            var cs = (float)L.C.Cell;
+            var a = StudioLayout.Ground(new Vector2(r.Position.X, r.Position.Y));
+            var b = StudioLayout.Ground(new Vector2(r.End.X, r.End.Y));
+            var side = StudioLayout.DOOR_SIDES.Contains(doorSide) ? doorSide : "north";
+            var dc = doorCell is Int2 dci ? dci : (Int2)StudioLayout.DoorForSide(r, side);
+            var door = StudioLayout.Ground(new Vector2(dc.X, dc.Y));
+            var cs = (float)StudioLayout.C.GetDouble("cell", 0.48);
             switch (side)
             {
                 case "south":
@@ -285,7 +285,7 @@ namespace SaaSGame.Core.Office
             var roomsCnt = roomsVal is Dictionary<string, object> ? ((Dictionary<string, object>)roomsVal).Count : (roomsVal is List<object> ? ((List<object>)roomsVal).Count : 0);
             var logVal = d.GetOrDefault<List<object>>("log", new List<object>());
             var logCnt = logVal.Count;
-            var cacheKey = $"{L.NavRev}|{d.GetOrDefault<int>("next", 1)}|{logCnt}|{wallsCnt}|{itemsCnt}|{roomsCnt}|{JsonHelper.Stringify(d.GetOrDefault<object>("room", new List<object>()), false)}|{d.GetOrDefault<string>("room_door_side", "")}|{isEmptyLot}|{d.GetOrDefault<int>("scope", 0)}|{d.GetOrDefault<bool>("annex_floor", false)}|{vacant}|{annex}|{legacyInChair}";
+            var cacheKey = $"{StudioLayout.NavRev}|{d.GetOrDefault<int>("next", 1)}|{logCnt}|{wallsCnt}|{itemsCnt}|{roomsCnt}|{JsonHelper.Stringify(d.GetOrDefault<object>("room", new List<object>()), false)}|{d.GetOrDefault<string>("room_door_side", "")}|{isEmptyLot}|{d.GetOrDefault<int>("scope", 0)}|{d.GetOrDefault<bool>("annex_floor", false)}|{vacant}|{annex}|{legacyInChair}";
             if (cacheKey == _gridCacheKey && _gridCacheVal != null) return _gridCacheVal;
             var grid = new AStarGrid2D();
             grid.Region = Scoped(d) ? new Rect2i(-12, -10, 39, 47) : new Rect2i(-12, -10, 30, 47);
@@ -293,11 +293,11 @@ namespace SaaSGame.Core.Office
             if (expanded)
             {
                 var r = grid.Region;
-                var el = L.EMPTY_LOT_RECT;
-                r = r.Expand(G(L.Ground(new Vector2(el.Position.X, el.Position.Y))) - new Int2(1, 1)).Expand(G(L.Ground(new Vector2(el.End.X, el.End.Y))) + new Int2(1, 1));
+                var el = StudioLayout.EMPTY_LOT_RECT;
+                r = r.Expand(G(StudioLayout.Ground(new Vector2(el.Position.X, el.Position.Y))) - new Int2(1, 1)).Expand(G(StudioLayout.Ground(new Vector2(el.End.X, el.End.Y))) + new Int2(1, 1));
                 grid.Region = r;
             }
-            grid.DiagonalMode = AStarGrid2D.DiagonalMode.Never;
+            grid.DiagonalMode = AStarDiagonalMode.Never;
             grid.Update();
             if (expanded)
             {
@@ -337,11 +337,11 @@ namespace SaaSGame.Core.Office
                 }
                 Block(grid, 1.83f, 0.96f, 3.01f, 2.08f);
             }
-            foreach (var rm in L.AllRooms(d))
+            foreach (var rm in StudioLayout.AllRooms(d))
             {
-                var room = L.Rect(rm.Rect);
-                var side = L.RoomDoorSide(rm);
-                foreach (var run in WallRuns(room, L.RoomDoor(rm), side))
+                var room = StudioLayout.Rect(rm.GetList("rect"));
+                var side = StudioLayout.RoomDoorSide(rm);
+                foreach (var run in WallRuns(room, StudioLayout.RoomDoor(rm), side))
                 {
                     var a = (Vector3)run[0];
                     var b = (Vector3)run[1];
@@ -360,19 +360,19 @@ namespace SaaSGame.Core.Office
                 {
                     var w = freeWalls[edgeKey];
                     if (w.GetOrDefault<bool>("door", false)) continue;
-                    var pts = L.Walls.EdgeEndpoints(edgeKey);
+                    var pts = FreeformWalls.EdgeEndpoints(edgeKey);
                     if (pts.Count != 2) continue;
-                    var a = L.Ground(new Vector2(pts[0].X, pts[0].Y));
-                    var b = L.Ground(new Vector2(pts[1].X, pts[1].Y));
+                    var a = StudioLayout.Ground(new Vector2(pts[0].X, pts[0].Y));
+                    var b = StudioLayout.Ground(new Vector2(pts[1].X, pts[1].Y));
                     Block(grid, Math.Min(a.X, b.X) - 0.13f, Math.Min(a.Z, b.Z) - 0.13f, Math.Max(a.X, b.X) + 0.13f, Math.Max(a.Z, b.Z) + 0.13f);
                 }
             }
-            foreach (var e in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>>().Values)
+            foreach (var raw in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>()).Values)
             {
-                if (!L.Solid(e)) continue;
-                var f = L.Footprint(e);
-                var lo = L.Ground(new Vector2(f.Position.X, f.Position.Y));
-                var hi = L.Ground(new Vector2(f.End.X, f.End.Y));
+                if (raw is not Dictionary<string, object> e || !StudioLayout.Solid(e)) continue;
+                var f = StudioLayout.Footprint(e);
+                var lo = StudioLayout.Ground(new Vector2(f.Position.X, f.Position.Y));
+                var hi = StudioLayout.Ground(new Vector2(f.End.X, f.End.Y));
                 Block(grid, lo.X - 0.14f, lo.Z - 0.14f, hi.X + 0.14f, hi.Z + 0.14f);
             }
             _gridCacheKey = cacheKey;
@@ -390,19 +390,19 @@ namespace SaaSGame.Core.Office
 
         public static bool RoomEntryReachable(Dictionary<string, object> d, Vector3 entry, AStarGrid2D grid)
         {
-            var rooms = L.AllRooms(d);
+            var rooms = StudioLayout.AllRooms(d);
             if (rooms.Count == 0) return true;
             var isScoped = Scoped(d);
             foreach (var rm in rooms)
             {
-                var room = L.Rect(rm.Rect);
+                var room = StudioLayout.Rect(rm.GetList("rect"));
                 if (!room.HasArea()) continue;
-                var side = L.RoomDoorSide(rm);
-                var outward = new Vector2(L.DoorOutward(side).X, L.DoorOutward(side).Y);
-                var doorway = new Vector2(L.RoomDoor(rm).X, L.RoomDoor(rm).Y);
-                if (rm.Id == "legacy")
+                var side = StudioLayout.RoomDoorSide(rm);
+                var outward = new Vector2(StudioLayout.DoorOutward(side).X, StudioLayout.DoorOutward(side).Y);
+                var doorway = new Vector2(StudioLayout.RoomDoor(rm).X, StudioLayout.RoomDoor(rm).Y);
+                if (rm.GetString("id") == "legacy")
                 {
-                    if (side == "north" && Reachable(grid, entry, L.Ground(new Vector2(doorway.X + 0.50f, doorway.Y + 1.40f)))) continue;
+                    if (side == "north" && Reachable(grid, entry, StudioLayout.Ground(new Vector2(doorway.X + 0.50f, doorway.Y + 1.40f)))) continue;
                     var okLegacy = false;
                     var history = d.GetOrDefault<List<object>>("log", new List<object>());
                     for (int i = history.Count - 1; i >= 0; i--)
@@ -410,7 +410,7 @@ namespace SaaSGame.Core.Office
                         var command = history[i] as Dictionary<string, object>;
                         if (command.GetOrDefault<string>("op", "") != "room" && command.GetOrDefault<string>("op", "") != "resize_room" && command.GetOrDefault<string>("op", "") != "rotate_room_door") continue;
                         if (command.GetOrDefault<string>("op", "") == "room" && !command.ContainsKey("freeform")) break;
-                        var threshold = L.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f));
+                        var threshold = StudioLayout.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f));
                         okLegacy = isScoped ? _CanReach(d, entry, threshold, grid) : Reachable(grid, entry, threshold);
                         break;
                     }
@@ -418,8 +418,8 @@ namespace SaaSGame.Core.Office
                 }
                 else
                 {
-                    var threshold = L.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f));
-                    var approachPt = L.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f) + outward);
+                    var threshold = StudioLayout.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f));
+                    var approachPt = StudioLayout.Ground(new Vector2(doorway.X + 0.5f, doorway.Y + 0.5f) + outward);
                     var okIn = isScoped ? _CanReach(d, entry, threshold, grid) : Reachable(grid, entry, threshold);
                     var okOut = isScoped ? _CanReach(d, entry, approachPt, grid) : Reachable(grid, entry, approachPt);
                     if (!okIn || !okOut) return false;
@@ -445,12 +445,12 @@ namespace SaaSGame.Core.Office
             {
                 if (Open(d, cand, cand) && _CanReach(d, cand, cand, grid)) return cand;
             }
-            var el = L.EMPTY_LOT_RECT;
+            var el = StudioLayout.EMPTY_LOT_RECT;
             for (int x = el.Position.X + 1; x < el.End.X - 1; x++)
             {
                 foreach (var y in new List<int> { el.Position.Y + 1, el.End.Y - 2 })
                 {
-                    var pt = L.Ground(new Vector2(x + 0.5f, y + 0.5f));
+                    var pt = StudioLayout.Ground(new Vector2(x + 0.5f, y + 0.5f));
                     if (Open(d, pt, pt) && _CanReach(d, pt, pt, grid)) return pt;
                 }
             }
@@ -467,15 +467,17 @@ namespace SaaSGame.Core.Office
             if (Scoped(d))
             {
                 if (AnnexOpen(d) && !_CanReach(d, entry, new Vector3(3.84f, 0, 0.24f), grid)) return "no_door_route";
-                foreach (var e in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>>().Values)
+                foreach (var raw in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>()).Values)
                 {
+                    if (raw is not Dictionary<string, object> e) continue;
                     if (e.GetOrDefault<string>("kind", "") == "desk" && !SeatSpot(d, entry, e, false, grid).IsFinite()) return "no_desk_route";
                     if (ServiceKind(e.GetOrDefault<string>("kind", "")) && !ServiceSpot(d, entry, e, false, grid).IsFinite()) return "no_facility_route";
                 }
                 return "";
             }
-            foreach (var e in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>>().Values)
+            foreach (var raw in d.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>()).Values)
             {
+                if (raw is not Dictionary<string, object> e) continue;
                 if (e.GetOrDefault<string>("kind", "") == "project_board" || e.GetOrDefault<string>("kind", "") == "ops_kiosk")
                 {
                     if (!ServiceSpot(d, entry, e, false, grid).IsFinite()) return "no_facility_route";
@@ -485,8 +487,8 @@ namespace SaaSGame.Core.Office
                     if (!ServiceSpot(d, entry, e, false, grid).IsFinite()) return "no_facility_route";
                 }
                 if (e.GetOrDefault<string>("kind", "") != "desk") continue;
-                var f = L.Footprint(e);
-                if (Approach(d, entry, f, grid) == Vector3.PositiveInfinity) return "no_desk_route";
+                var f = StudioLayout.Footprint(e);
+                if (Approach(d, entry, f, grid) == INF) return "no_desk_route";
             }
             return "";
         }
@@ -504,10 +506,10 @@ namespace SaaSGame.Core.Office
             };
             foreach (var spot in attempts)
             {
-                var p1 = L.Ground(new Vector2(spot.X, spot.Y));
+                var p1 = StudioLayout.Ground(new Vector2(spot.X, spot.Y));
                 if (Open(d, p1, p1) && Reachable(grid, entry, p1)) return p1;
             }
-            return Vector3.PositiveInfinity;
+            return INF;
         }
 
         public static List<Vector3> Route(Dictionary<string, object> d, Vector3 start, Vector3 target, bool annex = false)
@@ -587,7 +589,7 @@ namespace SaaSGame.Core.Office
 
         public static Vector3 InteractionSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex = false)
         {
-            var f = L.Footprint(item);
+            var f = StudioLayout.Footprint(item);
             var mid = new Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f);
             foreach (var side in new List<Vector2>
             {
@@ -597,11 +599,11 @@ namespace SaaSGame.Core.Office
                 new Vector2(f.Position.X - 0.65f, mid.Y)
             })
             {
-                var spot = L.Ground(new Vector2(side.X, side.Y));
+                var spot = StudioLayout.Ground(new Vector2(side.X, side.Y));
                 if (Scoped(d) && !_SameZone(d, item, spot)) continue;
                 if (InteractionPath(d, start, spot, annex).Count > 0) return spot;
             }
-            return Vector3.PositiveInfinity;
+            return INF;
         }
 
         private static List<Int2> _Anchors(Dictionary<string, object> d, Vector3 spot, AStarGrid2D grid, bool annex)
@@ -722,7 +724,7 @@ namespace SaaSGame.Core.Office
                 {
                     var dIn = vIn / lenIn;
                     var dOut = vOut / lenOut;
-                    if (dIn.Dot(dOut) > -0.96f)
+                    if (Vector3.Dot(dIn, dOut) > -0.96f)
                     {
                         foreach (var sf in new List<float> { 1.0f, 0.5f })
                         {
@@ -731,8 +733,8 @@ namespace SaaSGame.Core.Office
                             if (r < 0.08f) continue;
                             var pIn = cur + dIn * r;
                             var pOut = cur + dOut * r;
-                            var q1 = pIn.Lerp(cur, 0.34f).Lerp(cur.Lerp(pOut, 0.34f), 0.34f);
-                            var q2 = pIn.Lerp(cur, 0.66f).Lerp(cur.Lerp(pOut, 0.66f), 0.66f);
+                            var q1 = Vector3.Lerp(Vector3.Lerp(pIn, cur, 0.34f), Vector3.Lerp(cur, pOut, 0.34f), 0.34f);
+                            var q2 = Vector3.Lerp(Vector3.Lerp(pIn, cur, 0.66f), Vector3.Lerp(cur, pOut, 0.66f), 0.66f);
                             if (Open(d, prevPt, pIn, annex)
                                 && Open(d, pIn, q1, annex)
                                 && Open(d, q1, q2, annex)
@@ -768,8 +770,8 @@ namespace SaaSGame.Core.Office
         private static bool _OutsideEmptyLotMargin(Dictionary<string, object> d, Vector3 pt, float margin)
         {
             if (!d.GetOrDefault<bool>("empty_lot", false)) return false;
-            var minPt = L.Ground(new Vector2(L.EMPTY_LOT_RECT.Position.X, L.EMPTY_LOT_RECT.Position.Y));
-            var maxPt = L.Ground(new Vector2(L.EMPTY_LOT_RECT.End.X, L.EMPTY_LOT_RECT.End.Y));
+            var minPt = StudioLayout.Ground(new Vector2(StudioLayout.EMPTY_LOT_RECT.Position.X, StudioLayout.EMPTY_LOT_RECT.Position.Y));
+            var maxPt = StudioLayout.Ground(new Vector2(StudioLayout.EMPTY_LOT_RECT.End.X, StudioLayout.EMPTY_LOT_RECT.End.Y));
             return pt.X < minPt.X - margin || pt.X > maxPt.X + margin || pt.Z < minPt.Z - margin || pt.Z > maxPt.Z + margin;
         }
 
@@ -790,12 +792,12 @@ namespace SaaSGame.Core.Office
             {
                 var radius = Math.Min(maxRadius, ring * step);
                 var samples = Math.Max(8, ring * 8);
-                var best = Vector3.PositiveInfinity;
+                var best = INF;
                 var bestDist = float.PositiveInfinity;
                 for (int k = 0; k < samples; k++)
                 {
                     var ang = Math.Tau * k / samples;
-                    var candidate = new Vector3(flatTarget.X + Math.Cos(ang) * radius, 0, flatTarget.Z + Math.Sin(ang) * radius);
+                    var candidate = new Vector3(flatTarget.X + (float)Math.Cos(ang) * radius, 0, flatTarget.Z + (float)Math.Sin(ang) * radius);
                     if (!Open(d, candidate, candidate, annex)) continue;
                     if (!_SameComponentOrAnchor(d, grid, start, candidate, annex)) continue;
                     var dist = candidate.DistanceTo(flatTarget);
@@ -816,7 +818,7 @@ namespace SaaSGame.Core.Office
         public static Vector3 NearestWalkable(Dictionary<string, object> d, Vector3 start, Vector3 target, bool annex = false, float maxRadius = 1.25f)
         {
             var path = ClickWalkPath(d, start, target, annex, maxRadius);
-            return path.Count > 0 ? path[path.Count - 1] : Vector3.PositiveInfinity;
+            return path.Count > 0 ? path[path.Count - 1] : INF;
         }
 
         public static Vector3 LookAheadPoint(Vector3 pos, List<object> points, float dist = 0.65f)
@@ -831,7 +833,7 @@ namespace SaaSGame.Core.Office
                 var seg = cur.DistanceTo(next);
                 if (seg >= left && seg > 0.0001f)
                 {
-                    return cur.Lerp(next, left / seg);
+                    return Vector3.Lerp(cur, next, left / seg);
                 }
                 left -= seg;
                 cur = next;
@@ -842,23 +844,23 @@ namespace SaaSGame.Core.Office
 
         private static Vector2 _Face(Dictionary<string, object> item)
         {
-            var sides = new List<Vector2> { Vector2.Down, Vector2.Right, Vector2.Up, Vector2.Left };
+            var sides = new List<Vector2> { new Vector2(0, 1), new Vector2(1, 0), new Vector2(0, -1), new Vector2(-1, 0) };
             return sides[Math.Abs(item.GetOrDefault<int>("rot", 0)) % 4];
         }
 
         private static Vector3 _SidePoint(Dictionary<string, object> item, Vector2 direction)
         {
-            var f = L.Footprint(item);
+            var f = StudioLayout.Footprint(item);
             var half = new Vector2(f.Size.X * 0.5f, f.Size.Y * 0.5f);
-            return L.Ground(new Vector2(f.Position.X + half.X + direction.X * (half.X + 0.65f), f.Position.Y + half.Y + direction.Y * (half.Y + 0.65f)));
+            return StudioLayout.Ground(new Vector2(f.Position.X + half.X + direction.X * (half.X + 0.65f), f.Position.Y + half.Y + direction.Y * (half.Y + 0.65f)));
         }
 
         private static bool _SameZone(Dictionary<string, object> d, Dictionary<string, object> item, Vector3 point)
         {
-            var f = L.Footprint(item);
-            var center = L.Ground(new Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f));
-            var itemRm = L.RoomEnclosing(d, f);
-            var ptRm = L.RoomAt(d, L.Cell(point));
+            var f = StudioLayout.Footprint(item);
+            var center = StudioLayout.Ground(new Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f));
+            var itemRm = StudioLayout.RoomEnclosing(d, f);
+            var ptRm = StudioLayout.RoomAt(d, StudioLayout.Cell(point));
             if (itemRm.GetOrDefault<string>("id", "") != ptRm.GetOrDefault<string>("id", "")) return false;
             if (d.GetOrDefault<bool>("empty_lot", false)) return true;
             return (center.X > 3.60f && center.Y < 2.94f) == (point.X > 3.60f && point.Y < 2.94f);
@@ -877,7 +879,7 @@ namespace SaaSGame.Core.Office
             var side = _Face(item);
             var target = _SidePoint(item, side);
             if (_SameZone(d, item, target) && _CanReach(d, start, target, grid, annex)) return target;
-            var f = L.Footprint(item);
+            var f = StudioLayout.Footprint(item);
             var half = new Vector2(f.Size.X * 0.5f, f.Size.Y * 0.5f);
             var centerCell = new Vector2(f.Position.X + half.X, f.Position.Y + half.Y);
             var perp = new Vector2(-side.Y, side.X);
@@ -886,20 +888,20 @@ namespace SaaSGame.Core.Office
                 foreach (var lat in new List<float> { 0.0f, 0.22f, -0.22f })
                 {
                     if (fwd == 0.65f && lat == 0.0f) continue;
-                    target = L.Ground(new Vector2(centerCell.X + side.X * (half.X + fwd) + perp.X * lat, centerCell.Y + side.Y * (half.Y + fwd) + perp.Y * lat));
+                    target = StudioLayout.Ground(new Vector2(centerCell.X + side.X * (half.X + fwd) + perp.X * lat, centerCell.Y + side.Y * (half.Y + fwd) + perp.Y * lat));
                     if (_SameZone(d, item, target) && _CanReach(d, start, target, grid, annex)) return target;
                 }
             }
             if (item.GetOrDefault<bool>("front_legacy", false))
             {
-                foreach (var other in new List<Vector2> { Vector2.Down, Vector2.Up, Vector2.Right, Vector2.Left })
+                foreach (var other in new List<Vector2> { new Vector2(0, 1), new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0) })
                 {
                     if (other == side) continue;
                     target = _SidePoint(item, other);
                     if (_SameZone(d, item, target) && _CanReach(d, start, target, grid, annex)) return target;
                 }
             }
-            return Vector3.PositiveInfinity;
+            return INF;
         }
 
         public static bool SocialKind(string kind)
@@ -916,14 +918,14 @@ namespace SaaSGame.Core.Office
 
         public static Vector3 SocialSeatAnchor(Dictionary<string, object> item)
         {
-            var f = L.Footprint(item);
+            var f = StudioLayout.Footprint(item);
             var dir = _Face(item);
-            return L.Ground(new Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f)) + new Vector3(dir.X * 0.185f, 0, dir.Y * 0.185f);
+            return StudioLayout.Ground(new Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f)) + new Vector3(dir.X * 0.185f, 0, dir.Y * 0.185f);
         }
 
         public static Vector3 SocialSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex = false, AStarGrid2D grid = null)
         {
-            if (!start.IsFinite() || !SocialKind(item.GetOrDefault<string>("kind", ""))) return Vector3.PositiveInfinity;
+            if (!start.IsFinite() || !SocialKind(item.GetOrDefault<string>("kind", ""))) return INF;
             if (grid == null) grid = MakeGrid(d, start, annex);
             var forward = _Face(item);
             for (int step = item.GetOrDefault<string>("kind", "") == "meeting" ? 4 : 1; step > 0; step--)
@@ -937,33 +939,33 @@ namespace SaaSGame.Core.Office
                 }
                 else if (InteractionPath(d, start, point, annex).Count > 0) return point;
             }
-            return Vector3.PositiveInfinity;
+            return INF;
         }
 
         public static Vector3 BoardSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex = false, AStarGrid2D grid = null)
         {
-            if (item.GetOrDefault<string>("kind", "") != "project_board") return Vector3.PositiveInfinity;
+            if (item.GetOrDefault<string>("kind", "") != "project_board") return INF;
             return _FrontSpot(d, start, item, annex, grid);
         }
 
         public static Vector3 KioskSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex = false, AStarGrid2D grid = null)
         {
-            if (item.GetOrDefault<string>("kind", "") != "ops_kiosk") return Vector3.PositiveInfinity;
+            if (item.GetOrDefault<string>("kind", "") != "ops_kiosk") return INF;
             return _FrontSpot(d, start, item, annex, grid);
         }
 
         private static Vector3 _FrontSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex, AStarGrid2D grid)
         {
-            if (!start.IsFinite()) return Vector3.PositiveInfinity;
+            if (!start.IsFinite()) return INF;
             var spot = _SidePoint(item, _Face(item));
-            if (!_SameZone(d, item, spot)) return Vector3.PositiveInfinity;
+            if (!_SameZone(d, item, spot)) return INF;
             if (Scoped(d))
             {
                 if (grid == null) grid = MakeGrid(d, start, annex);
                 if (_CanReach(d, start, spot, grid, annex)) return spot;
             }
             else if (InteractionPath(d, start, spot, annex).Count > 0) return spot;
-            return Vector3.PositiveInfinity;
+            return INF;
         }
 
         public static bool AccessibleBoard(Dictionary<string, object> layout)
@@ -980,8 +982,9 @@ namespace SaaSGame.Core.Office
         {
             if (!start.IsFinite()) return false;
             AStarGrid2D grid = null;
-            foreach (var item in layout.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>>().Values)
+            foreach (var raw in layout.GetOrDefault<Dictionary<string, object>>("items", new Dictionary<string, object>()).Values)
             {
+                if (raw is not Dictionary<string, object> item) continue;
                 if (item.GetOrDefault<string>("kind", "") != kind) continue;
                 if (grid == null) grid = MakeGrid(layout, start);
                 if (_FrontSpot(layout, start, item, false, grid).IsFinite()) return true;
@@ -1001,14 +1004,14 @@ namespace SaaSGame.Core.Office
             if (SocialKind(item.GetOrDefault<string>("kind", ""))) return SocialSpot(d, start, item, annex, grid);
             if (!Scoped(d)) return InteractionSpot(d, start, item, annex);
             if (grid == null) grid = MakeGrid(d, start, annex);
-            var preferred = L.WallAttached(item) ? Vector2.Up : _Face(item);
-            foreach (var direction in new List<Vector2> { preferred, Vector2.Right, Vector2.Left, Vector2.Down, Vector2.Up })
+            var preferred = StudioLayout.WallAttached(item) ? new Vector2(0, -1) : _Face(item);
+            foreach (var direction in new List<Vector2> { preferred, new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1) })
             {
                 var point = _SidePoint(item, direction);
                 if (!_SameZone(d, item, point)) continue;
                 if (_CanReach(d, start, point, grid, annex)) return point;
             }
-            return Vector3.PositiveInfinity;
+            return INF;
         }
     }
 }

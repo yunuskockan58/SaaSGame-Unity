@@ -10,6 +10,7 @@ namespace SaaSGame.Core.Office
         public static readonly List<string> Mounted = new List<string> { "pc", "chair", "monitor", "headset", "lamp" };
         public static readonly List<string> Tradable = new List<string> { "desk", "pc", "chair", "monitor", "headset", "lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
         public static readonly int MaxDay = 1000001;
+        public static int MAX_DAY => MaxDay;
         public static readonly int MaxTicks = 2000000000;
 
         public static bool IsOp(string op)
@@ -127,19 +128,18 @@ namespace SaaSGame.Core.Office
             }
         }
 
-        private static Dictionary<string, object> _Origin(Dictionary<string, object> d, string id, int today)
+        public static Dictionary<string, object> _Origin(Dictionary<string, object> d, string id, int today)
         {
             var stored = d.GetDict("asset_meta", new Dictionary<string, object>()).GetDict(id, new Dictionary<string, object>());
             if (stored.Count > 0)
             {
                 return stored;
             }
-            var layout = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
             var wanted = int.Parse(id.Substring(1));
             var next = 1;
             foreach (var a in d.GetList("log", new List<object>()))
             {
-                if (a is Dictionary<string, object> logEntry && logEntry.GetString("op", "") != "put")
+                if (a is not Dictionary<string, object> logEntry || logEntry.GetString("op", "") != "put")
                 {
                     continue;
                 }
@@ -147,7 +147,7 @@ namespace SaaSGame.Core.Office
                 if (logEntry.ContainsKey("pc_tier"))
                 {
                     bundle.Add(new List<object> { "pc", logEntry.GetInt("pc_tier", 0) });
-                    foreach (var k in layout.Accessories)
+                    foreach (var k in StudioLayout.Accessories)
                     {
                         if (logEntry.GetDict("parts", new Dictionary<string, object>()).ContainsKey(k))
                         {
@@ -158,7 +158,7 @@ namespace SaaSGame.Core.Office
                 if (wanted >= next && wanted < next + bundle.Count)
                 {
                     var entry = bundle[wanted - next];
-                    return new Dictionary<string, object> { { "purchase_price", layout.Price((string)entry[0], (int)entry[1]) }, { "acquired_day", logEntry.GetInt("day", today) } };
+                    return new Dictionary<string, object> { { "purchase_price", StudioLayout.Price((string)entry[0], Convert.ToInt32(entry[1])) }, { "acquired_day", logEntry.GetInt("day", today) } };
                 }
                 next += bundle.Count;
             }
@@ -380,12 +380,11 @@ namespace SaaSGame.Core.Office
         {
             if (Ops.Contains(a.GetString("op", "")))
             {
-                var layout = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
                 if (a.GetString("op", "") == "event_stock")
                 {
-                    return (int)Math.Round(layout.Price("monitor", 1) * 0.7);
+                    return (int)Math.Round(StudioLayout.Price("monitor", 1) * 0.7);
                 }
-                return layout.Price(a.GetString("kind", ""), a.GetInt("tier", 0));
+                return StudioLayout.Price(a.GetString("kind", ""), a.GetInt("tier", 0));
             }
             if (a.GetString("op", "") != "sell")
             {
@@ -450,8 +449,7 @@ namespace SaaSGame.Core.Office
             }
             if (new List<string> { "rack", "ac" }.Contains(e.GetString("kind", "")))
             {
-                var layout = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
-                layout.SetupEquipment(d, e, a.ContainsKey("freeform"), ((Dictionary<string, object>)d["depot"])[a.GetString("id", "")]);
+                StudioLayout.SetupEquipment(d, e, a.ContainsKey("freeform"), ((Dictionary<string, object>)d["depot"])[a.GetString("id", "")] as Dictionary<string, object>);
             }
             return e;
         }
@@ -473,12 +471,11 @@ namespace SaaSGame.Core.Office
                 {
                     return "unknown";
                 }
-                var catalog = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
                 if (!(a.Get("kind") is string) || !Tradable.Contains(a.GetString("kind", "")) || a.ContainsKey("id"))
                 {
                     return "unknown";
                 }
-                if (!_IntOk(a.Get("tier", 0), 0, catalog.C.Assets[a.GetString("kind", "")].GetList("upgrades", new List<object>()).Count))
+                if (!_IntOk(a.Get("tier", 0), 0, StudioLayout.C.GetDict("assets").GetDict(a.GetString("kind", "")).GetList("upgrades", new List<object>()).Count))
                 {
                     return "unknown";
                 }
@@ -488,7 +485,6 @@ namespace SaaSGame.Core.Office
             {
                 return d.GetDict("items", new Dictionary<string, object>()).ContainsKey(id) ? "owned_fixture" : "unknown";
             }
-            var layout = JsonHelper.LoadFromFile<StudioLayout>("Data/scripts/office/studio_layout.json");
             if (a.GetString("op", "") == "store")
             {
                 if (!d.GetDict("items", new Dictionary<string, object>()).ContainsKey(id))
@@ -498,7 +494,7 @@ namespace SaaSGame.Core.Office
                 var e = d.GetDict("items", new Dictionary<string, object>())[id] as Dictionary<string, object>;
                 if (e.GetString("kind", "") == "desk")
                 {
-                    if (Hybrid.Reserved(d, id))
+                    if (HybridDesk.Reserved(d, id))
                     {
                         return "unassign";
                     }
@@ -511,7 +507,7 @@ namespace SaaSGame.Core.Office
                         }
                     }
                 }
-                if (e.GetString("kind", "") == "pc" && Hybrid.Reserved(d, e.GetString("desk", "")))
+                if (e.GetString("kind", "") == "pc" && HybridDesk.Reserved(d, e.GetString("desk", "")))
                 {
                     return "unassign";
                 }
@@ -574,12 +570,12 @@ namespace SaaSGame.Core.Office
                 {
                     return "needs_desk";
                 }
-                if ((!_Position(a.Get("pos")) && !layout._WingPos(d, a.Get("pos")) && !layout._PlotPos(d, a.Get("pos"))) || !_IntOk(a.Get("rot"), 0, 3))
+                if ((!_Position(a.Get("pos")) && !StudioLayout.WingPos(d, a.Get("pos")) && !StudioLayout.PlotPos(d, a.Get("pos"))) || !_IntOk(a.Get("rot"), 0, 3))
                 {
                     return "bounds";
                 }
             }
-            return layout.ItemReason(trial, _Target(d, a), id);
+            return StudioLayout.ItemReason(trial, _Target(d, a), id);
         }
 
         private static void _StoreOne(Dictionary<string, object> d, string id, int today)
@@ -643,7 +639,7 @@ namespace SaaSGame.Core.Office
                     {
                         if (target.GetString("kind", "") == "desk")
                         {
-                            Hybrid.ReplaceDesk(d, a.GetString("desk", ""), id);
+                            HybridDesk.ReplaceDesk(d, a.GetString("desk", ""), id);
                             foreach (var child in d.GetDict("items", new Dictionary<string, object>()).Values)
                             {
                                 var item = child as Dictionary<string, object>;
