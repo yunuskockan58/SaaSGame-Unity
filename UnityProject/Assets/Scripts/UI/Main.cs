@@ -117,7 +117,7 @@ namespace SaaSGame.UI
             }
         }
 
-        public void SetActiveCamera(Camera target)
+        public virtual void SetActiveCamera(Camera target)
         {
             if (target == null) return;
             if (IsoCamera != null) IsoCamera.enabled = IsoCamera == target;
@@ -339,6 +339,10 @@ namespace SaaSGame.UI
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 10;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
 
             TitleLabel = UiHelpers.CreateLabel("TitleLabel", canvasGo.transform, DisplayText.L("SAASGAME   /   ATÖLYE"), 24);
             MenuStyle071.Place(TitleLabel.rectTransform, 28, 18, 520, 36);

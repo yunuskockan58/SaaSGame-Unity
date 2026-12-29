@@ -62,11 +62,18 @@ namespace SaaSGame.UI
             SetActiveCamera(StageCam);
             TitlePose(true);
 
+            var mainCanvas = transform.Find("MainCanvas");
+            if (mainCanvas != null) mainCanvas.gameObject.SetActive(false);
+
             var canvasGo = new GameObject("MenuCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 20;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
 
             View = new GameObject("MenuView", typeof(RectTransform)).GetComponent<RectTransform>();
             View.SetParent(canvasGo.transform, false);
