@@ -215,7 +215,7 @@ namespace SaaSGame.Core.Office
                 {
                     continue;
                 }
-                if (!(id is string) || !_PlayerId(id) || !(v is float || v is int) || !double.IsFinite(Convert.ToDouble(v)) || Convert.ToDouble(v) < 0 || Convert.ToDouble(v) > MaxTicks / 4.0)
+                if (!(id is string) || !_PlayerId(id) || !(v is float || v is double || v is int || v is long) || !double.IsFinite(Convert.ToDouble(v)) || Convert.ToDouble(v) < 0 || Convert.ToDouble(v) > MaxTicks / 4.0)
                 {
                     return false;
                 }

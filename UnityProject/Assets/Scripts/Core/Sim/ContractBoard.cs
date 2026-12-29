@@ -338,7 +338,7 @@ namespace SaaSGame.Core.Sim
         public static bool ValidInvoice(Dictionary<string, object> s)
         {
             s.TryGetValue("board_invoice", out var idObj);
-            if (s.GetInt("selected", -1) != 2) return idObj == null;
+            if (s.GetInt("selected", -1) != 2) return string.IsNullOrEmpty(idObj?.ToString());
             if (idObj is not string id || id.StartsWith("v2:")) return false;
             var q = ById(id);
             var e = s.GetDict("board_log").GetDict(id);

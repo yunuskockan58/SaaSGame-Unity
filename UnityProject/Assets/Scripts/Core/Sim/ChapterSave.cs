@@ -334,6 +334,23 @@ namespace SaaSGame.Core.Sim
             return true;
         }
 
+        private static object DefaultFieldValue(string k)
+        {
+            if (DictFields.Contains(k)) return new Dictionary<string, object>();
+            if (k == "headline") return "";
+            if (BoolFields.Contains(k)) return false;
+            return 0;
+        }
+
+        private static bool IsNonEmpty(Dictionary<string, object> state, string key)
+        {
+            if (!state.TryGetValue(key, out var v) || v == null) return false;
+            if (v is Dictionary<string, object> d) return d.Count > 0;
+            if (v is List<object> l) return l.Count > 0;
+            if (v is string str) return str.Length > 0;
+            return true;
+        }
+
         public static bool SaveFrom(Dictionary<string, object> state, string basePath = DefaultPath, bool verifyManual = false)
         {
             var a = ReadSlot(basePath, 0, verifyManual);
@@ -342,11 +359,59 @@ namespace SaaSGame.Core.Sim
             var slot = a.GetInt("seq", 0) <= b.GetInt("seq", 0) ? 0 : 1;
             var dest = $"{basePath}{slot}.json";
             var tmp = dest + ".tmp";
-            var version = state.ContainsKey("continued") ? 19 : (state.ContainsKey("team") ? 14 : (state.ContainsKey("hosts") ? 13 : (state.ContainsKey("management") ? 12 : 11)));
-            var envelope = new Dictionary<string, object> { { "version", version }, { "seq", seq }, { "state", state } };
-            if (verifyManual) envelope["content_digest"] = Sha256Hex(JsonHelper.Stringify(state));
+
+            var s = new Dictionary<string, object>();
+            foreach (var k in Fields)
+                s[k] = state.TryGetValue(k, out var fv) && fv != null ? fv : DefaultFieldValue(k);
+
+            if (IsNonEmpty(state, "milestones")) s["milestones"] = state["milestones"];
+            var gm = FounderGuide.Mode(state);
+            if (!string.IsNullOrEmpty(gm) && gm != "expanded") s["guide_mode"] = gm;
+            var phase = s.GetInt("phase", 0);
+            if (phase <= 9 && IsNonEmpty(state, "office"))
+                s["cash_days"] = state.TryGetValue("cash_days", out var cd) && cd is Dictionary<string, object> cdd ? cdd : new Dictionary<string, object> { ["today"] = new Dictionary<string, object>() };
+
+            foreach (var optKey in new[]
+            {
+                "bank_loans", "product_studio", "vps_hosting", "modular_racks",
+                "prepaid_contracts", "annual_fairs", "tech_evolution", "growth_history",
+                "annual_report", "macro_economy", "crisis_director", "insolvency",
+                "scenario", "ceo_policies", "subscribers", "company_events",
+                "board_log", "board_invoice", "management", "hosts", "team",
+                "continued", "staff_builds", "staff_books", "salary_bridge",
+                "hires", "roster", "hr", "studio", "founder", "calendar_collections"
+            })
+            {
+                if (IsNonEmpty(state, optKey)) s[optKey] = state[optKey];
+            }
+            if (IsNonEmpty(state, "office_style"))
+                s["office_style"] = state["office_style"];
+            if (phase > 9 && IsNonEmpty(state, "calendar_archive"))
+                s["calendar"] = state["calendar_archive"];
+            if (phase > 9 && IsNonEmpty(state, "asset_usage_archive"))
+                s["asset_usage_archive"] = state["asset_usage_archive"];
+            if (phase <= 9 && IsNonEmpty(state, "office"))
+                s["office"] = state["office"];
+
+            var teamDict = s.GetDict("team");
+            var version = s.ContainsKey("continued") ? 19
+                : (teamDict.ContainsKey("expo") ? 18
+                : (teamDict.ContainsKey("market") ? 17
+                : (teamDict.ContainsKey("recovery") ? 16
+                : (teamDict.ContainsKey("lab") ? 15
+                : (s.ContainsKey("team") ? 14
+                : (s.ContainsKey("hosts") ? 13
+                : (s.ContainsKey("management") ? 12 : 11)))))));
+
+            var envelope = new Dictionary<string, object> { { "version", version }, { "seq", seq }, { "state", s } };
             var payload = JsonHelper.Stringify(envelope, true);
-            var maxBytes = (state.ContainsKey("continued") || state.ContainsKey("studio") || state.ContainsKey("roster")) ? 7000000 : 40000;
+            if (verifyManual)
+            {
+                var normalized = JsonHelper.ParseDict(payload);
+                normalized["content_digest"] = Sha256Hex(JsonHelper.Stringify(normalized["state"]));
+                payload = JsonHelper.Stringify(normalized, true);
+            }
+            var maxBytes = (s.ContainsKey("continued") || s.ContainsKey("studio") || s.ContainsKey("roster")) ? 7000000 : 40000;
             if (Encoding.UTF8.GetByteCount(payload) > maxBytes) return false;
             try
             {

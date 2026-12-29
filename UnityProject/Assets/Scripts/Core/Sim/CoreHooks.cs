@@ -117,6 +117,8 @@ namespace SaaSGame.Core.Sim
             TechEvolution.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 
             // AnnualReport
+            AnnualReport.IncomeKeys = FinanceSummary.Income;
+            AnnualReport.CostKeys = FinanceSummary.Costs;
             AnnualReport.FinanceDayTotals = FinanceSummary.DayTotals;
             AnnualReport.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 

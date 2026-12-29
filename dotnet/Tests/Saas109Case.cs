@@ -60,6 +60,22 @@ namespace SaaSGame.Tests
             return gross;
         }
 
+        internal static string Signature(Shift s)
+        {
+            return JsonHelper.Stringify(new Dictionary<string, object>
+            {
+                ["cash"] = s.Cash,
+                ["trust"] = s.Trust,
+                ["phase"] = s.Phase,
+                ["day"] = s.Day,
+                ["load"] = s.Load,
+                ["capacity"] = s.Capacity,
+                ["queue"] = s.Queue,
+                ["minute"] = s.Office.GetDouble("minute", 0.0),
+                ["subscribers"] = s.Subscribers,
+            });
+        }
+
         [Fact]
         public void StartAndClose_CollectsSingleDaySubscriptionReceipt()
         {
