@@ -42,6 +42,7 @@ namespace SaaSGame.Core.Office
             { "meeting_speed", 1.0 }
         };
 
+        private static readonly object _geoLock = new object();
         private static Dictionary<string, object> _items = new Dictionary<string, object>();
         private static List<object> _room = new List<object>();
         private static Dictionary<string, object> _rooms = new Dictionary<string, object>();
@@ -123,14 +124,25 @@ namespace SaaSGame.Core.Office
 
         public static bool MeetingAccess(Dictionary<string, object> d)
         {
-            SyncGeometry(d);
-            return OfficeMeeting(d);
+            lock (_geoLock)
+            {
+                SyncGeometry(d);
+                return OfficeMeeting(d);
+            }
         }
 
         private static Dictionary<string, object> Environment(Dictionary<string, object> d, string id)
         {
-            SyncGeometry(d);
-            if (_stations.TryGetValue(id, out var cached)) return cached;
+            lock (_geoLock)
+            {
+                SyncGeometry(d);
+                if (_stations.TryGetValue(id, out var cached)) return cached;
+                return _BuildEnvironmentLocked(d, id);
+            }
+        }
+
+        private static Dictionary<string, object> _BuildEnvironmentLocked(Dictionary<string, object> d, string id)
+        {
             var items = d.GetDict("items");
             var desk = items.GetDict(id);
             var area = Zone(d, desk);

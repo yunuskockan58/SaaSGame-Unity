@@ -261,28 +261,37 @@ namespace SaaSGame.Core.Office
 
         private static bool _SameComponentOrAnchor(Dictionary<string, object> d, AStarGrid2D grid, Vector3 aPos, Vector3 bPos, bool annex)
         {
-            var ca = _ComponentOf(grid, aPos);
-            var cb = _ComponentOf(grid, bPos);
-            if (ca > 0 && cb > 0) return ca == cb;
-            if (!Scoped(d)) return false;
-            var aCids = new List<int>();
-            if (ca > 0) aCids.Add(ca);
-            else
+            if (grid == null || !aPos.IsFinite() || !bPos.IsFinite()) return false;
+            lock (_compLock)
             {
-                foreach (var node in _Anchors(d, aPos, grid, annex))
+                _EnsureComponentsLocked(grid);
+                var cellA = G(aPos);
+                var ca = _compRegion.HasPoint(cellA) ? _compCache[(cellA.Y - _compRegion.Position.Y) * _compRegion.Size.X + (cellA.X - _compRegion.Position.X)] : -1;
+                var cellB = G(bPos);
+                var cb = _compRegion.HasPoint(cellB) ? _compCache[(cellB.Y - _compRegion.Position.Y) * _compRegion.Size.X + (cellB.X - _compRegion.Position.X)] : -1;
+                if (ca > 0 && cb > 0) return ca == cb;
+                if (!Scoped(d)) return false;
+                var aCids = new List<int>();
+                if (ca > 0) aCids.Add(ca);
+                else
                 {
-                    var c = _compCache[(node.Y - _compRegion.Position.Y) * _compRegion.Size.X + (node.X - _compRegion.Position.X)];
-                    if (c > 0 && !aCids.Contains(c)) aCids.Add(c);
+                    foreach (var node in _Anchors(d, aPos, grid, annex))
+                    {
+                        if (!_compRegion.HasPoint(node)) continue;
+                        var c = _compCache[(node.Y - _compRegion.Position.Y) * _compRegion.Size.X + (node.X - _compRegion.Position.X)];
+                        if (c > 0 && !aCids.Contains(c)) aCids.Add(c);
+                    }
                 }
+                if (aCids.Count == 0) return false;
+                if (cb > 0) return aCids.Contains(cb);
+                foreach (var node in _Anchors(d, bPos, grid, annex))
+                {
+                    if (!_compRegion.HasPoint(node)) continue;
+                    var c = _compCache[(node.Y - _compRegion.Position.Y) * _compRegion.Size.X + (node.X - _compRegion.Position.X)];
+                    if (c > 0 && aCids.Contains(c)) return true;
+                }
+                return false;
             }
-            if (aCids.Count == 0) return false;
-            if (cb > 0) return aCids.Contains(cb);
-            foreach (var node in _Anchors(d, bPos, grid, annex))
-            {
-                var c = _compCache[(node.Y - _compRegion.Position.Y) * _compRegion.Size.X + (node.X - _compRegion.Position.X)];
-                if (c > 0 && aCids.Contains(c)) return true;
-            }
-            return false;
         }
 
         public static AStarGrid2D MakeGrid(Dictionary<string, object> d, Vector3 start = default, bool annex = false)
