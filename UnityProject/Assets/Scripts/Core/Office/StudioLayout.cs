@@ -2243,9 +2243,28 @@ namespace SaaSGame.Core.Office
             return true;
         }
 
+        private static object _CanonicalSort(object v)
+        {
+            if (v is Dictionary<string, object> dict)
+            {
+                var sorted = new SortedDictionary<string, object>(StringComparer.Ordinal);
+                foreach (var kv in dict)
+                    sorted[kv.Key] = _CanonicalSort(kv.Value);
+                return sorted;
+            }
+            if (v is List<object> list)
+            {
+                var copy = new List<object>(list.Count);
+                foreach (var item in list)
+                    copy.Add(_CanonicalSort(item));
+                return copy;
+            }
+            return v;
+        }
+
         public static bool PayloadEqual(Dictionary<string, object> a, Dictionary<string, object> b)
         {
-            return JsonHelper.Stringify(a) == JsonHelper.Stringify(b);
+            return JsonHelper.Stringify(_CanonicalSort(a)) == JsonHelper.Stringify(_CanonicalSort(b));
         }
 
         public static Dictionary<string, object> Validate(Dictionary<string, object> raw)

@@ -137,6 +137,7 @@ namespace SaaSGame.Core.Office
             }
         }
 
+        private static readonly object _compLock = new object();
         private static string _gridCacheKey = "";
         private static AStarGrid2D _gridCacheVal = null;
         private static List<int> _compCache = new List<int>();
@@ -144,6 +145,15 @@ namespace SaaSGame.Core.Office
         private static AStarGrid2D _compGrid = null;
 
         private static void _EnsureComponents(AStarGrid2D grid)
+        {
+            if (grid == null) return;
+            lock (_compLock)
+            {
+                _EnsureComponentsLocked(grid);
+            }
+        }
+
+        private static void _EnsureComponentsLocked(AStarGrid2D grid)
         {
             if (grid == null) return;
             var r = grid.Region;
@@ -231,11 +241,14 @@ namespace SaaSGame.Core.Office
         private static int _ComponentOf(AStarGrid2D grid, Vector3 pos)
         {
             if (grid == null || !pos.IsFinite()) return -1;
-            _EnsureComponents(grid);
-            var cell = G(pos);
-            if (!_compRegion.HasPoint(cell)) return -1;
-            var w = _compRegion.Size.X;
-            return _compCache[(cell.Y - _compRegion.Position.Y) * w + (cell.X - _compRegion.Position.X)];
+            lock (_compLock)
+            {
+                _EnsureComponentsLocked(grid);
+                var cell = G(pos);
+                if (!_compRegion.HasPoint(cell)) return -1;
+                var w = _compRegion.Size.X;
+                return _compCache[(cell.Y - _compRegion.Position.Y) * w + (cell.X - _compRegion.Position.X)];
+            }
         }
 
         public static bool SameComponent(AStarGrid2D grid, Vector3 aPos, Vector3 bPos)

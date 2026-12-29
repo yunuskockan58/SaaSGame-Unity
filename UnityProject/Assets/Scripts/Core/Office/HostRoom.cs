@@ -9,8 +9,8 @@ namespace SaaSGame.Core.Office
         public static readonly Dictionary<string, object> C = JsonHelper.ParseDict(System.IO.File.ReadAllText("Data/host_catalog.json"));
         public static readonly Dictionary<string, object> HOSTS = new Dictionary<string, object>
         {
-            { "annex", C.GetDict("annex").GetInt("capacity") },
-            { "rack", C.GetDict("rack").GetInt("capacity") }
+            { "annex", C.GetDict("annex").GetList("capacity") },
+            { "rack", C.GetDict("rack").GetList("capacity") }
         };
 
         public const int MAX_HOURS = 8760; // Bounded replay of up to one operating year.
@@ -80,7 +80,7 @@ namespace SaaSGame.Core.Office
             {
                 if ((id == "rack" && !(bool)s["rack"]) || s.GetString("fault") == id || (PhysicalPlant.Bound(s, id) != "-") != constructed)
                     continue;
-                var u = Usage(s, id, (int)s["hour"]);
+                var u = Usage(s, id, s.GetInt("hour", 0));
                 sum += 0.65 + 0.57 * Convert.ToDouble(u[0]) + 0.17 * Convert.ToDouble(u[1]) + 0.004 * Convert.ToDouble(u[2]);
             }
             return sum;
@@ -121,7 +121,7 @@ namespace SaaSGame.Core.Office
                 return "locked";
             if (s.GetList("log").Count >= MAX_ACTIONS)
                 return "limit";
-            if (new List<string> { "hour", "base_repair" }.Contains(a) && (int)s["hour"] >= MAX_HOURS)
+            if (new List<string> { "hour", "base_repair" }.Contains(a) && s.GetInt("hour", 0) >= MAX_HOURS)
                 return "limit";
             if (a.StartsWith("plant:"))
                 return PhysicalPlant.Reason(s, a);
@@ -141,7 +141,7 @@ namespace SaaSGame.Core.Office
             {
                 if (a == "rack" && (bool)s["rack"])
                     return "owned";
-                if (a == "rack" && s.GetDict("assign").Count < 2 && (int)s["hour"] < 8)
+                if (a == "rack" && s.GetDict("assign").Count < 2 && s.GetInt("hour", 0) < 8)
                     return "demand_gate";
                 if (a != "rack" && !(bool)s["rack"])
                     return "rack_first";

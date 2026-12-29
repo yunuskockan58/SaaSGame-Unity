@@ -12,7 +12,7 @@ namespace SaaSGame.Core.Sim
         {
             record["crew_v1"] = new List<object>(members);
             record["crew_used"] = new List<object>();
-            record["crew_fraction"] = new Dictionary<string, int>();
+            record["crew_fraction"] = new Dictionary<string, object>();
 
             if (record.ContainsKey("initial_queue"))
                 record["salary_due"] = debt;
@@ -81,9 +81,12 @@ namespace SaaSGame.Core.Sim
             int task = (a - 100) % 4;
             bool good = Strong(person["role"].ToString(), task);
             string key = task.ToString();
-            int points = (record.ContainsKey("crew_fraction") && record["crew_fraction"] is Dictionary<string, int> crewFraction && crewFraction.ContainsKey(key) ? crewFraction[key] : 0) + (int)Math.Round(baseValue * Convert.ToDouble(person["rate"]) * (good ? 1000 : 200));
+            int existing = 0;
+            if (record.TryGetValue("crew_fraction", out var cfObj) && cfObj is Dictionary<string, object> cf && cf.TryGetValue(key, out var ev))
+                existing = Convert.ToInt32(ev);
+            int points = existing + (int)Math.Round(baseValue * Convert.ToDouble(person["rate"]) * (good ? 1000 : 200));
             ((List<object>)record["crew_used"]).Add(person["id"]);
-            if (record.ContainsKey("crew_fraction") && record["crew_fraction"] is Dictionary<string, int> crewFractionDict)
+            if (record.TryGetValue("crew_fraction", out var cfWrite) && cfWrite is Dictionary<string, object> crewFractionDict)
                 crewFractionDict[key] = points % 1000;
 
             return points / 1000;
