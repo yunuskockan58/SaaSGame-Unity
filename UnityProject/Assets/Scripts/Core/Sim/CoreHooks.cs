@@ -7,12 +7,15 @@ namespace SaaSGame.Core.Sim
 {
     public class CoreHooks
     {
+        private static readonly object _initLock = new object();
         public static bool Initialized { get; private set; }
 
         public static void EnsureInitialized()
         {
             if (Initialized) return;
-            Initialized = true;
+            lock (_initLock)
+            {
+                if (Initialized) return;
 
             // Core/Office hooks
             StudioLayout.HiringValidId = Hiring.ValidId;
@@ -295,6 +298,9 @@ namespace SaaSGame.Core.Sim
 
             // FounderGuide
             FounderGuide.SimEmployees = s => new Shift(s).Employees();
+
+                Initialized = true;
+            }
         }
     }
 }

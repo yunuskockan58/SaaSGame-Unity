@@ -91,8 +91,7 @@ namespace SaaSGame.Office
         private static void ClearChildren(GameObject parent)
         {
             if (parent == null) return;
-            for (var i = parent.transform.childCount - 1; i >= 0; i--)
-                Destroy(parent.transform.GetChild(i).gameObject);
+            NodeHelpers.ClearChildren(parent.transform);
         }
 
         private GameObject House(string name) => NodeHelpers.CreateNode3D(name, transform);

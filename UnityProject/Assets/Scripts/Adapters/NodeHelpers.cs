@@ -40,7 +40,11 @@ namespace SaaSGame.Adapters
             if (root == null) return;
             for (var i = root.childCount - 1; i >= 0; i--)
             {
-                Object.Destroy(root.GetChild(i).gameObject);
+                var child = root.GetChild(i).gameObject;
+                child.SetActive(false);
+                child.transform.SetParent(null, false);
+                if (Application.isPlaying) Object.Destroy(child);
+                else Object.DestroyImmediate(child);
             }
         }
     }
