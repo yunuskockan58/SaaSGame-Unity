@@ -101,11 +101,11 @@ namespace SaaSGame.UI
         public void ScaleUi()
         {
             if (Paper == null || View == null) return;
-            var rect = View.rect;
-            var w = rect.width > 1f ? rect.width : Screen.width;
-            var h = rect.height > 1f ? rect.height : Screen.height;
-            var k = Mathf.Min(w / 1280f, h / 720f);
-            Paper.localScale = new Vector3(k, k, 1f);
+            Paper.anchorMin = new Vector2(0.5f, 0.5f);
+            Paper.anchorMax = new Vector2(0.5f, 0.5f);
+            Paper.pivot = new Vector2(0.5f, 0.5f);
+            Paper.sizeDelta = new Vector2(1280f, 720f);
+            Paper.localScale = Vector3.one;
             Paper.anchoredPosition = Vector2.zero;
         }
 

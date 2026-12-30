@@ -199,7 +199,7 @@ namespace SaaSGame.UI
                 sc.CreationCam.transform.position = focus + new Vector3(0f, 0.25f, 2.3f);
                 sc.CreationCam.fieldOfView = 56f;
                 sc.CreationCam.transform.LookAt(focus);
-                sc.CreationCam.enabled = true;
+                sc.SetActiveCamera(sc.CreationCam);
             }
             if (sc.FounderAnimator != null) sc.FounderAnimator.Play("Idle");
 

@@ -779,6 +779,17 @@ namespace SaaSGame.UI
                 return;
             }
             var (_, _, actions) = sc.OfficeHudRef.Decisions(sc);
+            if (actions.Count == 0 && s.Phase == 0)
+            {
+                var card = Box(p, "StarterJobCard", 28, 108, 884, 128, Card, ObsHairline);
+                BoardLine(sc, card, "StarterJobTag", sc.Tx("İLK SÖZLEŞME  ·  GÜN 1", "FIRST CONTRACT  ·  DAY 1"), 18, 12, 360, 22, 12, MenuStyle071.Lime);
+                BoardLine(sc, card, "StarterJobTitle", sc.Tx("Kurumsal Web Paneli — İlk Müşteri", "Enterprise Web Dashboard — First Client"), 18, 38, 520, 30, 20, MenuStyle071.Ink);
+                BoardLine(sc, card, "StarterJobMeta", sc.Tx("Gelir: $900   ·   Süre: 8 saat   ·   İlk faturanı kesmek için işi kabul et.", "Payout: $900   ·   Duration: 8 hours   ·   Accept to start your first invoice."), 18, 76, 620, 26, 14, MenuStyle071.Muted);
+                var accept = sc.Btn("AcceptFirstJob", sc.Tx("İşi al  ·  $900", "Accept job  ·  $900"), () => { sc.Order("client"); sc.Nav("play"); }, 696, 22, 168, 42, true, card);
+                accept.interactable = ready;
+                sc.Btn("OpenBuildFromJobs", sc.Tx("İnşa modu  [B]", "Build mode  [B]"), () => { sc.Nav("play"); sc.ToggleBuild(); }, 696, 72, 168, 36, false, card);
+                return;
+            }
             for (var i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];

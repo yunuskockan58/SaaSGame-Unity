@@ -140,7 +140,8 @@ namespace SaaSGame.Office
                     : PrimitiveType.Cube;
             var tmp = GameObject.CreatePrimitive(ptype);
             var mesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(tmp);
+            if (Application.isPlaying) Destroy(tmp);
+            else DestroyImmediate(tmp);
             _shapes[kind] = mesh;
             return mesh;
         }

@@ -175,26 +175,36 @@ namespace SaaSGame.Office
             bool excludePick = true,
             ShadowCastingMode castShadow = ShadowCastingMode.On)
         {
-            var mesh = LoadMesh(assetName);
-            GameObject go;
-            if (mesh != null)
+            GameObject go = null;
+            var resPrefab = Resources.Load<GameObject>($"{EnvDir}/{assetName}");
+            if (resPrefab != null)
             {
-                go = new GameObject(assetName, typeof(MeshFilter), typeof(MeshRenderer));
-                go.GetComponent<MeshFilter>().sharedMesh = mesh;
-                go.GetComponent<MeshRenderer>().shadowCastingMode = castShadow;
+                go = Object.Instantiate(resPrefab);
+                go.name = assetName;
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    r.shadowCastingMode = castShadow;
             }
             else if (PrefabCache.TryGetValue(assetName, out var template) && template != null)
             {
                 go = Object.Instantiate(template);
                 go.name = assetName;
                 go.SetActive(true);
-                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                    r.shadowCastingMode = castShadow;
             }
             else
             {
-                return null;
+                var mesh = LoadMesh(assetName);
+                if (mesh != null)
+                {
+                    go = new GameObject(assetName, typeof(MeshFilter), typeof(MeshRenderer));
+                    go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    var mr = go.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = NodeHelpers.CreateStandardMaterial(new Color(0.55f, 0.62f, 0.58f), 0f, 0.15f);
+                    mr.shadowCastingMode = castShadow;
+                }
             }
+            if (go == null) return null;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                r.shadowCastingMode = castShadow;
 
             if (parent != null) go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;

@@ -170,15 +170,15 @@ namespace SaaSGame.UI
         public void MakeRoom()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = MenuStyle071.Hex("#97aec8") * 0.6f;
+            RenderSettings.ambientLight = MenuStyle071.Hex("#cedcd9") * 0.65f;
 
             var dirGo = new GameObject("NightLight");
             dirGo.transform.SetParent(transform, false);
-            dirGo.transform.localEulerAngles = new Vector3(-52f, -28f, 0f);
+            dirGo.transform.localEulerAngles = new Vector3(52f, -28f, 0f);
             NightLight = dirGo.AddComponent<Light>();
             NightLight.type = LightType.Directional;
-            NightLight.color = MenuStyle071.Hex("#ffe1c4");
-            NightLight.intensity = 0.75f;
+            NightLight.color = MenuStyle071.Hex("#fff6e8");
+            NightLight.intensity = 1.05f;
             NightLight.shadows = LightShadows.Soft;
 
             Color[] woodPalette =
@@ -316,7 +316,7 @@ namespace SaaSGame.UI
             IsoCamera = isoGo.AddComponent<Camera>();
             IsoCamera.orthographic = true;
             IsoCamera.orthographicSize = 5.0f;
-            IsoCamera.backgroundColor = MenuStyle071.Hex("#101923");
+            IsoCamera.backgroundColor = MenuStyle071.Hex("#b7cbca");
             IsoCamera.clearFlags = CameraClearFlags.SolidColor;
             IsoCamera.transform.localPosition = new Vector3(8.8f, 6.8f, 9.8f);
             IsoCamera.transform.LookAt(new Vector3(1.7f, 0.53f, -0.10f));

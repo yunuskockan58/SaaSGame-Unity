@@ -65,13 +65,13 @@ namespace SaaSGame.Office
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 _unitCube = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(tmp);
+                Object.DestroyImmediate(tmp);
             }
             if (_unitDrum == null)
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 _unitDrum = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(tmp);
+                Object.DestroyImmediate(tmp);
             }
         }
 

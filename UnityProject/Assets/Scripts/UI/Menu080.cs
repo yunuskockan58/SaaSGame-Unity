@@ -182,32 +182,61 @@ namespace SaaSGame.UI
             DepartmentActions(workspace);
         }
 
+        public override void SetActiveCamera(Camera target)
+        {
+            base.SetActiveCamera(target);
+            if (CreationCam != null) CreationCam.enabled = CreationCam == target;
+        }
+
         public override void OnReady()
         {
             base.OnReady();
+
+            // Hide legacy prototype facade & floor tiles from Main.MakeRoom() (replaced by OfficeCourtyard)
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var child = transform.GetChild(i);
+                if (child.name == "OriginalFacade")
+                {
+                    child.gameObject.SetActive(false);
+                }
+                else if (child.GetComponent<MeshRenderer>() != null
+                    && Mathf.Abs(child.localPosition.y - (-0.11f)) < 0.01f
+                    && Mathf.Abs(child.localScale.x - 0.594f) < 0.01f
+                    && Mathf.Abs(child.localScale.y - 0.2f) < 0.01f
+                    && Mathf.Abs(child.localScale.z - 0.594f) < 0.01f)
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
+
+            var courtGo = new GameObject("OfficeCourtyard");
+            courtGo.transform.SetParent(transform, false);
+            Courtyard = courtGo.AddComponent<OfficeCourtyard>();
+            Courtyard.Setup(gameObject);
+
+            var crewGo = new GameObject("OfficeCrew");
+            crewGo.transform.SetParent(transform, false);
+            Crew = crewGo.AddComponent<OfficeCrew>();
+            Crew.Setup(gameObject);
 
             var studioGo = new GameObject("StudioScene");
             studioGo.transform.SetParent(transform, false);
             StudioSet = studioGo.AddComponent<StudioScene>();
             StudioSet.Setup(Sim, Courtyard, Crew);
 
-            var courtGo = new GameObject("OfficeCourtyard");
-            courtGo.transform.SetParent(transform, false);
-            Courtyard = courtGo.AddComponent<OfficeCourtyard>();
-            Courtyard.Setup(gameObject);
-            StudioSet.Courtyard = Courtyard;
-
             if (FounderMesh != null) FoundersCup = OfficeMug.AttachTo(FounderMesh);
 
-            var crewGo = new GameObject("OfficeCrew");
-            crewGo.transform.SetParent(transform, false);
-            Crew = crewGo.AddComponent<OfficeCrew>();
-            Crew.Setup(gameObject);
-            StudioSet.Crew = Crew;
-
             var fbGo = new GameObject("LiveOfficeFeedback");
-            if (View != null) fbGo.transform.SetParent(View, false);
-            else fbGo.transform.SetParent(transform, false);
+            if (View != null)
+            {
+                fbGo.transform.SetParent(View, false);
+                fbGo.transform.SetAsFirstSibling();
+            }
+            else
+            {
+                fbGo.transform.SetParent(transform, false);
+            }
             LiveFeedbackRef = fbGo.AddComponent<LiveFeedback>();
 
             var audioGo = new GameObject("OfficeAudio");
@@ -271,7 +300,7 @@ namespace SaaSGame.UI
         public override void PausePage()
         {
             base.PausePage();
-            Btn("SaveSlots", Tx("Kaydet / Yükle", "Save / Load"), OpenSlots, 435, 367, 300, 46);
+            Btn("SaveSlots", Tx("Kaydet / Yükle", "Save / Load"), OpenSlots, 68, 541, 345, 46);
             if (DisplayPrefsGuideVisible && Sim.GuideMode == "hidden")
                 Btn("GuideRestore", Tx("Şirket rehberini göster", "Show company guide"), () => OfficeHudRef.GuidePreference(this, "expanded"), 435, 308, 300, 46);
         }
@@ -1680,6 +1709,7 @@ namespace SaaSGame.UI
 
         public override void Render()
         {
+            if (Stage != "create" && CreationCam != null) CreationCam.enabled = false;
             if (!FeedbackLoading && !InitializingProfile && PlayingSession && Stage != "title" && Stage != "create")
                 CompanyMilestones.Advance(Sim.State);
             if (Sim.Phase <= 9) OfficeClock.Ensure(Sim.State);
@@ -1725,6 +1755,7 @@ namespace SaaSGame.UI
         {
             if (Sim.Phase <= 8) OfficeHudRef.Top(this);
             if (!Building) OfficeHudRef.Dock(this);
+            else DrawBuildBar();
             OfficeHudRef.Alerts(this);
             if (OfficeHudRef.NotificationsOpened) { OfficeHudRef.DrawDrawer(this); return; }
             if (Building && StyleOpen) StylePanel.Draw(this);
@@ -1734,6 +1765,55 @@ namespace SaaSGame.UI
                 if (kind == "rack" || kind == "ac") PhysicalPlantUi.Draw(this, SelectedItem);
             }
             if (!Building && ConfirmAction == "" && Quick.Active()) Quick.Draw(this);
+        }
+
+        private void DrawBuildBar()
+        {
+            var bar = MenuStyle071.Surface(Paper, 18, 540, 1244, 164, MenuStyle071.GlassSheet);
+            bar.name = "BuildToolbar";
+
+            string[] cats =
+            {
+                Tx("İstasyonlar", "Stations"),
+                Tx("Parçalar", "Parts"),
+                Tx("Odalar & sunucu", "Rooms & server"),
+                Tx("Ofis & dekor", "Office & decor"),
+                Tx("Seç & düzenle", "Select & edit"),
+            };
+            int cx = 12;
+            for (int i = 0; i < cats.Length; i++)
+            {
+                int idx = i;
+                int cw = i == 2 ? 156 : (i == 3 ? 148 : 138);
+                Btn($"BuildCat{i}", cats[i], () => { BuildCategory = idx; Refresh(); }, cx, 10, cw, 34, BuildCategory == i, bar);
+                cx += cw + 8;
+            }
+            Btn("StyleBtn", Tx("Stil", "Style"), () => { StyleOpen = !StyleOpen; Refresh(); }, 956, 10, 118, 34, StyleOpen, bar);
+            Btn("ExitBuild", Tx("İnşadan çık [B]", "Exit build [B]"), ToggleBuild, 1084, 10, 148, 34, false, bar);
+
+            (string id, string label)[] tools = BuildCategory switch
+            {
+                1 => new[] { ("desk", Tx("Masa $105", "Desk $105")), ("pc", Tx("PC $70", "PC $70")), ("chair", Tx("Koltuk $55", "Chair $55")), ("lamp", Tx("Lamba $35", "Lamp $35")) },
+                2 => new[] { ("rack", Tx("Rack $420", "Rack $420")), ("ac", Tx("Klima $260", "AC $260")), ("wall", Tx("Duvar", "Wall")), ("server_room", Tx("Sunucu odası", "Server room")) },
+                3 => new[] { ("plant", Tx("Bitki $45", "Plant $45")), ("coffee", Tx("Kahve $120", "Coffee $120")), ("sofa", Tx("Kanepe $180", "Sofa $180")), ("meeting", Tx("Toplantı $240", "Meeting $240")) },
+                4 => new[] { ("select", Tx("Seç", "Select")), ("move", Tx("Taşı", "Move")), ("bulldoze", Tx("Kaldır", "Bulldoze")) },
+                _ => new[] { ("station", Tx("İstasyon $175", "Station $175")), ("desk", Tx("Masa $105", "Desk $105")), ("pc", Tx("PC $70", "PC $70")) },
+            };
+
+            int tx = 12;
+            for (int i = 0; i < tools.Length; i++)
+            {
+                var tid = tools[i].id;
+                Btn($"Tool_{tid}", tools[i].label, () => ChooseTool(tid), tx, 56, 152, 46, Tool == tid, bar);
+                tx += 160;
+            }
+            Btn("RotateTool", Tx("Döndür [R]", "Rotate [R]"), RotatePlacement, 856, 58, 120, 42, false, bar);
+            Btn("CancelTool", Tx("İptal", "Cancel"), () => ClearDesign(true), 984, 58, 110, 42, false, bar);
+            Btn("ConfirmTool", Tx("Onayla", "Confirm"), ConfirmLayout, 1102, 58, 130, 42, Candidate.Count > 0, bar);
+
+            Put(Tx("Sol tık: Yerleştir · R: Döndür · Sağ tık / Sürükle: Kaydır · Tekerlek: Yakınlaştır",
+                "Left click: Place · R: Rotate · Right click / Drag: Pan · Wheel: Zoom"),
+                14, 124, 900, 26, 13, MenuStyle071.Muted, bar);
         }
 
         public void UpdateStudioContext(string reason = "?")
