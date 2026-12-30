@@ -248,7 +248,7 @@ namespace SaaSGame.Office
             PbrBox(new Vector3(8f, YMeadowTop - 0.25f, 9f), new Vector3(240f, 0.50f, 240f), grassMat, "outside", ShadowCastingMode.Off);
 
             // Empty-lot ground
-            var outerMeadowMat = NodeHelpers.CreateStandardMaterial(Hex("#59754D"), 0f, 0.04f);
+            var outerMeadowMat = NodeHelpers.CreateStandardMaterial(Hex("#6F8E5B"), 0f, 0.04f);
             PbrBox(new Vector3(8f, -0.032f - 0.12f, 9f), new Vector3(240f, 0.24f, 240f), outerMeadowMat, "empty_lot_ground", ShadowCastingMode.Off);
             var elRect = StudioLayout.Bounds();
             var elMin = StudioLayout.Ground(new System.Numerics.Vector2(elRect.Position.X, elRect.Position.Y));
@@ -257,7 +257,9 @@ namespace SaaSGame.Office
             var elCz = (elMin.Z + elMax.Z) * 0.5f;
             var elW = elMax.X - elMin.X;
             var elD = elMax.Z - elMin.Z;
-            PbrBox(new Vector3(elCx, -0.008f - 0.012f, elCz), new Vector3(elW, 0.024f, elD), grassMat, "empty_lot_ground", ShadowCastingMode.Off);
+            var lotGrassMat = new Material(grassMat);
+            lotGrassMat.mainTextureScale = new Vector2(Mathf.Max(2f, elW * 0.45f), Mathf.Max(2f, elD * 0.45f));
+            PbrBox(new Vector3(elCx, -0.008f - 0.012f, elCz), new Vector3(elW, 0.024f, elD), lotGrassMat, "empty_lot_ground", ShadowCastingMode.Off);
 
             var lotBorderMat = NodeHelpers.CreateStandardMaterial(Hex("#E6E1D3"), 0f, 0.10f);
             var lotPostMat = NodeHelpers.CreateStandardMaterial(Hex("#D8D2C5"), 0f, 0.12f);

@@ -56,6 +56,10 @@ public static class CaptureUnityScreens
         menu.BeginOffice(profile, "turnaround", false);
         Capture(menuCanvas, menu.IsoCamera, "08_turnaround.png");
 
+        menu.Nav("title");
+        menu.BeginOffice(profile, "garage", true);
+        Capture(menuCanvas, menu.IsoCamera, "09_empty_lot.png");
+
         Debug.Log("[CAPTURE_OK] All 8 screenshots saved to " + OutDir);
     }
 

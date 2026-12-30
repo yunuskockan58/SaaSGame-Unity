@@ -1738,7 +1738,21 @@ namespace SaaSGame.UI
             if (StudioSet == null) return;
             StudioSet.gameObject.SetActive(Stage != "title" && Stage != "slots" && Stage != "settings" && Stage != "create");
             var d = Data();
-            var key = $"{d.GetDict("items").Count}:{d.GetDict("rooms").Count}:{d.GetDict("walls").Count}:{d.GetDict("floors").Count}:{d.GetBool("empty_lot", false)}:{Walk}:{Unified()}:{SelectedItem}:{SelectedRoom}";
+            var isEmptyLot = (Stage == "play" || Stage == "pause" || Stage == "company") && d.GetBool("empty_lot", false);
+            if (Courtyard != null) Courtyard.SyncEmptyLot(isEmptyLot);
+            var showStarter = !isEmptyLot;
+            if (StarterProps != null)
+                foreach (var go in StarterProps) if (go != null) go.SetActive(showStarter);
+            if (DeskGeometry != null)
+                foreach (var go in DeskGeometry) if (go != null) go.SetActive(showStarter);
+            if (RackGeometry != null)
+                foreach (var go in RackGeometry) if (go != null) go.SetActive(showStarter);
+            if (OfficeChair != null) OfficeChair.SetActive(showStarter);
+            if (GearScene != null) GearScene.gameObject.SetActive(showStarter);
+            if (DeskAccent != null) DeskAccent.enabled = showStarter;
+            if (RackAccent != null) RackAccent.enabled = showStarter;
+
+            var key = $"{d.GetDict("items").Count}:{d.GetDict("rooms").Count}:{d.GetDict("walls").Count}:{d.GetDict("floors").Count}:{isEmptyLot}:{Walk}:{Unified()}:{SelectedItem}:{SelectedRoom}";
             if (key != SiteKey)
             {
                 SiteKey = key;
