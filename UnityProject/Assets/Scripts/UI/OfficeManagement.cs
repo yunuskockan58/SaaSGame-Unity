@@ -781,13 +781,28 @@ namespace SaaSGame.UI
             var (_, _, actions) = sc.OfficeHudRef.Decisions(sc);
             if (actions.Count == 0 && s.Phase == 0)
             {
-                var card = Box(p, "StarterJobCard", 28, 108, 884, 128, Card, ObsHairline);
-                BoardLine(sc, card, "StarterJobTag", sc.Tx("İLK SÖZLEŞME  ·  GÜN 1", "FIRST CONTRACT  ·  DAY 1"), 18, 12, 360, 22, 12, MenuStyle071.Lime);
-                BoardLine(sc, card, "StarterJobTitle", sc.Tx("Kurumsal Web Paneli — İlk Müşteri", "Enterprise Web Dashboard — First Client"), 18, 38, 520, 30, 20, MenuStyle071.Ink);
-                BoardLine(sc, card, "StarterJobMeta", sc.Tx("Gelir: $900   ·   Süre: 8 saat   ·   İlk faturanı kesmek için işi kabul et.", "Payout: $900   ·   Duration: 8 hours   ·   Accept to start your first invoice."), 18, 76, 620, 26, 14, MenuStyle071.Muted);
-                var accept = sc.Btn("AcceptFirstJob", sc.Tx("İşi al  ·  $900", "Accept job  ·  $900"), () => { sc.Order("client"); sc.Nav("play"); }, 696, 22, 168, 42, true, card);
-                accept.interactable = ready;
-                sc.Btn("OpenBuildFromJobs", sc.Tx("İnşa modu  [B]", "Build mode  [B]"), () => { sc.Nav("play"); sc.ToggleBuild(); }, 696, 72, 168, 36, false, card);
+                BoardLine(sc, p, "StarterSub", sc.Tx("Müşteri teklifleri  /  Ödeme teslimatta yapılır.", "Client offers  /  Paid on delivery."), 28, 72, 620, 24, 15, MenuStyle071.Muted);
+                var offers = new[]
+                {
+                    (name: sc.Tx("Mahalle sitesi", "Neighborhood site"), fee: 480, hours: 3, cancel: 96, due: sc.Tx("Teslim: 4 Ocak 2027 18:00 · Gecikme: −5 güven", "Due: Jan 4, 2027 18:00 · Late: −5 trust"), job: "client"),
+                    (name: sc.Tx("Klinik randevu uygulaması", "Clinic booking app"), fee: 720, hours: 4, cancel: 144, due: sc.Tx("Teslim: 5 Ocak 2027 18:00 · Gecikme: −5 güven", "Due: Jan 5, 2027 18:00 · Late: −5 trust"), job: "custom"),
+                };
+                for (int i = 0; i < offers.Length; i++)
+                {
+                    var o = offers[i];
+                    var card = Box(p, $"StarterOffer{i}", 28 + i * 448, 114, 424, 210, Card, ObsHairline);
+                    BoardLine(sc, card, $"OfferTitle{i}", o.name, 20, 18, 384, 30, 21, MenuStyle071.Ink);
+                    BoardLine(sc, card, $"OfferFee{i}", $"${o.fee}", 20, 58, 120, 38, 28, MenuStyle071.Lime);
+                    BoardLine(sc, card, $"OfferHours{i}", string.Format(sc.Tx("{0} saat çalışma", "{0} h work"), o.hours), 160, 68, 220, 24, 15, Sea);
+                    BoardLine(sc, card, $"OfferCancel{i}", string.Format(sc.Tx("İptal bedeli  ${0}", "Cancel fee  ${0}"), o.cancel), 20, 106, 360, 22, 13, MenuStyle071.Muted);
+                    BoardLine(sc, card, $"OfferDue{i}", o.due, 20, 128, 384, 22, 13, MenuStyle071.Gold);
+                    var accept = sc.Btn($"AcceptOffer{i}", sc.Tx("İşi al", "Accept job"), () => { sc.Order(o.job); sc.Nav("play"); }, 20, 158, 384, 38, ready && i == 0, card);
+                    accept.interactable = ready;
+                }
+                BoardLine(sc, p, "CancelNote", sc.Tx("İptal bedeli karşılanamazsa kalan nakit ve 5 güven puanı kesilir.", "If the cancel fee cannot be covered, remaining cash and 5 trust are deducted."), 28, 342, 760, 24, 13, MenuStyle071.Muted);
+                if (!ready)
+                    BoardLine(sc, p, "NeedDeskNote", sc.Tx("Kurucu için boş bir istasyon gerekiyor.", "The founder needs a free workstation."), 28, 398, 460, 28, 16, MenuStyle071.Gold);
+                sc.Btn("GoToShop", sc.Tx("Mağazaya git", "Go to shop"), () => SwitchTab(sc, 2), 520, 390, 280, 44, true, p);
                 return;
             }
             for (var i = 0; i < actions.Count; i++)

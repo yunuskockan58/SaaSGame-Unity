@@ -80,6 +80,50 @@ namespace SaaSGame.UI
         private static readonly Color CardSelected = Hex("#D3DFEC");
 
         private static readonly Dictionary<string, Texture2D> FadeCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+        private static Sprite _roundedSprite;
+
+        public static Sprite GetRoundedSprite()
+        {
+            if (_roundedSprite != null) return _roundedSprite;
+            const int size = 32;
+            const int r = 8;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var px = new Color32[size * size];
+            var white = new Color32(255, 255, 255, 255);
+            var clear = new Color32(255, 255, 255, 0);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int dx = x < r ? r - x : (x >= size - r ? x - (size - r - 1) : 0);
+                    int dy = y < r ? r - y : (y >= size - r ? y - (size - r - 1) : 0);
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dx == 0 || dy == 0 || dist <= r)
+                        px[y * size + x] = white;
+                    else if (dist <= r + 1f)
+                        px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt((r + 1f - dist) * 255f));
+                    else
+                        px[y * size + x] = clear;
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _roundedSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
+            _roundedSprite.hideFlags = HideFlags.HideAndDontSave;
+            return _roundedSprite;
+        }
+
+        private static void ApplyRounded(Image img)
+        {
+            if (img == null) return;
+            img.sprite = GetRoundedSprite();
+            img.type = Image.Type.Sliced;
+        }
 
         /// <summary>Top-left anchored placement helper matching the 1280x720 coordinate system.</summary>
         public static void Place(RectTransform rt, float x, float y, float w, float h)
@@ -104,6 +148,7 @@ namespace SaaSGame.UI
         public static RectTransform Surface(Transform parent, float x, float y, float w, float h, Color? c = null)
         {
             var rt = UiHelpers.CreatePanel("Surface", parent, c ?? SurfaceColor);
+            ApplyRounded(rt.GetComponent<Image>());
             var outline = rt.gameObject.AddComponent<Outline>();
             outline.effectColor = Border;
             outline.effectDistance = new Vector2(1f, -1f);
@@ -345,7 +390,11 @@ namespace SaaSGame.UI
             bool bottomLip)
         {
             var img = b.GetComponent<Image>();
-            if (img != null) img.color = Color.white;
+            if (img != null)
+            {
+                img.color = Color.white;
+                ApplyRounded(img);
+            }
             var cb = b.colors;
             cb.normalColor = normal;
             cb.highlightedColor = hover;

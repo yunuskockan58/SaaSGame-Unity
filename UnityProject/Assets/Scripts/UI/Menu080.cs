@@ -283,7 +283,19 @@ namespace SaaSGame.UI
                     Nav("create");
                     return;
                 }
-                if (Person != null) Person.transform.position = new Vector3(0f, 0f, 1.95f);
+                if (Person != null)
+                {
+                    if (emptyLot && scenarioId == "garage")
+                    {
+                        var r = StudioLayout.Bounds();
+                        var c = StudioLayout.Ground(new System.Numerics.Vector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
+                        Person.transform.position = new Vector3(c.X, 0f, c.Z);
+                    }
+                    else
+                    {
+                        Person.transform.position = new Vector3(0f, 0f, 1.95f);
+                    }
+                }
             }
             ClearDesign(true);
             Nav("play");
@@ -300,7 +312,7 @@ namespace SaaSGame.UI
         public override void PausePage()
         {
             base.PausePage();
-            Btn("SaveSlots", Tx("Kaydet / Yükle", "Save / Load"), OpenSlots, 68, 541, 345, 46);
+            Btn("SaveSlots", Tx("Kaydet / Yükle", "Save / Load"), OpenSlots, 435, 367, 300, 46);
             if (DisplayPrefsGuideVisible && Sim.GuideMode == "hidden")
                 Btn("GuideRestore", Tx("Şirket rehberini göster", "Show company guide"), () => OfficeHudRef.GuidePreference(this, "expanded"), 435, 308, 300, 46);
         }
@@ -459,6 +471,16 @@ namespace SaaSGame.UI
                 && d.GetList("room").Count == 0 && Person != null && Person.transform.position.z < 3.0f)
             {
                 Orbit.ConfigureIso(IsoCamera, new Vector3(0f, 0.25f, 0.40f), 10.5f, 45f, 36f);
+                SetActiveCamera(IsoCamera);
+                if (Courtyard != null && Courtyard.BackScreen != null)
+                    Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
+                return;
+            }
+            if (d.GetBool("empty_lot", false))
+            {
+                var r = StudioLayout.Bounds();
+                var c = StudioLayout.Ground(new System.Numerics.Vector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
+                Orbit.ConfigureIso(IsoCamera, new Vector3(c.X, 0.0f, c.Z), Building ? 10.5f : 9.8f, 45f, 36f);
                 SetActiveCamera(IsoCamera);
                 if (Courtyard != null && Courtyard.BackScreen != null)
                     Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
@@ -1783,51 +1805,58 @@ namespace SaaSGame.UI
 
         private void DrawBuildBar()
         {
-            var bar = MenuStyle071.Surface(Paper, 18, 540, 1244, 164, MenuStyle071.GlassSheet);
+            var bar = MenuStyle071.Surface(Paper, 18, 566, 1244, 138, MenuStyle071.GlassSheet);
             bar.name = "BuildToolbar";
 
-            string[] cats =
-            {
-                Tx("İstasyonlar", "Stations"),
-                Tx("Parçalar", "Parts"),
-                Tx("Odalar & sunucu", "Rooms & server"),
-                Tx("Ofis & dekor", "Office & decor"),
-                Tx("Seç & düzenle", "Select & edit"),
-            };
-            int cx = 12;
-            for (int i = 0; i < cats.Length; i++)
-            {
-                int idx = i;
-                int cw = i == 2 ? 156 : (i == 3 ? 148 : 138);
-                Btn($"BuildCat{i}", cats[i], () => { BuildCategory = idx; Refresh(); }, cx, 10, cw, 34, BuildCategory == i, bar);
-                cx += cw + 8;
-            }
-            Btn("StyleBtn", Tx("Stil", "Style"), () => { StyleOpen = !StyleOpen; Refresh(); }, 956, 10, 118, 34, StyleOpen, bar);
-            Btn("ExitBuild", Tx("İnşadan çık [B]", "Exit build [B]"), ToggleBuild, 1084, 10, 148, 34, false, bar);
-
+            // Top row: contextual tools matching Godot 04_build_empty_lot.png
             (string id, string label)[] tools = BuildCategory switch
             {
-                1 => new[] { ("desk", Tx("Masa $105", "Desk $105")), ("pc", Tx("PC $70", "PC $70")), ("chair", Tx("Koltuk $55", "Chair $55")), ("lamp", Tx("Lamba $35", "Lamp $35")) },
-                2 => new[] { ("rack", Tx("Rack $420", "Rack $420")), ("ac", Tx("Klima $260", "AC $260")), ("wall", Tx("Duvar", "Wall")), ("server_room", Tx("Sunucu odası", "Server room")) },
-                3 => new[] { ("plant", Tx("Bitki $45", "Plant $45")), ("coffee", Tx("Kahve $120", "Coffee $120")), ("sofa", Tx("Kanepe $180", "Sofa $180")), ("meeting", Tx("Toplantı $240", "Meeting $240")) },
-                4 => new[] { ("select", Tx("Seç", "Select")), ("move", Tx("Taşı", "Move")), ("bulldoze", Tx("Kaldır", "Bulldoze")) },
-                _ => new[] { ("station", Tx("İstasyon $175", "Station $175")), ("desk", Tx("Masa $105", "Desk $105")), ("pc", Tx("PC $70", "PC $70")) },
+                1 => new[] { ("station", Tx("İstasyon $175", "Station $175")), ("desk", Tx("Masa $105", "Desk $105")), ("pc", Tx("PC $70", "PC $70")), ("chair", Tx("Koltuk $55", "Chair $55")), ("lamp", Tx("Lamba $35", "Lamp $35")) },
+                2 => new[] { ("rack", Tx("Rack $420", "Rack $420")), ("ac", Tx("Klima $260", "AC $260")), ("coffee", Tx("Kahve $120", "Coffee $120")), ("plant", Tx("Bitki $45", "Plant $45")), ("sofa", Tx("Kanepe $180", "Sofa $180")) },
+                3 => new[] { ("select", Tx("Seç", "Select")), ("move", Tx("Taşı", "Move")), ("style", Tx("Stil", "Style")) },
+                4 => new[] { ("bulldoze", Tx("Sil", "Bulldoze")), ("undo", Tx("Geri Al", "Undo")) },
+                _ => new[] { ("room", Tx("Oda Çiz", "Draw Room")), ("wall", Tx("Duvar", "Wall")), ("door", Tx("Kapı", "Door")), ("window", Tx("Pencere", "Window")), ("floor", Tx("Zemin", "Floor")) },
             };
 
-            int tx = 12;
+            int tx = 14;
+            int toolW = tools.Length >= 5 ? 172 : 190;
             for (int i = 0; i < tools.Length; i++)
             {
                 var tid = tools[i].id;
-                Btn($"Tool_{tid}", tools[i].label, () => ChooseTool(tid), tx, 56, 152, 46, Tool == tid, bar);
-                tx += 160;
+                Btn($"Tool_{tid}", tools[i].label, () =>
+                {
+                    if (tid == "style") { StyleOpen = !StyleOpen; Refresh(); }
+                    else if (tid == "undo") { UndoBuild(); }
+                    else ChooseTool(tid);
+                }, tx, 12, toolW, 40, tid == "style" ? StyleOpen : Tool == tid, bar);
+                tx += toolW + 8;
             }
-            Btn("RotateTool", Tx("Döndür [R]", "Rotate [R]"), RotatePlacement, 856, 58, 120, 42, false, bar);
-            Btn("CancelTool", Tx("İptal", "Cancel"), () => ClearDesign(true), 984, 58, 110, 42, false, bar);
-            Btn("ConfirmTool", Tx("Onayla", "Confirm"), ConfirmLayout, 1102, 58, 130, 42, Candidate.Count > 0, bar);
+            Btn("RotateTool", Tx("↻ R", "↻ R"), RotatePlacement, 922, 12, 82, 40, false, bar);
+            Btn("CancelTool", Tx("İptal", "Cancel"), () => ClearDesign(true), 1012, 12, 102, 40, false, bar);
+            Btn("ConfirmTool", Tx("Onayla", "Confirm"), ConfirmLayout, 1122, 12, 108, 40, Candidate.Count > 0, bar);
 
-            Put(Tx("Sol tık: Yerleştir · R: Döndür · Sağ tık / Sürükle: Kaydır · Tekerlek: Yakınlaştır",
-                "Left click: Place · R: Rotate · Right click / Drag: Pan · Wheel: Zoom"),
-                14, 124, 900, 26, 13, MenuStyle071.Muted, bar);
+            // Bottom row: exact Godot 5 categories + Exit [B]
+            string[] cats =
+            {
+                Tx("Yapı", "Build"),
+                Tx("İstasyon", "Station"),
+                Tx("Ekipman", "Equipment"),
+                Tx("Araçlar", "Tools"),
+                Tx("Sil", "Remove"),
+            };
+            int cx = 14;
+            for (int i = 0; i < cats.Length; i++)
+            {
+                int idx = i;
+                Btn($"BuildCat{i}", cats[i], () => { BuildCategory = idx; Refresh(); }, cx, 60, 146, 38, BuildCategory == i, bar);
+                cx += 154;
+            }
+            Btn("StyleBtn", Tx("Stil", "Style"), () => { StyleOpen = !StyleOpen; Refresh(); }, 942, 60, 124, 38, StyleOpen, bar);
+            Btn("ExitBuild", Tx("Çık [B]", "Exit [B]"), ToggleBuild, 1076, 60, 154, 38, false, bar);
+
+            Put(Tx("1. Zemin Döşe  →  2. Duvar & Kapı Kur  →  3. Masa Koy   |   Sağ tık / Sürükle: Kaydır · Tekerlek: Yakınlaştır",
+                "1. Lay Floor  →  2. Build Walls & Door  →  3. Place Desk   |   Right click / Drag: Pan · Wheel: Zoom"),
+                14, 106, 1100, 24, 13, MenuStyle071.Muted, bar);
         }
 
         public void UpdateStudioContext(string reason = "?")

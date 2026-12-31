@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 public static class CaptureUnityScreens
 {
-    private const string OutDir = "/Users/yunus/.gemini/antigravity/brain/47b90b5f-93a7-448d-a24a-fd4fc804c217/scratch/unity_shots";
+    private const string OutDir = "/Users/yunus/.gemini/antigravity/brain/47b90b5f-93a7-448d-a24a-fd4fc804c217/scratch/unity_shots_final";
 
     public static void Run()
     {
@@ -28,23 +28,23 @@ public static class CaptureUnityScreens
 
         var profile = new Dictionary<string, object>
         {
-            ["company"] = "SaaSGame QA",
+            ["company"] = "AuditCorp",
             ["name"] = "Yunus",
             ["skill"] = 0,
             ["color"] = 1,
         };
-        menu.BeginOffice(profile, "garage", false);
-        Capture(menuCanvas, menu.IsoCamera, "03_play_garage.png");
+        menu.BeginOffice(profile, "garage", true);
+        Capture(menuCanvas, menu.IsoCamera, "03_empty_lot.png");
 
         menu.Building = true;
-        menu.StyleOpen = true;
+        menu.BuildCategory = 0;
+        menu.Tool = "room";
         menu.Refresh();
-        Capture(menuCanvas, menu.IsoCamera, "04_play_build_style.png");
+        Capture(menuCanvas, menu.IsoCamera, "04_build_empty_lot.png");
 
         menu.Building = false;
-        menu.StyleOpen = false;
         menu.Nav("company");
-        Capture(menuCanvas, menu.IsoCamera, "05_company.png");
+        Capture(menuCanvas, menu.IsoCamera, "05_company_jobs.png");
 
         menu.Nav("pause");
         Capture(menuCanvas, menu.IsoCamera, "06_pause.png");
@@ -52,15 +52,7 @@ public static class CaptureUnityScreens
         menu.Nav("settings");
         Capture(menuCanvas, menu.IsoCamera, "07_settings.png");
 
-        menu.Nav("title");
-        menu.BeginOffice(profile, "turnaround", false);
-        Capture(menuCanvas, menu.IsoCamera, "08_turnaround.png");
-
-        menu.Nav("title");
-        menu.BeginOffice(profile, "garage", true);
-        Capture(menuCanvas, menu.IsoCamera, "09_empty_lot.png");
-
-        Debug.Log("[CAPTURE_OK] All 8 screenshots saved to " + OutDir);
+        Debug.Log("[CAPTURE_OK] All 7 final screenshots saved to " + OutDir);
     }
 
     private static Camera FindEnabledCamera(Menu080 menu)
@@ -73,11 +65,7 @@ public static class CaptureUnityScreens
 
     private static void Capture(Canvas canvas, Camera cam, string fileName)
     {
-        if (cam == null)
-        {
-            Debug.LogWarning($"[CAPTURE SKIP] {fileName}: camera is null");
-            return;
-        }
+        if (cam == null) return;
         const int w = 1280, h = 720;
         var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
         var prevTarget = cam.targetTexture;

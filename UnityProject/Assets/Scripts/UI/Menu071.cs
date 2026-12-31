@@ -61,9 +61,11 @@ namespace SaaSGame.UI
             camGo.transform.SetParent(transform, false);
             StageCam = camGo.AddComponent<Camera>();
             StageCam.orthographic = true;
-            StageCam.orthographicSize = 3.35f;
-            var target = new Vector3(-1.76f, 0.67f, 1.36f);
-            StageCam.transform.position = target + new Vector3(7.9f, 6.3f, 9.8f);
+            StageCam.orthographicSize = 3.05f;
+            StageCam.backgroundColor = MenuStyle071.Hex("#b7cbca");
+            StageCam.clearFlags = CameraClearFlags.SolidColor;
+            var target = new Vector3(-1.35f, 0.72f, -1.15f);
+            StageCam.transform.position = target + new Vector3(6.2f, 4.9f, 7.6f);
             StageCam.transform.LookAt(target);
             SetActiveCamera(StageCam);
             TitlePose(true);
@@ -368,7 +370,7 @@ namespace SaaSGame.UI
             Btn("Quit", Tx("Çıkış", "Quit"), () => ConfirmAsk("quit"), 247, 430, 169);
             Put(saved ? Tx("Kayıt bulundu", "Saved shift available") : Tx("Bu profilde henüz kayıt yok.", "No saved shift in this profile yet."), 73, 490, 410, 27, 15, MenuStyle071.Muted);
             Put("01   /   " + Tx("KURUCU OFİSİ", "FOUNDER OFFICE"), 72, 642, 440, 28, 15, MenuStyle071.Gold);
-            Put(Tx("YEREL", "LOCAL") + "   /   0.7.1", 1057, 642, 180, 28, 15, MenuStyle071.Ink);
+            Put(Tx("YEREL", "LOCAL") + "   /   0.15.0", 1057, 642, 180, 28, 15, MenuStyle071.Ink);
         }
 
         public virtual void Hud()
