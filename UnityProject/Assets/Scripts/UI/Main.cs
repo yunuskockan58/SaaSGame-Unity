@@ -326,6 +326,7 @@ namespace SaaSGame.UI
             IsoCamera.transform.localPosition = new Vector3(8.8f, 6.8f, 9.8f);
             IsoCamera.transform.LookAt(new Vector3(1.7f, 0.53f, -0.10f));
             isoGo.tag = "MainCamera";
+            isoGo.AddComponent<AudioListener>();
 
             var povGo = new GameObject("PovCamera");
             povGo.transform.SetParent(transform, false);

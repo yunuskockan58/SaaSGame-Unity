@@ -724,7 +724,7 @@ namespace SaaSGame.UI
                     if (Input.GetKeyDown(KeyCode.Alpha3)) { SetSpeed(4); return; }
                     if (Input.GetKeyDown(KeyCode.Alpha4)) { SetSpeed(8); return; }
                 }
-                if (!Walk && Orbit.Handle(IsoCamera, Data())) return;
+                var orbitConsumed = !Walk && Orbit.Handle(IsoCamera, Data());
                 if (Input.GetKeyDown(KeyCode.B)) { ToggleBuild(); return; }
                 var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 if (Input.GetKeyDown(KeyCode.Z) && ctrl && Building) { UndoBuild(); return; }
@@ -738,7 +738,7 @@ namespace SaaSGame.UI
                 var overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
                 if (!Building && !Walk && !overUi)
                 {
-                    if (Input.GetMouseButtonUp(1))
+                    if (!orbitConsumed && Input.GetMouseButtonUp(1))
                     {
                         var hit = PlaneHit(Input.mousePosition);
                         if (IsFinite(hit)) WalkToPoint(hit, true);
@@ -761,7 +761,7 @@ namespace SaaSGame.UI
                         }
                     }
                 }
-                else if (Building && !Walk)
+                else if (Building && !Walk && !orbitConsumed)
                 {
                     HandleBuildPointer(overUi);
                 }
@@ -1330,20 +1330,31 @@ namespace SaaSGame.UI
             if (Walk || Building || SceneWork || Working || Stage != "play" || ConfirmAction != "" || Person == null) return false;
             if (!IsFinite(target)) { NotifyOffice(Tx("Bu noktaya yürünemiyor", "Cannot walk to this spot")); return false; }
             var flat = new Vector3(target.x, 0f, target.z);
+            var d = Data();
+            if (d.GetBool("empty_lot", false))
+            {
+                var r = StudioLayout.EMPTY_LOT_RECT;
+                var lo = StudioLayout.Ground(new System.Numerics.Vector2(r.Position.X, r.Position.Y));
+                var hi = StudioLayout.Ground(new System.Numerics.Vector2(r.End.X, r.End.Y));
+                flat.x = Mathf.Clamp(flat.x, lo.X + 0.35f, hi.X - 0.35f);
+                flat.z = Mathf.Clamp(flat.z, lo.Z + 0.35f, hi.Z - 0.35f);
+            }
             var extra = Annex != null && Annex.activeSelf;
             var pathSys = snap
-                ? StudioNavigation.ClickWalkPath(Data(), ToSys(Person.transform.position), ToSys(flat), extra, 1.25f)
-                : StudioNavigation.InteractionPath(Data(), ToSys(Person.transform.position), ToSys(flat), extra);
+                ? StudioNavigation.ClickWalkPath(d, ToSys(Person.transform.position), ToSys(flat), extra, 1.25f)
+                : StudioNavigation.InteractionPath(d, ToSys(Person.transform.position), ToSys(flat), extra);
             if (pathSys.Count == 0)
             {
                 CancelWalk();
                 if (FounderAnimator != null) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
                 StudioNote = Tx("Bu noktaya yürünemiyor", "Cannot walk to this spot");
                 NotifyOffice(StudioNote);
+                Debug.Log($"[SaaSGame] WalkToPoint target={flat} route=0");
                 return false;
             }
             var unityPath = pathSys.Select(ToUnity).ToList();
             Go(unityPath[unityPath.Count - 1], null, "", false, unityPath);
+            Debug.Log($"[SaaSGame] WalkToPoint target={flat} route={Route.Count}");
             return Route.Count > 0;
         }
 
