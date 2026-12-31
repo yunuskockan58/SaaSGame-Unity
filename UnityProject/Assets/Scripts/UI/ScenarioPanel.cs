@@ -70,7 +70,7 @@ namespace SaaSGame.UI
                 var row = rows[i];
                 var tile = MenuStyle071.Surface(p, 18, y + i * 49, 479, 42, row.Met ? Hex("#CBE3D4") : Hex("#CDD7E3"));
                 Color ink = row.Met ? Hex("#14532D") : Hex("#78350F");
-                Line(sc, tile, $"{tag}Goal{i}", (row.Met ? "✓  " : "○  ") + row.Label, 12, 5, 263, 31, 16, MenuStyle071.Ink);
+                Line(sc, tile, $"{tag}Goal{i}", (row.Met ? "√  " : "○  ") + row.Label, 12, 5, 263, 31, 16, MenuStyle071.Ink);
                 var val = Line(sc, tile, $"{tag}Value{i}", row.Value, 277, 5, 188, 31, 17, ink);
                 if (val != null) val.alignment = TextAlignmentOptions.Right;
             }

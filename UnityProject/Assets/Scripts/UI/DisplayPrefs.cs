@@ -30,6 +30,19 @@ namespace SaaSGame.UI
             BindAudioHooks();
         }
 
+        /// <summary>Saves live next to display.cfg in the per-user data folder (Godot's user://), never in the working directory.</summary>
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void BindSaveRoot()
+        {
+            SaaSGame.Core.Sim.ChapterSave.SaveRoot = Application.persistentDataPath;
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void BindAudioHooks()
         {

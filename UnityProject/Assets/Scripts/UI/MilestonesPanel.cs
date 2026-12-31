@@ -36,39 +36,16 @@ namespace SaaSGame.UI
             if (level.GetBool("earned", false))
             {
                 int day = level.GetInt("day", 1);
-                return string.Format(DisplayText.L("Kazanıldı · Gün {0} · {1}"), day, DateStr(day));
+                return string.Format(DisplayText.L("Kazanıldı · Gün %d · %s").Replace("%d", "{0}").Replace("%s", "{1}"), day, DateStr(day));
             }
             return level.GetString("id", "") == nextId ? DisplayText.L("Sıradaki hedef") : DisplayText.L("Kilitli · Önizleme");
         }
 
         private static RectTransform MakeScrollList(Transform parent, string name, float x, float y, float w, float h, float spacing)
         {
-            var scrollGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(parent, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), x, y, w, h);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = spacing;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            return contentRt;
+            var sr = UiHelpers.CreateScrollRect(parent, name, spacing, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), x, y, w, h);
+            return sr.content;
         }
 
         public static void Draw(Menu080 sc, Transform parent, int selected)
@@ -85,7 +62,7 @@ namespace SaaSGame.UI
 
             Line(sc, page, "GrowthTitle", DisplayText.L("Şirket gelişimi"), 26, 11, 883, 46, 30, MenuStyle071.Ink);
             string rank = snap.GetInt("tier", 0) > 0 ? snap.GetString("title", "") : DisplayText.L("Henüz rütbe yok");
-            Line(sc, page, "GrowthRank", string.Format(DisplayText.L("Şu anki rütbe: {0}"), rank), 27, 60, 880, 27, 17, Sea);
+            Line(sc, page, "GrowthRank", string.Format(DisplayText.L("Şu anki rütbe: %s").Replace("%s", "{0}"), rank), 27, 60, 880, 27, 17, Sea);
 
             Dictionary<string, object> detail = null;
             for (int i = 0; i < tiers.Count; i++)
@@ -130,11 +107,12 @@ namespace SaaSGame.UI
             if (ScenarioPanel.Goals(sc, page, selected)) return;
 
             var card = MenuStyle071.Surface(page, 400, 105, 515, 434, PanelBg);
-            Line(sc, card, "GrowthDetailTier", string.Format(DisplayText.L("SEVİYE {0}"), detail.GetInt("tier", 1)), 18, 9, 480, 26, 14, Sea);
+            Line(sc, card, "GrowthDetailTier", string.Format(DisplayText.L("SEVİYE %d").Replace("%d", "{0}"), detail.GetInt("tier", 1)), 18, 9, 480, 26, 14, Sea);
             Line(sc, card, "GrowthDetailTitle", detail.GetString("title", ""), 18, 38, 479, 40, 25, MenuStyle071.Ink);
             var summary = MenuStyle071.Label(card, detail.GetString("summary", ""), 16, MenuStyle071.Muted);
             summary.name = "GrowthDetailSummary";
             summary.textWrappingMode = TextWrappingModes.Normal;
+            summary.overflowMode = TextOverflowModes.Ellipsis;
             MenuStyle071.Place(summary.rectTransform, 18, 83, 479, 58);
 
             bool earned = detail.GetBool("earned", false);
@@ -146,7 +124,7 @@ namespace SaaSGame.UI
             fill.GetComponent<Image>().raycastTarget = false;
             MenuStyle071.Place(fill, 0, 0, 476f * progressVal, 9);
 
-            string stateCaption = earned ? StatusText(detail, nextId) : string.Format(DisplayText.L("Canlı koşullar · {0}%"), Mathf.RoundToInt(progressVal * 100f));
+            string stateCaption = earned ? StatusText(detail, nextId) : string.Format(DisplayText.L("Canlı koşullar · %d%%").Replace("%d%%", "{0}%"), Mathf.RoundToInt(progressVal * 100f));
             Line(sc, card, "GrowthConditionState", stateCaption, 18, 163, 480, 25, 15, Sea);
 
             var rows = MakeScrollList(card, "GrowthRequirements", 18, 202, 479, 160, 7f);
@@ -155,16 +133,18 @@ namespace SaaSGame.UI
             {
                 if (!(reqs[i] is Dictionary<string, object> req)) continue;
                 bool met = req.GetBool("met", false);
-                var line = MenuStyle071.Label(rows, (met ? "✓" : "○") + "   " + req.GetString("text", ""), 16, met ? Sea : MenuStyle071.Ink);
+                var line = MenuStyle071.Label(rows, (met ? "√" : "○") + "   " + req.GetString("text", ""), 16, met ? Sea : MenuStyle071.Ink);
                 line.name = $"GrowthRequirement{i}";
                 line.textWrappingMode = TextWrappingModes.Normal;
+                var csf = line.gameObject.AddComponent<ContentSizeFitter>();
+                csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
 
             string route = detail.GetString("route", "");
             if (route != "goals" && !earned && detail.GetString("id", "") == nextId)
             {
                 string destination = sc.ManagementMenu.MilestoneDestination(sc, route);
-                var action = sc.Btn("GrowthRoute", string.Format(DisplayText.L("{0} ekranını aç"), destination), () => sc.ManagementMenu.OpenMilestoneRoute(sc, route), 18, 376, 478, 42, true, card);
+                var action = sc.Btn("GrowthRoute", string.Format(DisplayText.L("%s ekranını aç").Replace("%s", "{0}"), destination), () => sc.ManagementMenu.OpenMilestoneRoute(sc, route), 18, 376, 478, 42, true, card);
                 var tmp = action.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null) tmp.alignment = TextAlignmentOptions.Center;
             }

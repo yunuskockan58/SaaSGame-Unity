@@ -20,7 +20,9 @@ namespace SaaSGame.Core.Sim
             "net_tier", "gear_enabled", "portfolio", "migration", "week", "sustain", "growth",
             "operator", "site", "rival", "goal"
         };
-        public const string DefaultPath = "chapter";
+        /// <summary>Folder that owns every save file. Unity points this at Application.persistentDataPath (Godot's user://).</summary>
+        public static string SaveRoot = "";
+        public static string DefaultPath => Path.Combine(SaveRoot ?? "", "chapter");
 
         // Hooks for unmigrated modules (wired in Issue #6-#8 / Kapı 2)
         public static Func<object, Dictionary<string, object>, bool> MilestonesValid = (_, _) => true;
@@ -94,6 +96,26 @@ namespace SaaSGame.Core.Sim
             return double.IsFinite(d) && Math.Floor(d) == d;
         }
 
+        private static bool IsWholeInRange(object v, long lo, long hi)
+        {
+            if (!IsWhole(v)) return false;
+            var d = Convert.ToDouble(v);
+            return d >= lo && d <= hi;
+        }
+
+        private static List<object> BookMembers(Dictionary<string, object> books, int period)
+        {
+            if (books == null || !books.TryGetValue(period.ToString(), out var raw) || raw == null) return null;
+            if (raw is List<object> list) return list;
+            if (raw is IEnumerable<Dictionary<string, object>> typed)
+            {
+                var outList = new List<object>();
+                foreach (var item in typed) outList.Add(item);
+                return outList;
+            }
+            return null;
+        }
+
         private static string Sha256Hex(string input)
         {
             using var sha = SHA256.Create();
@@ -120,14 +142,11 @@ namespace SaaSGame.Core.Sim
             {
                 return new Dictionary<string, object>();
             }
-            if (outer == null || !outer.TryGetValue("version", out var vObj) || !IsWhole(vObj)) return new Dictionary<string, object>();
+            if (outer == null || !outer.TryGetValue("version", out var vObj) || !IsWholeInRange(vObj, 1, 19)) return new Dictionary<string, object>();
             var version = Convert.ToInt32(vObj);
-            if (version < 1 || version > 19) return new Dictionary<string, object>();
-            if (!outer.TryGetValue("seq", out var seqObj) || !IsWhole(seqObj)) return new Dictionary<string, object>();
-            var seq = Convert.ToDouble(seqObj);
-            if (seq < 1 || seq > 1000000) return new Dictionary<string, object>();
+            if (!outer.TryGetValue("seq", out var seqObj) || !IsWholeInRange(seqObj, 1, 1000000)) return new Dictionary<string, object>();
             if (outer.GetOrDefault("state") is not Dictionary<string, object> s) return new Dictionary<string, object>();
-            if (!s.TryGetValue("phase", out var phObj) || !IsWhole(phObj)) return new Dictionary<string, object>();
+            if (!s.TryGetValue("phase", out var phObj) || !IsWholeInRange(phObj, 0, 43)) return new Dictionary<string, object>();
             if (verifyManual && !outer.ContainsKey("content_digest")) return new Dictionary<string, object>();
             if (outer.TryGetValue("content_digest", out var digObj) && (digObj is not string dig || Sha256Hex(JsonHelper.Stringify(s)) != dig))
                 return new Dictionary<string, object>();
@@ -200,7 +219,7 @@ namespace SaaSGame.Core.Sim
                 foreach (var kv in cc)
                 {
                     if (!ValidCollectionKeys.Contains(kv.Key) || int.Parse(kv.Key) > s.GetInt("phase")) return new Dictionary<string, object>();
-                    if (!IsWhole(kv.Value) || Convert.ToInt32(kv.Value) <= 0 || Convert.ToInt32(kv.Value) > monthlyPaid) return new Dictionary<string, object>();
+                    if (!IsWholeInRange(kv.Value, 1, monthlyPaid)) return new Dictionary<string, object>();
                     total += Convert.ToInt32(kv.Value);
                 }
                 if (total > monthlyPaid) return new Dictionary<string, object>();
@@ -244,25 +263,463 @@ namespace SaaSGame.Core.Sim
             if (!HybridDesk.ValidPeople(s.GetDict("studio"), people)) return new Dictionary<string, object>();
             var books = StaffHistoryBooks(s);
             if (books == null || !StaffHistoryValidBuilds(s, studioAmounts) || !StaffHistoryValidBridge(s.GetDict("salary_bridge"), s)) return new Dictionary<string, object>();
-            if (s.ContainsKey("subscribers") && (!s.GetBool("product") || !SubscribersValidSave(s["subscribers"], s))) return new Dictionary<string, object>();
+
+            var hires = s.GetDict("hires");
+            var time = s.GetInt("time");
+            var cash = s.GetInt("cash");
+            var trust = s.GetInt("trust");
+            var backup = s.GetInt("backup");
+            var day = s.GetInt("day");
+            if (time < 0 || time > 8 || cash < 0 || trust < 0 || trust > 100 || (backup != 0 && backup != 1 && backup != 2) || day < 1)
+                return new Dictionary<string, object>();
+
+            var load = s.GetInt("load");
+            var capacity = s.GetInt("capacity");
+            var queue = s.GetInt("queue");
+            var remaining = s.GetInt("remaining");
+            var feature = s.GetInt("feature");
+            var supportDone = s.GetInt("support_done");
+            var payrollPaid = s.GetInt("payroll_paid");
+            var hasDatacenter = s.GetDict("subscribers").ContainsKey("datacenter");
+            if (load < 0 || (load > capacity && !(hasDatacenter && phase >= 8)) || queue < 0 || remaining < 0 || feature < 0 || feature > 6 || supportDone < 0 || payrollPaid < 0)
+                return new Dictionary<string, object>();
+
+            var invoice = s.GetInt("invoice");
+            var product = s.GetBool("product");
+            var sales = s.GetInt("sales");
+            if ((phase == 7) != (pendingMode >= 0)) return new Dictionary<string, object>();
+            if (phase == 1)
+            {
+                var hasOwnerCredit = s.TryGetValue("office", out var offCreditObj) && offCreditObj is Dictionary<string, object> offCredit && offCredit.ContainsKey("owner_credit");
+                if (selected < 0 || remaining < 1 || remaining > 3 + selected || (remaining > time && !hasOwnerCredit) || invoice != 0)
+                    return new Dictionary<string, object>();
+            }
+            if (phase == 0 && (selected != -1 || invoice != 0)) return new Dictionary<string, object>();
+            if (phase != 0 && phase != 1 && (selected < 0 || invoice <= 0)) return new Dictionary<string, object>();
+            if (phase >= 5 && phase <= 9 && !product) return new Dictionary<string, object>();
             if (!ContractBoardValidInvoice(s)) return new Dictionary<string, object>();
+            if (phase >= 2 && selected != 2 && invoice != (selected == 0 ? 480 : 720)) return new Dictionary<string, object>();
+            if (!product && (capacity != 0 || load != 0 || sales != 0 || backup != 0)) return new Dictionary<string, object>();
+
+            if (s.ContainsKey("cash_days"))
+            {
+                var cashDays = s.GetDict("cash_days");
+                var subsDict = s.GetDict("subscribers");
+                if (!subsDict.ContainsKey("datacenter"))
+                {
+                    foreach (var bucket in new[] { "today", "previous" })
+                        foreach (var key in new[] { "cloud_burst", "plant_power" })
+                            if (cashDays.GetDict(bucket).GetInt(key, 0) != 0) return new Dictionary<string, object>();
+                }
+                if (!(s.TryGetValue("subscribers", out var subRaw) && subRaw is Dictionary<string, object> subCheck && subCheck.ContainsKey("marketing")))
+                {
+                    foreach (var bucket in new[] { "today", "previous" })
+                        if (cashDays.GetDict(bucket).GetInt("marketing_cost", 0) != 0) return new Dictionary<string, object>();
+                }
+                if (!s.ContainsKey("bank_loans"))
+                {
+                    foreach (var bucket in new[] { "today", "previous" })
+                        foreach (var key in new[] { "loan_disbursement", "loan_payment", "loan_fee" })
+                            if (cashDays.GetDict(bucket).GetInt(key, 0) != 0) return new Dictionary<string, object>();
+                }
+                if (!s.ContainsKey("vps_hosting"))
+                {
+                    foreach (var bucket in new[] { "today", "previous" })
+                        if (cashDays.GetDict(bucket).GetInt("vps_income", 0) != 0) return new Dictionary<string, object>();
+                }
+                if (!s.ContainsKey("prepaid_contracts"))
+                {
+                    foreach (var bucket in new[] { "today", "previous" })
+                        foreach (var key in new[] { "prepaid_income", "prepaid_refund" })
+                            if (cashDays.GetDict(bucket).GetInt(key, 0) != 0) return new Dictionary<string, object>();
+                }
+
+                var officeDict = s.GetDict("office");
+                var civilDay = officeDict.GetInt("day", 0);
+                var maintObj = officeDict.GetOrDefault("maintenance");
+                var maintDict = maintObj as Dictionary<string, object>;
+                var mDays = maintDict?.GetDict("days");
+                foreach (var bucket in new[] { "today", "previous" })
+                {
+                    var mSpent = cashDays.GetDict(bucket).GetInt("maintenance_cost", 0);
+                    if (mSpent == 0) continue;
+                    if (maintDict == null || maintDict.Count == 0) return new Dictionary<string, object>();
+                    var dNum = bucket == "today" ? civilDay : civilDay - 1;
+                    if (dNum < 1 || mSpent != (mDays?.GetInt(dNum.ToString(), 0) ?? 0)) return new Dictionary<string, object>();
+                }
+
+                var fairsObj = s.GetOrDefault("annual_fairs");
+                var fairsDict = fairsObj as Dictionary<string, object>;
+                var fDays = fairsDict?.GetDict("cost_days");
+                foreach (var bucket in new[] { "today", "previous" })
+                {
+                    var fSpent = cashDays.GetDict(bucket).GetInt("fair_cost", 0);
+                    if (fSpent == 0) continue;
+                    if (fairsDict == null || fairsDict.Count == 0) return new Dictionary<string, object>();
+                    var fdNum = bucket == "today" ? civilDay : civilDay - 1;
+                    if (fdNum < 1 || fSpent != (fDays?.GetInt(fdNum.ToString(), 0) ?? 0)) return new Dictionary<string, object>();
+                }
+
+                var techObj = s.GetOrDefault("tech_evolution");
+                var techDict = techObj as Dictionary<string, object>;
+                var tDays = techDict?.GetDict("cost_days");
+                foreach (var bucket in new[] { "today", "previous" })
+                {
+                    var tSpent = cashDays.GetDict(bucket).GetInt("tech_upgrade", 0);
+                    if (tSpent == 0) continue;
+                    if (techDict == null || techDict.Count == 0) return new Dictionary<string, object>();
+                    var tdNum = bucket == "today" ? civilDay : civilDay - 1;
+                    if (tdNum < 1 || tSpent != (tDays?.GetInt(tdNum.ToString(), 0) ?? 0)) return new Dictionary<string, object>();
+                }
+
+                var studioDataObj = s.GetOrDefault("product_studio");
+                var studioDataDict = studioDataObj as Dictionary<string, object>;
+                var stDays = studioDataDict?.GetDict("cost_days");
+                foreach (var bucket in new[] { "today", "previous" })
+                {
+                    var stSpent = cashDays.GetDict(bucket).GetInt("studio_cost", 0);
+                    if (stSpent == 0) continue;
+                    if (studioDataDict == null || studioDataDict.Count == 0) return new Dictionary<string, object>();
+                    var sdNum = bucket == "today" ? civilDay : civilDay - 1;
+                    if (sdNum < 1 || stSpent != (stDays?.GetInt(sdNum.ToString(), 0) ?? 0)) return new Dictionary<string, object>();
+                }
+
+                var arObj = s.GetOrDefault("annual_report");
+                var arDict = arObj as Dictionary<string, object>;
+                var arDays = arDict?.GetDict("tax_days");
+                foreach (var bucket in new[] { "today", "previous" })
+                {
+                    var arSpent = cashDays.GetDict(bucket).GetInt("tax_cost", 0);
+                    if (arSpent == 0) continue;
+                    if (arDict == null || arDict.Count == 0) return new Dictionary<string, object>();
+                    var adNum = bucket == "today" ? civilDay : civilDay - 1;
+                    if (adNum < 1 || arSpent != (arDays?.GetInt(adNum.ToString(), 0) ?? 0)) return new Dictionary<string, object>();
+                }
+            }
+
+            if (s.ContainsKey("subscribers") && (!product || !SubscribersValidSave(s["subscribers"], s))) return new Dictionary<string, object>();
+            var takeover = s.GetDict("scenario").GetString("id", "") == "turnaround";
+            if (takeover && (phase < 8 || sales != 410)) return new Dictionary<string, object>();
+            if (product)
+            {
+                if (phase == 5 && (capacity != 1 || load != 0 || sales != 0)) return new Dictionary<string, object>();
+                if (phase == 6 && (capacity != 1 || load != 1 || sales != 250)) return new Dictionary<string, object>();
+                if (phase != 5 && phase != 6)
+                {
+                    if (!s.ContainsKey("subscribers"))
+                    {
+                        if ((load != 1 && load != 2) || capacity != load || sales != (load == 1 ? 250 : 410))
+                            return new Dictionary<string, object>();
+                    }
+                    else if ((sales != 250 && sales != 410) || s.GetDict("subscribers").GetInt("baseline_capacity", 0) != (takeover ? 3 : (sales == 250 ? 1 : 2)))
+                    {
+                        return new Dictionary<string, object>();
+                    }
+                }
+            }
+            if (pendingMode == 2 && !s.GetBool("role"))
+            {
+                var membersWithHr = Hiring.Members(s.GetList("roster"), s.GetBool("role"), staff > 0, s.GetDict("hr"));
+                var hasNetwork = false;
+                foreach (var p in membersWithHr)
+                {
+                    if (p.GetString("role", "") == "network") { hasNetwork = true; break; }
+                }
+                if (!hasNetwork) return new Dictionary<string, object>();
+            }
+            if ((phase == 8 || phase == 9) && day != 2 && day != 3 && day != 4 && !(takeover && day == 1))
+            {
+                if (!s.GetDict("subscribers").GetBool("free_continue", false))
+                {
+                    if (day != 5 || !SubscribersHasExtension(s.GetDict("subscribers")))
+                        return new Dictionary<string, object>();
+                }
+            }
 
             if (s.ContainsKey("office"))
             {
                 var office = s.GetDict("office");
                 if (!OfficeClockValid(office, s)) return new Dictionary<string, object>();
-                if (!OfficeCrewValid(office.GetDict("crew"), s.GetDict("studio"))) return new Dictionary<string, object>();
+                var crew = office.GetDict("crew");
+                if (!OfficeCrewValid(crew, s.GetDict("studio"))) return new Dictionary<string, object>();
+                if (crew.Count > 0 && crew.GetList("workers").Count > people.Count) return new Dictionary<string, object>();
             }
-            if (!CustomerLifecycle.Valid(s.GetDict("portfolio"), Math.Min(17, phase))) return new Dictionary<string, object>();
-            if (!OperationsCycle.MigrationValid(s.GetDict("migration"), s.GetDict("portfolio"), phase)) return new Dictionary<string, object>();
+
+            var hostingOffer = s.GetInt("hosting_offer");
+            var hostingServed = s.GetInt("hosting_served");
+            var archiveProduct = s.GetBool("archive_product");
+            var managedDb = s.GetBool("managed_db");
+            var archiveRestored = s.GetInt("archive_restored");
+            if (phase >= 11 && phase <= 43 && hostingOffer != 1 && hostingOffer != 2) return new Dictionary<string, object>();
+            if (phase >= 12 && phase <= 43 && hostingServed != (hostingOffer == 1 ? 2 : 9)) return new Dictionary<string, object>();
+            if (phase < 12 && hostingServed != 0) return new Dictionary<string, object>();
+            if (phase < 13 && (archiveProduct || managedDb)) return new Dictionary<string, object>();
+            if (phase < 14 && archiveRestored != 0) return new Dictionary<string, object>();
+            if (phase >= 14 && archiveRestored != (archiveProduct ? 3 : 0)) return new Dictionary<string, object>();
+
+            var unitTier = s.GetInt("unit_tier");
+            var rackTier = s.GetInt("rack_tier");
+            var coolerTier = s.GetInt("cooler_tier");
+            var netTier = s.GetInt("net_tier");
+            var gearEnabled = s.GetBool("gear_enabled");
+            if (unitTier < -1 || unitTier > 2 || rackTier < -1 || rackTier > 1 || coolerTier < -1 || coolerTier > 1 || netTier < -1 || netTier > 1)
+                return new Dictionary<string, object>();
+            if ((unitTier >= 0 || rackTier >= 0 || coolerTier >= 0 || netTier >= 0) != gearEnabled)
+                return new Dictionary<string, object>();
+            if (gearEnabled && (phase < 11 || s.GetBool("rack_owned") || s.GetBool("uplink")))
+                return new Dictionary<string, object>();
+
+            var portfolio = s.GetDict("portfolio");
+            var migration = s.GetDict("migration");
+            if (!CustomerLifecycle.Valid(portfolio, Math.Min(17, phase))) return new Dictionary<string, object>();
+            if (!OperationsCycle.MigrationValid(migration, portfolio, phase)) return new Dictionary<string, object>();
+
+            var activeCap = 0;
+            if (OperationsCycle.IsActive(portfolio))
+                activeCap = migration.GetBool("done", false) ? migration.GetInt("target", 0) : portfolio.GetInt("cap", 0);
+
+            var week = s.GetDict("week");
+            if (phase > 22 && (!week.TryGetValue("cash", out var weekCashObj) || !IsWhole(weekCashObj)))
+                return new Dictionary<string, object>();
+            var staffBuilds = s.GetDict("staff_builds");
+            var weekCash = phase > 22 ? week.GetInt("cash") : cash + (Fees(s, hires, 21) + StaffHistoryBuildCost(staffBuilds, 21));
+            if (!OperationsCycle.WeekValid(week, Math.Min(22, phase), weekCash, activeCap,
+                Hiring.Present(s, "systems", 21), Hiring.Present(s, "dev", 21),
+                BookMembers(books, 21), s.GetDict("salary_bridge").GetInt("due", 0)))
+                return new Dictionary<string, object>();
+
+            var sustain = s.GetDict("sustain");
+            if (phase > 22)
+            {
+                var terms = CustomerLifecycle.Offer(portfolio.GetInt("profile", 0), portfolio.GetBool("priority", false));
+                var expected = SustainedCycle.Begin(
+                    weekCash - (Fees(s, hires, 21) + StaffHistoryBuildCost(staffBuilds, 21)),
+                    OperationsCycle.IsActive(portfolio) && week.GetInt("renewal_paid", 0) > 0,
+                    week.GetInt("queue", 0),
+                    week.GetInt("release", 0),
+                    migration.GetBool("done", false) ? migration.GetInt("target", 0) : portfolio.GetInt("cap", 0),
+                    Hiring.Present(s, "systems", 23),
+                    Hiring.Present(s, "dev", 23),
+                    terms.GetInt("price", 0),
+                    terms.GetInt("limit", 0),
+                    terms.GetInt("credit", 0));
+                var b23 = BookMembers(books, 23);
+                if (b23 != null) GuidedStaff.Attach(expected, b23, week.GetInt("salary_due", 0));
+                if (phase > 25 && (!sustain.TryGetValue("cash", out var susCashObj) || !IsWhole(susCashObj)))
+                    return new Dictionary<string, object>();
+                var sustainCash = phase > 25 ? sustain.GetInt("cash") : cash + (Fees(s, hires, 23) + StaffHistoryBuildCost(staffBuilds, 23));
+                if (!SustainedCycle.Valid(sustain, expected, Math.Min(25, phase), sustainCash))
+                    return new Dictionary<string, object>();
+            }
+            else if (sustain.Count > 0) return new Dictionary<string, object>();
+
+            var growth = s.GetDict("growth");
+            if (phase > 25)
+            {
+                var growing = GrowthContracts.Begin(
+                    sustain.GetInt("cash") - (Fees(s, hires, 23) + StaffHistoryBuildCost(staffBuilds, 23)),
+                    sustain.GetInt("arrears"),
+                    sustain.GetBool("active"),
+                    sustain.GetInt("cap"),
+                    sustain.GetInt("queue"),
+                    sustain.GetInt("progress"),
+                    Hiring.Present(s, "systems", 26),
+                    Hiring.Present(s, "dev", 26),
+                    sustain.GetInt("fee"),
+                    sustain.GetInt("term"),
+                    sustain.GetInt("credit"),
+                    portfolio.GetInt("profile"));
+                var b26 = BookMembers(books, 26);
+                if (b26 != null) GuidedStaff.Attach(growing, b26);
+                if (phase > 29 && (!growth.TryGetValue("cash", out var grCashObj) || !IsWhole(grCashObj)))
+                    return new Dictionary<string, object>();
+                var growthCash = phase > 29 ? growth.GetInt("cash") : cash + (Fees(s, hires, 26) + StaffHistoryBuildCost(staffBuilds, 26));
+                if (!GrowthContracts.Valid(growth, growing, Math.Min(29, phase), growthCash))
+                    return new Dictionary<string, object>();
+            }
+            else if (growth.Count > 0) return new Dictionary<string, object>();
+
+            var opDict = s.GetDict("operator");
+            if (phase > 30)
+            {
+                if (!opDict.TryGetValue("stress", out var stressObj) || !IsWholeInRange(stressObj, 0, 1)
+                    || !growth.GetBool("existing") || growth.GetInt("prospect") != 1)
+                    return new Dictionary<string, object>();
+                var grRecords = growth.GetList("records");
+                var grOldId = grRecords.Count > 1 && grRecords[1] is Dictionary<string, object> gr1 ? gr1.GetString("old_id", "") : "";
+                var op = OperatorChoice.Begin(
+                    growth.GetInt("cash") - (Fees(s, hires, 26) + StaffHistoryBuildCost(staffBuilds, 26)),
+                    growth.GetInt("debt"),
+                    growth.GetInt("queue"),
+                    growth.GetInt("cap"),
+                    growth.GetInt("amount"),
+                    growth.GetInt("limit"),
+                    growth.GetInt("credit"),
+                    grOldId,
+                    Hiring.Present(s, "systems", 31),
+                    Hiring.Present(s, "dev", 31),
+                    opDict.GetInt("stress"));
+                var b31 = BookMembers(books, 31);
+                if (b31 != null) GuidedStaff.Attach(op, b31);
+                if (phase > 32 && (!opDict.TryGetValue("cash", out var opCashObj) || !IsWhole(opCashObj)))
+                    return new Dictionary<string, object>();
+                var operatorCash = phase > 32 ? opDict.GetInt("cash") : cash + (Fees(s, hires, 31) + StaffHistoryBuildCost(staffBuilds, 31));
+                if (!OperatorChoice.Valid(opDict, op, Math.Min(32, phase), operatorCash))
+                    return new Dictionary<string, object>();
+            }
+            else if (opDict.Count > 0) return new Dictionary<string, object>();
+
+            var siteDict = s.GetDict("site");
+            if (phase > 33)
+            {
+                var opBill = opDict.GetDict("bill");
+                if (!siteDict.TryGetValue("days", out var siteDaysObj) || !IsWhole(siteDaysObj)
+                    || (siteDict.GetInt("days") != 2 && siteDict.GetInt("days") != 14)
+                    || !opBill.GetBool("old_retained") || !opBill.GetBool("new_retained"))
+                    return new Dictionary<string, object>();
+                var baselineSite = SecondSite.Begin(
+                    opDict.GetInt("cash") - (Fees(s, hires, 31) + StaffHistoryBuildCost(staffBuilds, 31)),
+                    opDict.GetInt("debt"),
+                    opDict.GetInt("queue"),
+                    siteDict.GetInt("days"));
+                var b34 = BookMembers(books, 34);
+                if (b34 != null) GuidedStaff.Attach(baselineSite, b34);
+                if (phase > 35 && (!siteDict.TryGetValue("cash", out var siteCashObj) || !IsWhole(siteCashObj)))
+                    return new Dictionary<string, object>();
+                var siteCash = phase > 35 ? siteDict.GetInt("cash") : cash + (Fees(s, hires, 34) + StaffHistoryBuildCost(staffBuilds, 34));
+                if (!SecondSite.Valid(siteDict, baselineSite, Math.Min(35, phase), siteCash))
+                    return new Dictionary<string, object>();
+            }
+            else if (siteDict.Count > 0) return new Dictionary<string, object>();
+
+            var rivalDict = s.GetDict("rival");
+            if (phase > 36)
+            {
+                var opBill = opDict.GetDict("bill");
+                var renewal = RivalRenewal.Begin(
+                    siteDict.GetInt("cash") - (Fees(s, hires, 34) + StaffHistoryBuildCost(staffBuilds, 34)),
+                    siteDict.GetInt("debt"),
+                    backup,
+                    siteDict.GetInt("room") == 2 && siteDict.GetString("location", "") == "annex",
+                    Math.Min(opDict.GetInt("compute"), opDict.GetInt("link")),
+                    siteDict.GetInt("queue"),
+                    opBill.GetString("old_id", ""),
+                    Hiring.Present(s, "systems", 37),
+                    Hiring.Present(s, "dev", 37));
+                var b37 = BookMembers(books, 37);
+                if (b37 != null) GuidedStaff.Attach(renewal, b37);
+                if (phase > 39 && (!rivalDict.TryGetValue("cash", out var rivalCashObj) || !IsWhole(rivalCashObj)))
+                    return new Dictionary<string, object>();
+                var rivalryCash = phase > 39 ? rivalDict.GetInt("cash") : cash + (Fees(s, hires, 37) + StaffHistoryBuildCost(staffBuilds, 37));
+                if (!RivalRenewal.Valid(rivalDict, renewal, Math.Min(39, phase), rivalryCash))
+                    return new Dictionary<string, object>();
+            }
+            else if (rivalDict.Count > 0) return new Dictionary<string, object>();
+
+            var goalDict = s.GetDict("goal");
+            if (phase > 40)
+            {
+                var rivalBill = rivalDict.GetDict("bill");
+                var rivalWon = rivalBill.GetBool("won", false);
+                var clinicBid = rivalDict.GetInt("buyer", -1) == 1;
+                var opBill = opDict.GetDict("bill");
+                var target = CompanyGoal.Seed(
+                    rivalDict.GetInt("cash") - (Fees(s, hires, 37) + StaffHistoryBuildCost(staffBuilds, 37)),
+                    rivalDict.GetInt("debt"),
+                    rivalDict.GetInt("queue"),
+                    rivalDict.GetInt("capacity"),
+                    rivalDict.GetBool("spare"),
+                    rivalWon || !clinicBid,
+                    rivalWon || clinicBid,
+                    clinicBid && rivalWon ? rivalBill.GetInt("invoice") : growth.GetInt("amount"),
+                    !clinicBid && rivalWon ? rivalBill.GetInt("invoice") : 260,
+                    opBill.GetString("old_id", ""),
+                    clinicBid && rivalWon && rivalDict.GetDict("report").GetInt("downtime", 0) == 1,
+                    Hiring.Present(s, "systems", 41),
+                    Hiring.Present(s, "dev", 41));
+                var b41 = BookMembers(books, 41);
+                if (b41 != null) GuidedStaff.Attach(target, b41);
+                var terminalCash = cash + s.GetDict("calendar_collections").GetInt("43", 0);
+                if (version >= 12)
+                {
+                    foreach (var kv in target)
+                    {
+                        if (!goalDict.TryGetValue(kv.Key, out var actual)) return new Dictionary<string, object>();
+                        var bothNumeric = IsWhole(kv.Value) && IsWhole(actual);
+                        if (!bothNumeric && kv.Value?.GetType() != actual?.GetType()) return new Dictionary<string, object>();
+                    }
+                }
+                var goalCash = version >= 12 ? goalDict.GetInt("cash", -1) : cash + (Fees(s, hires, 41) + StaffHistoryBuildCost(staffBuilds, 41));
+                if (!CompanyGoal.Valid(goalDict, target, phase, goalCash)) return new Dictionary<string, object>();
+
+                if (version >= 12 && version < 19)
+                {
+                    var mgmt = s.GetDict("management");
+                    if (!ManagementShift.Eligible(phase, goalDict, siteDict) || s.GetOrDefault("management") is not Dictionary<string, object>)
+                        return new Dictionary<string, object>();
+                    var mgmtCash = (version >= 13 && mgmt.ContainsKey("closed") && mgmt.ContainsKey("affected") && mgmt.ContainsKey("fee"))
+                        ? goalDict.GetInt("cash") - (Hiring.Cost(hires, 41) + Hiring.Severances(s.GetDict("hr"), 41) + StaffHistoryBuildCost(staffBuilds, 41)) + ManagementShift.Delta(mgmt)
+                        : terminalCash + s.GetDict("calendar_collections").GetInt("41", 0);
+                    if (!ManagementShift.Valid(mgmt, goalDict, s.GetBool("role"), mgmtCash))
+                        return new Dictionary<string, object>();
+                }
+                if (version >= 13 && version < 19)
+                {
+                    if (s.GetOrDefault("hosts") is not Dictionary<string, object> hostsDict) return new Dictionary<string, object>();
+                    var mgmt = s.GetDict("management");
+                    var start = goalDict.GetInt("cash") - (Fees(s, hires, 41) + StaffHistoryBuildCost(staffBuilds, 41)) + ManagementShift.Delta(mgmt);
+                    if (version == 13 && !HostRoomValid(hostsDict, goalDict, mgmt, start, terminalCash))
+                        return new Dictionary<string, object>();
+                    if (version >= 14 && (s.GetOrDefault("team") is not Dictionary<string, object> || !TeamShiftValid(s)))
+                        return new Dictionary<string, object>();
+                }
+            }
+            else if (goalDict.Count > 0) return new Dictionary<string, object>();
+
             if (version == 19 && !OpenCompanyReplayValid(s, studioCharges)) return new Dictionary<string, object>();
             if (!PhysicalPlant.ValidHistory(s.GetDict("hosts"), s.GetDict("studio"))) return new Dictionary<string, object>();
+            if (version >= 14 && version < 19)
+            {
+                var teamDict = s.GetDict("team");
+                if (teamDict.ContainsKey("continuing") || teamDict.ContainsKey("hybrid_ticks")) return new Dictionary<string, object>();
+                if (teamDict.ContainsKey("lab") != (version >= 15)
+                    || teamDict.ContainsKey("recovery") != (version >= 16)
+                    || teamDict.ContainsKey("market") != (version >= 17)
+                    || teamDict.ContainsKey("expo") != (version == 18))
+                    return new Dictionary<string, object>();
+            }
             if (version >= 12 && phase != 43) return new Dictionary<string, object>();
+
+            if (s.GetDict("studio").GetInt("scope", 0) == 1)
+            {
+                var layout = s.GetDict("studio");
+                var items = layout.GetDict("items");
+                if (s.ContainsKey("founder"))
+                {
+                    foreach (var k in new[] { "legacy_desk", "legacy_pc", "legacy_coffee", "decor_plant", "decor_rug", "decor_cabinet" })
+                        if (items.ContainsKey(k)) return new Dictionary<string, object>();
+                    var fieldMap = new Dictionary<string, string>
+                    {
+                        { "office_unit", "unit_tier" }, { "office_rack", "rack_tier" }, { "office_cooler", "cooler_tier" }
+                    };
+                    foreach (var kv in fieldMap)
+                    {
+                        if (items.ContainsKey(kv.Key) && !s.GetBool("rack_owned") && s.GetInt(kv.Value) < 0)
+                            return new Dictionary<string, object>();
+                    }
+                }
+                var entitled = OpenCompanyViewSite(s.GetDict("continued"), siteDict).GetInt("room", 0) > 0;
+                if (layout.GetBool("annex_floor", false) && !entitled) return new Dictionary<string, object>();
+                if (items.ContainsKey("annex_rack2") && !s.GetDict("hosts").GetBool("rack", false)) return new Dictionary<string, object>();
+                var hostsExtra = s.GetDict("hosts").GetString("extra", "");
+                if (items.ContainsKey("annex_extra") && hostsExtra != "wall" && hostsExtra != "tower") return new Dictionary<string, object>();
+            }
             return outer;
         }
 
-        public static bool LoadInto(Dictionary<string, object> obj, string basePath = DefaultPath, bool verifyManual = false)
+        public static bool LoadInto(Dictionary<string, object> obj, string basePath = null, bool verifyManual = false)
         {
+            basePath ??= DefaultPath;
             if (obj == null) return false;
             var a = ReadSlot(basePath, 0, verifyManual);
             var b = ReadSlot(basePath, 1, verifyManual);
@@ -284,8 +741,8 @@ namespace SaaSGame.Core.Sim
             obj["prepaid_contracts"] = s.ContainsKey("prepaid_contracts") ? s["prepaid_contracts"] : new Dictionary<string, object>();
             obj["annual_fairs"] = s.ContainsKey("annual_fairs") ? s["annual_fairs"] : new Dictionary<string, object>();
             obj["tech_evolution"] = s.ContainsKey("tech_evolution") ? s["tech_evolution"] : new Dictionary<string, object>();
-            obj["growth_history"] = s.ContainsKey("growth_history") ? s["growth_history"] : new List<object>();
-            obj["annual_report"] = s.ContainsKey("annual_report") ? s["annual_report"] : new Dictionary<string, object>();
+            obj["growth_history"] = GrowthHistory.NormalizeArray(s.GetOrDefault("growth_history"));
+            obj["annual_report"] = AnnualReport.Normalize(s.GetOrDefault("annual_report"));
             obj["office_style"] = s.ContainsKey("office_style") ? s["office_style"] : new Dictionary<string, object>();
             obj["macro_economy"] = s.ContainsKey("macro_economy") ? s["macro_economy"] : new Dictionary<string, object>();
             obj["crisis_director"] = s.ContainsKey("crisis_director") ? s["crisis_director"] : new Dictionary<string, object>();
@@ -325,12 +782,22 @@ namespace SaaSGame.Core.Sim
                 SaasSubscribers.Ensure(obj);
                 if (obj.GetInt("phase", 0) == 8) SaasSubscribers.OpenDay(obj);
             }
+            if (s.ContainsKey("studio") || s.ContainsKey("office") || s.ContainsKey("founder"))
+                new Shift(obj).EnsureLayoutScope();
             CompanyInventory.AdoptLegacy(obj);
 
             var ms = new Dictionary<string, object>();
             foreach (var kv in s.GetDict("milestones"))
                 ms[kv.Key] = Convert.ToInt32(kv.Value);
             obj["milestones"] = ms;
+
+            var last = obj.GetDict("subscribers").GetDict("managed").GetDict("last");
+            var recentClose = !s.ContainsKey("milestones")
+                && last.Count > 0
+                && !obj.GetDict("office").ContainsKey("night")
+                && (last.GetInt("day", 0) == obj.GetInt("day", 0)
+                    || (last.GetBool("night_done", false) && Math.Abs(obj.GetDict("office").GetDouble("minute", -1.0) - 540.0) < 1e-6));
+            CompanyMilestones.Advance(obj, recentClose);
 
             return true;
         }
@@ -352,8 +819,9 @@ namespace SaaSGame.Core.Sim
             return true;
         }
 
-        public static bool SaveFrom(Dictionary<string, object> state, string basePath = DefaultPath, bool verifyManual = false)
+        public static bool SaveFrom(Dictionary<string, object> state, string basePath = null, bool verifyManual = false, bool outcomeShown = false)
         {
+            basePath ??= DefaultPath;
             var a = ReadSlot(basePath, 0, verifyManual);
             var b = ReadSlot(basePath, 1, verifyManual);
             var seq = Math.Max(a.GetInt("seq", 0), b.GetInt("seq", 0)) + 1;
@@ -365,6 +833,7 @@ namespace SaaSGame.Core.Sim
             foreach (var k in Fields)
                 s[k] = state.TryGetValue(k, out var fv) && fv != null ? fv : DefaultFieldValue(k);
 
+            CompanyMilestones.Advance(state);
             if (IsNonEmpty(state, "milestones")) s["milestones"] = state["milestones"];
             var gm = FounderGuide.Mode(state);
             if (!string.IsNullOrEmpty(gm) && gm != "expanded") s["guide_mode"] = gm;
@@ -377,13 +846,19 @@ namespace SaaSGame.Core.Sim
                 "bank_loans", "product_studio", "vps_hosting", "modular_racks",
                 "prepaid_contracts", "annual_fairs", "tech_evolution", "growth_history",
                 "annual_report", "macro_economy", "crisis_director", "insolvency",
-                "scenario", "ceo_policies", "subscribers", "company_events",
+                "ceo_policies", "subscribers", "company_events",
                 "board_log", "board_invoice", "management", "hosts", "team",
                 "continued", "staff_builds", "staff_books", "salary_bridge",
                 "hires", "roster", "hr", "studio", "founder", "calendar_collections"
             })
             {
                 if (IsNonEmpty(state, optKey)) s[optKey] = state[optKey];
+            }
+            if (IsNonEmpty(state, "scenario") && state["scenario"] is Dictionary<string, object> scDict)
+            {
+                var scCopy = scDict.Duplicate(true);
+                if (outcomeShown && scCopy.ContainsKey("result")) scCopy["acknowledged"] = true;
+                s["scenario"] = scCopy;
             }
             if (IsNonEmpty(state, "office_style"))
                 s["office_style"] = state["office_style"];
@@ -416,8 +891,11 @@ namespace SaaSGame.Core.Sim
             if (Encoding.UTF8.GetByteCount(payload) > maxBytes) return false;
             try
             {
+                var dir = Path.GetDirectoryName(tmp);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.WriteAllText(tmp, payload);
-                if (verifyManual && ReadPath(tmp, true).Count == 0) { File.Delete(tmp); return false; }
+                // Never report success (or rotate out a good generation) for a file that cannot be loaded back.
+                if (ReadPath(tmp, verifyManual).Count == 0) { File.Delete(tmp); return false; }
                 if (File.Exists(dest)) File.Delete(dest);
                 File.Move(tmp, dest);
                 return true;

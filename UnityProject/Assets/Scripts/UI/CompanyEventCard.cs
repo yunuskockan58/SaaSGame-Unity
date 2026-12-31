@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using SaaSGame.Core;
 using SaaSGame.Core.Sim;
 using SaaSGame.Adapters;
@@ -84,7 +85,8 @@ namespace SaaSGame.UI
             sc.Put(sc.Tx("ŞİRKET OLAYI", "COMPANY EVENT") + "   /   " + sc.Tx("Gün ", "Day ") + pending.GetInt("day", 1), 27, 20, 480, 24, 16, MenuStyle071.Gold, card);
             sc.Btn("CompanyEventDismiss", sc.Tx("Küçült", "Minimize"), () => sc.ToggleEvent(), 649, 18, 174, 39, false, card);
             sc.Put(Title(sc, kind), 27, 60, 796, 48, 28, MenuStyle071.Ink, card);
-            sc.Put(sc.Tx(k[2], k[3]), 27, 117, 796, 30, 18, MenuStyle071.Muted, card);
+            var descLbl = sc.Put(sc.Tx(k[2], k[3]), 27, 117, 796, 44, 17, MenuStyle071.Muted, card);
+            if (descLbl != null) { descLbl.textWrappingMode = TextWrappingModes.Normal; descLbl.overflowMode = TextOverflowModes.Ellipsis; }
 
             var choices = CompanyEvents.Choices(sc.Sim.State);
             for (int i = 0; i < choices.Count; i++)

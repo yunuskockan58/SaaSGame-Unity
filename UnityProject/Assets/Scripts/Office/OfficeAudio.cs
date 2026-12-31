@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using SaaSGame.Core;
+using SaaSGame.Adapters;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 
@@ -97,6 +98,17 @@ namespace SaaSGame.Office
             _ambienceAtt = 1f;
             _fanAtt = 1f;
             StopAll();
+        }
+
+        private void OnDestroy()
+        {
+            StopAll();
+            foreach (var clip in _streams.Values)
+            {
+                NodeHelpers.SafeDestroy(clip);
+            }
+            _streams.Clear();
+            _voices.Clear();
         }
 
         private void StopAll()
@@ -196,7 +208,8 @@ namespace SaaSGame.Office
             var master = _lastLevel / 100f;
             foreach (var kv in _voices)
             {
-                kv.Value.volume = Mathf.Clamp01(DbToLinear(Gains[kv.Key]) * master);
+                if (kv.Value != null)
+                    kv.Value.volume = Mathf.Clamp01(DbToLinear(Gains[kv.Key]) * master);
             }
         }
 
@@ -305,14 +318,15 @@ namespace SaaSGame.Office
 
         private void Play(string kind)
         {
-            var voice = _voices[kind];
-            if (!_streams.TryGetValue(kind, out var clip))
+            if (!_voices.TryGetValue(kind, out var voice) || voice == null) return;
+            if (!_streams.TryGetValue(kind, out var clip) || clip == null)
             {
                 clip = Synthesize(kind);
                 _streams[kind] = clip;
                 voice.clip = clip;
             }
-            voice.Play();
+            if (voice.gameObject.activeInHierarchy)
+                voice.Play();
         }
 
         /// <summary>Deterministic mono 16-bit PCM synthesis for each office gesture.</summary>
@@ -411,6 +425,7 @@ namespace SaaSGame.Office
             }
 
             var clip = AudioClip.Create($"office_{kind}", count, 1, Rate, false);
+            clip.hideFlags = HideFlags.HideAndDontSave;
             clip.SetData(samples, 0);
             return clip;
         }

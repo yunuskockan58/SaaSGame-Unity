@@ -132,32 +132,9 @@ namespace SaaSGame.UI
 
         private static RectTransform MakeScrollList(Transform parent, string name, float x, float y, float w, float h, float spacing)
         {
-            var scrollGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(parent, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), x, y, w, h);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = spacing;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            return contentRt;
+            var sr = UiHelpers.CreateScrollRect(parent, name, spacing, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), x, y, w, h);
+            return sr.content;
         }
 
         public static void Candidates(Menu080 sc, Transform p, Dictionary<string, object> state)

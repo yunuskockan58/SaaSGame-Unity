@@ -65,7 +65,8 @@ namespace SaaSGame.UI
             {
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
-                name = "TrendPlotTex"
+                name = "TrendPlotTex",
+                hideFlags = HideFlags.HideAndDontSave,
             };
             var px = new Color[width * height];
             for (int i = 0; i < px.Length; i++) px[i] = PlotBg;

@@ -64,7 +64,8 @@ namespace SaaSGame.UI
             }
             else location = sc.Tx("AÇIK OFİS · DUVAR YOK", "OPEN OFFICE · NO WALLS");
 
-            sc.Put(location, 12, 6, 376, 31, 17, MenuStyle071.Gold, panel);
+            var locLbl = sc.Put(location, 12, 6, 376, 31, 17, MenuStyle071.Gold, panel);
+            if (locLbl != null) locLbl.overflowMode = TextOverflowModes.Ellipsis;
 
             if (!isolated)
             {
@@ -73,11 +74,13 @@ namespace SaaSGame.UI
                 int acCnt = openHw.GetInt("open_ac", 0);
                 var exp = WorkstationConditions.Exposure(s.State);
                 string hwState = item.GetBool("fault", false) ? sc.Tx("ARIZALI", "FAULT") : (item.GetBool("power", true) ? sc.Tx("Aktif (açık)", "Active (on)") : sc.Tx("Kapalı", "Off"));
-                sc.Put($"{tempC:F1} °C  ·  {sc.Tx("Klima", "AC")}: {acCnt}  ·  {hwState}", 12, 41, 380, 28, 16, tempC >= 27.0 ? MenuStyle071.Gold : MenuStyle071.Lime, panel);
+                var tLbl = sc.Put($"{tempC:F1} °C  ·  {sc.Tx("Klima", "AC")}: {acCnt}  ·  {hwState}", 12, 41, 380, 28, 16, tempC >= 27.0 ? MenuStyle071.Gold : MenuStyle071.Lime, panel);
+                if (tLbl != null) tLbl.overflowMode = TextOverflowModes.Ellipsis;
                 string warn = sc.Tx("Yalıtımsız alan: çalışanlara ısı ve gürültü cezası verir.", "Uninsulated area: heat & noise penalty on workers.");
                 int aff = exp.GetDict("affected").Count;
                 if (aff > 0) warn += $" ({sc.Tx("Etkilenen", "Affected")}: {aff})";
-                sc.Put(warn, 12, 73, 380, 44, 15, MenuStyle071.Gold, panel);
+                var wLbl = sc.Put(warn, 12, 73, 380, 44, 15, MenuStyle071.Gold, panel);
+                if (wLbl != null) { wLbl.textWrappingMode = TextWrappingModes.Normal; wLbl.overflowMode = TextOverflowModes.Ellipsis; }
                 sc.Btn("PlantBuildRoom", sc.Tx("İzole sistem odası ör", "Build isolated room"), () => OpenInsulatedRoomTool(sc), 12, 123, 378, 36, false, panel);
 
                 if (!closed)
@@ -85,8 +88,9 @@ namespace SaaSGame.UI
                     if (isRack)
                     {
                         var rd = LiveHardware.RackReading(s.State, d, id);
-                        sc.Put(rd.GetBool("online", false) ? sc.Tx("Kabin çevrimiçi — yalıtımsız çalışıyor.", "Cabinet online — running uninsulated.") : sc.Tx("Kabin hazır (gücü kapalı veya arızalı).", "Cabinet standby (powered off or faulted)."),
+                        var rLbl = sc.Put(rd.GetBool("online", false) ? sc.Tx("Kabin çevrimiçi — yalıtımsız çalışıyor.", "Cabinet online — running uninsulated.") : sc.Tx("Kabin hazır (gücü kapalı veya arızalı).", "Cabinet standby (powered off or faulted)."),
                             12, 167, 378, 34, 15, MenuStyle071.Ink, panel);
+                        if (rLbl != null) { rLbl.textWrappingMode = TextWrappingModes.Normal; rLbl.overflowMode = TextOverflowModes.Ellipsis; }
                     }
                     else
                     {

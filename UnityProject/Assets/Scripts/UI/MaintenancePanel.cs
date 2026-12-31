@@ -153,32 +153,9 @@ namespace SaaSGame.UI
             if (fixTmp != null) { fixTmp.alignment = TextAlignmentOptions.Center; fixTmp.fontSize = 15; }
             fixAll.interactable = canFixAll;
 
-            var scrollGo = new GameObject("MaintenanceScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(main, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            var scrollRt = scrollGo.GetComponent<RectTransform>();
-            MenuStyle071.Place(scrollRt, 28, 150, 885, 372);
-
-            var rowsGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            rowsGo.transform.SetParent(scrollGo.transform, false);
-            var rowsRt = rowsGo.GetComponent<RectTransform>();
-            rowsRt.anchorMin = new Vector2(0f, 1f);
-            rowsRt.anchorMax = new Vector2(1f, 1f);
-            rowsRt.pivot = new Vector2(0.5f, 1f);
-            rowsRt.sizeDelta = Vector2.zero;
-            var vlg = rowsGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 7f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            rowsGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = rowsRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
+            var sr = UiHelpers.CreateScrollRect(main, "MaintenanceScroll", 7f, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), 28, 150, 885, 372);
+            var rowsRt = sr.content;
 
             if (list.Count == 0)
             {

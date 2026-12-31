@@ -37,7 +37,7 @@ namespace SaaSGame.QA
         public static IEnumerator ClickWorld(Menu080 sc, Vector3 p)
         {
             var cell = StudioLayout.Cell(new System.Numerics.Vector3(p.x, p.y, p.z));
-            if (sc.Tool == "select")
+            if (!sc.Building || sc.Tool == "select")
             {
                 var found = "";
                 foreach (var kv in sc.Data().GetDict("items"))
@@ -107,17 +107,17 @@ namespace SaaSGame.QA
 
             sc.ToggleBuild();
             yield return DragWorld(sc, Ground(3, 1), Ground(5, 3));
-            if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, "first room confirmation"); yield break; }
+            if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, "first room confirmation"); yield break; }
 
             var afterFirst = sc.Sim.Cash;
             yield return DragWorld(sc, Ground(3, 1), Ground(7, 5));
-            if (!MenuQa071.Click(sc, "BuildCancel") || sc.Sim.Cash != afterFirst)
+            if (!MenuQa071.ClickBuildCancel(sc) || sc.Sim.Cash != afterFirst)
             {
                 Fail(sc, "free cancel");
                 yield break;
             }
             yield return DragWorld(sc, Ground(3, 1), Ground(7, 5));
-            if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, "native 5x5 resize"); yield break; }
+            if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, "native 5x5 resize"); yield break; }
 
             (string kind, int gx, int gz)[] items =
             {
@@ -131,13 +131,13 @@ namespace SaaSGame.QA
             {
                 if (!MenuQa071.BuildTool(sc, it.kind)) { Fail(sc, "equipment catalog"); yield break; }
                 yield return ClickWorld(sc, Ground(it.gx, it.gz));
-                if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, $"native equipment click {it.kind}"); yield break; }
+                if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, $"native equipment click {it.kind}"); yield break; }
             }
 
             var cash = sc.Sim.Cash;
             if (!MenuQa071.BuildTool(sc, "rack")) { Fail(sc, "rack tool"); yield break; }
             yield return ClickWorld(sc, Ground(5, 1));
-            var confirmBtn = MenuQa071.FindButton(sc, "BuildConfirm");
+            var confirmBtn = MenuQa071.FindBuildConfirm(sc);
             if (confirmBtn == null || confirmBtn.interactable || sc.Sim.Cash != cash)
             {
                 Fail(sc, "door obstruction no purchase");
@@ -150,6 +150,24 @@ namespace SaaSGame.QA
             if (!saved || !loaded || sc.Sim.Cash != cash)
             {
                 Fail(sc, "layout and cash reload");
+                yield break;
+            }
+            if (sc.Building) sc.ToggleBuild();
+
+            var offerBtn = MenuQa071.Click(sc, "OfficeInfo")
+                && (MenuQa071.FindButton(sc, "AcceptOffer1") != null
+                    ? MenuQa071.Click(sc, "AcceptOffer1")
+                    : MenuQa071.Click(sc, "Offer1"));
+            if (!offerBtn || sc.Sim.Phase != 1)
+            {
+                Fail(sc, "clinic selection via management");
+                yield break;
+            }
+            var jobOk = false;
+            yield return OfficeQa.Finish(sc, 2, v => jobOk = v);
+            if (!jobOk || sc.Sim.Invoice != 720 || sc.Sim.Cash != cash + 720)
+            {
+                Fail(sc, "founder uses relocated PC real job");
                 yield break;
             }
 

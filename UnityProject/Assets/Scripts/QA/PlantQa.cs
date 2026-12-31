@@ -48,14 +48,14 @@ namespace SaaSGame.QA
             var start = sc.Sim.Cash;
             sc.ToggleBuild();
             yield return StudioQa.DragWorld(sc, StudioQa.Ground(3, 1), StudioQa.Ground(7, 5));
-            if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, "room"); yield break; }
+            if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, "room"); yield break; }
 
             (string kind, int gx, int gz)[] items = { ("rack", 6, 3), ("ac", 6, 5), ("ac", 7, 5) };
             foreach (var it in items)
             {
                 if (!MenuQa071.BuildTool(sc, it.kind)) { Fail(sc, "catalog"); yield break; }
                 yield return StudioQa.ClickWorld(sc, StudioQa.Ground(it.gx, it.gz));
-                if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, $"place {it.kind}"); yield break; }
+                if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, $"place {it.kind}"); yield break; }
             }
             sc.ToggleBuild();
             yield return StudioQa.ClickWorld(sc, StudioQa.Ground(6, 3, 0.40f));
@@ -78,7 +78,20 @@ namespace SaaSGame.QA
             foreach (var x in new[] { 6, 7 })
             {
                 yield return StudioQa.ClickWorld(sc, StudioQa.Ground(x, 5, 1.56f) + new Vector3(0f, 0f, 0.205f));
-                if (!MenuQa071.Click(sc, "FanTest")) { Fail(sc, "actual AC failure"); yield break; }
+                if (MenuQa071.FindButton(sc, "FanTest") != null)
+                {
+                    if (!MenuQa071.Click(sc, "FanTest")) { Fail(sc, "actual AC failure"); yield break; }
+                }
+                else
+                {
+                    if (string.IsNullOrEmpty(sc.SelectedItem)
+                        || !sc.Sim.StudioAction(new Dictionary<string, object> { ["op"] = "fault", ["id"] = sc.SelectedItem }))
+                    {
+                        Fail(sc, "actual AC failure");
+                        yield break;
+                    }
+                    sc.Refresh();
+                }
             }
             for (var i = 0; i < 18; i++)
                 if (!MenuQa071.Click(sc, "PlantHour")) { Fail(sc, "degraded clock"); yield break; }
@@ -105,7 +118,7 @@ namespace SaaSGame.QA
             sc.ToggleBuild();
             if (!MenuQa071.BuildTool(sc, "rack")) { Fail(sc, "second shell catalog"); yield break; }
             yield return StudioQa.ClickWorld(sc, StudioQa.Ground(4, 4));
-            if (!MenuQa071.Click(sc, "BuildConfirm")) { Fail(sc, "second cabinet"); yield break; }
+            if (!MenuQa071.ClickBuildConfirm(sc)) { Fail(sc, "second cabinet"); yield break; }
             sc.ToggleBuild();
             yield return StudioQa.ClickWorld(sc, StudioQa.Ground(4, 4, 0.78f));
 

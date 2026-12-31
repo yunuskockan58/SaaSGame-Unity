@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using SaaSGame.Adapters;
@@ -39,6 +40,25 @@ namespace SaaSGame.UI
         public int EquipmentIndex = 0;
         public ScrollRect MyScroll;
         public RectTransform PreviewBox;
+
+        private static readonly HashSet<string> TeamMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "hire", "recruit_developer", "team_work", "founder_growth_support",
+            "founder_operator_support", "operator_task", "operator_action",
+            "perform_founder_task", "goal_task",
+        };
+        private static readonly Dictionary<string, Texture2D> EquipmentPreviewCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+
+        private string _renderedStage = "";
+        [NonSerialized] private readonly Dictionary<string, Vector2> _savedScrollPositions = new Dictionary<string, Vector2>(StringComparer.Ordinal);
+        private bool _hasPendingInputRestore = false;
+        private string _pendingInputName = "";
+        private string _pendingInputText = "";
+        private int _pendingCaretPos = 0;
+        private int _pendingSelAnchor = 0;
+        private int _pendingSelFocus = 0;
+        private string _pendingInputStage = "";
+        private Vector2 _lastViewSize = Vector2.zero;
 
         public string Tx(string tr, string en) => Locale == "tr" ? tr : en;
 
@@ -107,8 +127,74 @@ namespace SaaSGame.UI
             Paper.anchorMax = new Vector2(0.5f, 0.5f);
             Paper.pivot = new Vector2(0.5f, 0.5f);
             Paper.sizeDelta = new Vector2(1280f, 720f);
-            Paper.localScale = Vector3.one;
+            var viewSize = View.rect.size;
+            if (viewSize.x > 0f && viewSize.y > 0f)
+            {
+                var k = Mathf.Min(viewSize.x / 1280f, viewSize.y / 720f);
+                Paper.localScale = new Vector3(k, k, 1f);
+                _lastViewSize = viewSize;
+            }
+            else
+            {
+                Paper.localScale = Vector3.one;
+            }
             Paper.anchoredPosition = Vector2.zero;
+        }
+
+        private void LateUpdate()
+        {
+            if (View != null)
+            {
+                var viewSize = View.rect.size;
+                if (viewSize.x > 0f && viewSize.y > 0f && viewSize != _lastViewSize)
+                    ScaleUi();
+            }
+
+            if (Paper != null && _savedScrollPositions.Count > 0)
+            {
+                Canvas.ForceUpdateCanvases();
+                foreach (var sr in Paper.GetComponentsInChildren<ScrollRect>(true))
+                {
+                    if (sr != null && _savedScrollPositions.TryGetValue(sr.gameObject.name, out var norm))
+                        sr.normalizedPosition = norm;
+                }
+                _savedScrollPositions.Clear();
+            }
+
+            if (Paper != null && _hasPendingInputRestore)
+            {
+                if (Stage == _pendingInputStage)
+                {
+                    foreach (var input in Paper.GetComponentsInChildren<TMP_InputField>(true))
+                    {
+                        if (input != null && input.gameObject.name == _pendingInputName)
+                        {
+                            input.SetTextWithoutNotify(_pendingInputText);
+                            input.Select();
+                            input.ActivateInputField();
+                            input.caretPosition = Mathf.Clamp(_pendingCaretPos, 0, _pendingInputText.Length);
+                            input.selectionAnchorPosition = Mathf.Clamp(_pendingSelAnchor, 0, _pendingInputText.Length);
+                            input.selectionFocusPosition = Mathf.Clamp(_pendingSelFocus, 0, _pendingInputText.Length);
+                            break;
+                        }
+                    }
+                }
+                _hasPendingInputRestore = false;
+            }
+        }
+
+        private bool TryGetFocusedPaperInput(out TMP_InputField focused)
+        {
+            focused = null;
+            if (Paper == null) return false;
+            var es = EventSystem.current;
+            if (es == null || es.currentSelectedGameObject == null) return false;
+            var go = es.currentSelectedGameObject;
+            if (!go.transform.IsChildOf(Paper)) return false;
+            var input = go.GetComponent<TMP_InputField>();
+            if (input == null || !input.isFocused) return false;
+            focused = input;
+            return true;
         }
 
         public bool ValidSave()
@@ -119,6 +205,11 @@ namespace SaaSGame.UI
 
         public override void Refresh()
         {
+            if (Paper != null && Stage == _renderedStage && TryGetFocusedPaperInput(out _))
+            {
+                UpdateDisplayControls();
+                return;
+            }
             base.Refresh();
             if (Paper != null) Render();
         }
@@ -130,6 +221,8 @@ namespace SaaSGame.UI
             ConfirmAction = "";
             FocusId = "";
             ScrollPos = 0;
+            _savedScrollPositions.Clear();
+            _hasPendingInputRestore = false;
             Time.timeScale = (s == "pause" || ((s == "settings" || s == "slots") && StageBack == "pause")) ? 0f : 1f;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
@@ -177,7 +270,7 @@ namespace SaaSGame.UI
 
         public virtual void ResumeSlot()
         {
-            if (!SaveSlots.LoadSlot(Sim.State, 0))
+            if (!ChapterSave.LoadInto(Sim.State))
             {
                 Note = Tx("Kayıt okunamadı.", "The save could not be read.");
                 Refresh();
@@ -238,47 +331,35 @@ namespace SaaSGame.UI
             }
         }
 
-        public virtual void OnInput()
+        public override void OnInput()
         {
             if (Paper == null) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (!string.IsNullOrEmpty(ConfirmAction)) ConfirmAsk("");
-                else if (Stage == "settings") Nav(StageBack);
-                else if (Stage == "pause") Nav("play");
-                else if (Stage == "company") Nav("play");
-                else if (Stage == "play") Nav("pause");
+                if (!string.IsNullOrEmpty(ConfirmAction)) { ConfirmAsk(""); InputHandled = true; return; }
+                if (Stage == "settings") { Nav(StageBack); InputHandled = true; return; }
+                if (Stage == "pause") { Nav("play"); InputHandled = true; return; }
+                if (Stage == "company") { Nav("play"); InputHandled = true; return; }
+                if (Stage == "play") { Nav("pause"); InputHandled = true; return; }
+                return;
             }
-            else if (Input.GetKeyDown(KeyCode.M)
+            if (Input.GetKeyDown(KeyCode.M)
+                && !IsInputFieldFocused()
                 && (Stage == "play" || Stage == "company")
                 && !Input.GetKey(KeyCode.LeftControl)
                 && !Input.GetKey(KeyCode.RightControl))
             {
                 if (Stage == "play") Section(Area);
                 else Nav("play");
+                InputHandled = true;
             }
         }
 
         public override void OnUnhandledKeyInput()
         {
             if (Stage != "play") return;
-            if (Input.GetKeyDown(KeyCode.Escape) && Screen.fullScreen)
-            {
-                SetDisplayChoice(1);
-                return;
-            }
-            if (!Working)
-            {
-                if (Input.GetKeyDown(KeyCode.F5))
-                {
-                    SaveInfo = ChapterSave.SaveFrom(Sim.State) ? "Vardiya kaydedildi." : DisplayText.L("Kayıt yazılamadı; önceki kayıt korundu.");
-                    Refresh();
-                }
-                else if (Input.GetKeyDown(KeyCode.F9))
-                {
-                    LoadChapter();
-                }
-            }
+            if (IsInputFieldFocused()) return;
+            base.OnUnhandledKeyInput();
         }
 
         public override void OnTick(float delta)
@@ -343,6 +424,36 @@ namespace SaaSGame.UI
         public virtual void Render()
         {
             if (Paper == null) return;
+            if (Stage == _renderedStage)
+            {
+                _savedScrollPositions.Clear();
+                foreach (var sr in Paper.GetComponentsInChildren<ScrollRect>(true))
+                {
+                    if (sr != null && !_savedScrollPositions.ContainsKey(sr.gameObject.name))
+                        _savedScrollPositions[sr.gameObject.name] = sr.normalizedPosition;
+                }
+                if (TryGetFocusedPaperInput(out var activeInput))
+                {
+                    _hasPendingInputRestore = true;
+                    _pendingInputName = activeInput.gameObject.name;
+                    _pendingInputText = activeInput.text;
+                    _pendingCaretPos = activeInput.caretPosition;
+                    _pendingSelAnchor = activeInput.selectionAnchorPosition;
+                    _pendingSelFocus = activeInput.selectionFocusPosition;
+                    _pendingInputStage = Stage;
+                }
+                else
+                {
+                    _hasPendingInputRestore = false;
+                }
+            }
+            else
+            {
+                _savedScrollPositions.Clear();
+                _hasPendingInputRestore = false;
+            }
+            _renderedStage = Stage;
+
             NodeHelpers.ClearChildren(Paper);
             switch (Stage)
             {
@@ -386,7 +497,7 @@ namespace SaaSGame.UI
             Btn("Quit", Tx("Çıkış", "Quit"), () => ConfirmAsk("quit"), 247, 430, 169);
             Put(saved ? Tx("Kayıt bulundu", "Saved shift available") : Tx("Bu profilde henüz kayıt yok.", "No saved shift in this profile yet."), 73, 490, 410, 27, 15, MenuStyle071.Muted);
             Put("01   /   " + Tx("KURUCU OFİSİ", "FOUNDER OFFICE"), 72, 642, 440, 28, 15, MenuStyle071.Gold);
-            Put(Tx("YEREL", "LOCAL") + "   /   0.15.0", 1057, 642, 180, 28, 15, MenuStyle071.Ink);
+            Put(Tx("YEREL", "LOCAL") + "   /   " + DisplayText.VersionLabel(), 1057, 642, 180, 28, 15, MenuStyle071.Ink);
         }
 
         public virtual void Hud()
@@ -466,9 +577,9 @@ namespace SaaSGame.UI
             Btn("Confirm", Tx("Onayla", "Confirm"), ConfirmYes, 273, 185, 255, 46, false, card);
         }
 
-        public override void Action(string t, Action f, bool disabled = false)
+        public override void Action(string t, Action f, bool disabled, string methodTag)
         {
-            base.Action(t, f, disabled);
+            base.Action(t, f, disabled, methodTag);
         }
 
         public virtual string[] TabNames()
@@ -549,37 +660,27 @@ namespace SaaSGame.UI
 
         public void DepartmentActions(RectTransform workspace)
         {
-            var scrollGo = new GameObject("DepartmentScroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
-            scrollGo.transform.SetParent(workspace, false);
-            var scrollRt = scrollGo.GetComponent<RectTransform>();
-            MenuStyle071.Place(scrollRt, 24, 119, 908, 431);
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.horizontal = false;
-            sr.vertical = true;
+            var sr = UiHelpers.CreateScrollRect(workspace, "DepartmentScroll", 9f);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), 24, 119, 908, 431);
+            var vlg = sr.content.GetComponent<VerticalLayoutGroup>();
+            vlg.childControlHeight = true;
             MyScroll = sr;
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollRt, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 9f;
-            vlg.childControlWidth = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childControlHeight = false;
-            var fitter = contentGo.GetComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            sr.content = contentRt;
 
             switch (Area)
             {
-                case 0: StageActions(contentRt, false); break;
-                case 1: Finance(contentRt); break;
-                case 2: Equipment(contentRt); break;
-                case 3: Team(contentRt); break;
+                case 0: StageActions(sr.content, false); break;
+                case 1: Finance(sr.content); break;
+                case 2: Equipment(sr.content); break;
+                case 3: Team(sr.content); break;
             }
+
+            if (ScrollPos > 0)
+                sr.verticalNormalizedPosition = Mathf.Clamp01(1f - ScrollPos / 1000f);
+            sr.onValueChanged.AddListener(_ =>
+            {
+                if (sr == MyScroll)
+                    ScrollPos = Mathf.RoundToInt((1f - Mathf.Clamp01(sr.verticalNormalizedPosition)) * 1000f);
+            });
         }
 
         public TextMeshProUGUI Body(Transform outRoot, string t, int px = 17, Color? col = null)
@@ -595,11 +696,25 @@ namespace SaaSGame.UI
             var box = UiHelpers.CreatePanel("Row", outRoot, new Color(0.14f, 0.22f, 0.25f, 1f));
             var hlg = box.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(12, 12, 6, 6);
+            hlg.spacing = 8f;
+            hlg.childControlWidth = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childControlHeight = true;
+            var boxLe = box.gameObject.AddComponent<LayoutElement>();
+            boxLe.minHeight = 36f;
+
             var lab = UiHelpers.CreateLabel("Caption", box, caption, 16);
             lab.color = MenuStyle071.Muted;
+            lab.textWrappingMode = TextWrappingModes.Normal;
+            var labLe = lab.gameObject.AddComponent<LayoutElement>();
+            labLe.flexibleWidth = 1f;
+
             var val = UiHelpers.CreateLabel("Value", box, value, 18);
             val.color = MenuStyle071.Ink;
-            val.alignment = TextAlignmentOptions.Right;
+            val.alignment = TextAlignmentOptions.MidlineRight;
+            var valLe = val.gameObject.AddComponent<LayoutElement>();
+            valLe.minWidth = 120f;
+            valLe.flexibleWidth = 0f;
         }
 
         public virtual void StageActions(Transform outRoot, bool onlyTeam)
@@ -609,14 +724,51 @@ namespace SaaSGame.UI
                 OpeningJobs(outRoot);
                 return;
             }
-            if (!onlyTeam)
+            var count = 0;
+            if (Panel != null)
+            {
+                var snapshot = new List<Transform>(Panel.childCount);
+                for (var i = 0; i < Panel.childCount; i++) snapshot.Add(Panel.GetChild(i));
+                var isLightSheet = this is Menu080;
+                for (var i = 0; i < snapshot.Count; i++)
+                {
+                    var child = snapshot[i];
+                    var lbl = child.GetComponent<TextMeshProUGUI>();
+                    var btn = child.GetComponent<Button>();
+                    if (lbl != null && btn == null)
+                    {
+                        if (onlyTeam || i < 3 || (!string.IsNullOrEmpty(lbl.text) && lbl.text.Contains("F5 ")) || string.IsNullOrEmpty(lbl.text))
+                            continue;
+                        if (isLightSheet) lbl.color = MenuStyle071.Ink;
+                        child.SetParent(outRoot, false);
+                    }
+                    else if (btn != null)
+                    {
+                        var method = ActionTags.TryGetValue(child.gameObject, out var tag) ? tag : "";
+                        if (method == "load_chapter" || method == "reset_day") continue;
+                        if (onlyTeam && !TeamMethods.Contains(method)) continue;
+                        MenuStyle071.Paint(btn, false);
+                        var btnTmp = btn.GetComponentInChildren<TextMeshProUGUI>();
+                        if (btnTmp != null) btnTmp.textWrappingMode = TextWrappingModes.Normal;
+                        var le = child.GetComponent<LayoutElement>() ?? child.gameObject.AddComponent<LayoutElement>();
+                        le.minHeight = 44f;
+                        le.preferredHeight = 44f;
+                        child.SetParent(outRoot, false);
+                        count++;
+                    }
+                }
+            }
+            if (onlyTeam && count == 0)
+            {
+                Body(outRoot, Tx("Bu aşamada açık bir işe alım veya görev ataması yok.", "No hiring or task assignment is available at this stage."));
+            }
+            if (!onlyTeam && count == 0)
             {
                 var restart = UiHelpers.CreateButton("Restart", outRoot, Tx("Yeni şirket kur", "Start a company"), () => ConfirmAsk("new"));
                 MenuStyle071.Paint(restart, false);
-            }
-            else
-            {
-                Body(outRoot, Tx("Bu aşamada açık bir işe alım veya görev ataması yok.", "No hiring or task assignment is available at this stage."));
+                var le = restart.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = 44f;
+                le.preferredHeight = 44f;
             }
         }
 
@@ -627,7 +779,12 @@ namespace SaaSGame.UI
             Body(outRoot, string.Format(Tx("Bugün {0} saatin var. İlk müşterini seç.", "You have {0} hours today. Choose your first client."), Sim.Time), 20, MenuStyle071.Ink);
             var h = new GameObject("OffersRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             h.transform.SetParent(outRoot, false);
-            h.GetComponent<HorizontalLayoutGroup>().spacing = 14f;
+            var hlg = h.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 14f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = false;
             for (var i = 0; i < Shift.Offers.Count; i++)
             {
                 var idx = i;
@@ -636,6 +793,10 @@ namespace SaaSGame.UI
                 var v = tile.gameObject.AddComponent<VerticalLayoutGroup>();
                 v.spacing = 10f;
                 v.padding = new RectOffset(18, 18, 18, 18);
+                v.childControlWidth = true;
+                v.childControlHeight = true;
+                v.childForceExpandWidth = true;
+                v.childForceExpandHeight = false;
                 Body(tile, i == 0 ? Tx("WEB PROJESİ", "WEB PROJECT") : Tx("UYGULAMA PROJESİ", "APP PROJECT"), 14, MenuStyle071.Gold);
                 Body(tile, i == 0 ? Tx("Mahalle sitesi", "Neighbourhood website") : Tx("Klinik randevu uygulaması", "Clinic booking app"), 22, MenuStyle071.Ink);
                 Body(tile, string.Format(Tx("{0} saat çalışma · Teslimde ödeme", "{0} hours of work · Paid on delivery"), offer.GetInt("hours", 3)));
@@ -646,6 +807,9 @@ namespace SaaSGame.UI
                     Body(tile, terms, 16, MenuStyle071.Gold);
                 var b = UiHelpers.CreateButton($"Offer{i}", tile, string.Format(Tx("İşi al   /   ${0}", "Take job   /   ${0}"), offer.GetInt("fee", 480)), () => AcceptJob(idx));
                 MenuStyle071.Paint(b, false);
+                var bLe = b.gameObject.AddComponent<LayoutElement>();
+                bLe.minHeight = 42f;
+                bLe.preferredHeight = 42f;
             }
         }
 
@@ -688,12 +852,63 @@ namespace SaaSGame.UI
         {
             var cols = new GameObject("EquipmentCols", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             cols.transform.SetParent(outRoot, false);
-            cols.GetComponent<HorizontalLayoutGroup>().spacing = 18f;
+            var colsHlg = cols.GetComponent<HorizontalLayoutGroup>();
+            colsHlg.spacing = 18f;
+            colsHlg.childControlWidth = true;
+            colsHlg.childControlHeight = true;
+            colsHlg.childForceExpandWidth = false;
+            colsHlg.childForceExpandHeight = false;
 
             var left = new GameObject("Left", typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
             left.SetParent(cols.transform, false);
+            var leftVlg = left.GetComponent<VerticalLayoutGroup>();
+            leftVlg.spacing = 7f;
+            leftVlg.childControlWidth = true;
+            leftVlg.childForceExpandWidth = true;
+            leftVlg.childControlHeight = true;
+            var leftLe = left.gameObject.AddComponent<LayoutElement>();
+            leftLe.minWidth = 400f;
+            leftLe.preferredWidth = 400f;
+            leftLe.flexibleWidth = 0f;
+
             var right = new GameObject("Right", typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
             right.SetParent(cols.transform, false);
+            var rightVlg = right.GetComponent<VerticalLayoutGroup>();
+            rightVlg.spacing = 7f;
+            rightVlg.childControlWidth = true;
+            rightVlg.childForceExpandWidth = true;
+            rightVlg.childControlHeight = true;
+            var rightLe = right.gameObject.AddComponent<LayoutElement>();
+            rightLe.flexibleWidth = 1f;
+
+            var groups = new[]
+            {
+                Tx("Sunucu", "Compute"),
+                Tx("Kabin", "Racks"),
+                Tx("Soğutma", "Cooling"),
+                Tx("Ağ", "Network"),
+                Tx("Ofis", "Office"),
+            };
+            var sel = UiHelpers.CreateDropdown(
+                left,
+                "EquipmentCategory",
+                groups,
+                MenuStyle071.GlassSoft,
+                MenuStyle071.Border,
+                MenuStyle071.Ink,
+                15);
+            var selLe = sel.gameObject.AddComponent<LayoutElement>();
+            selLe.minHeight = 40f;
+            selLe.preferredHeight = 40f;
+            sel.SetValueWithoutNotify(Mathf.Clamp(EquipmentGroup, 0, groups.Length - 1));
+            sel.RefreshShownValue();
+            sel.onValueChanged.AddListener(i =>
+            {
+                EquipmentGroup = i;
+                EquipmentIndex = 0;
+                ScrollPos = 0;
+                Refresh();
+            });
 
             var entries = EquipmentGroup == 4
                 ? new List<Dictionary<string, object>>
@@ -708,13 +923,19 @@ namespace SaaSGame.UI
             {
                 var idx = i;
                 var entry = entries[i];
-                var b = UiHelpers.CreateButton($"Asset{i}", left, entry.GetString("name", ""), () => ChooseAsset(idx));
+                var title = DisplayText.L(entry.GetString("name", ""));
+                var b = UiHelpers.CreateButton($"Asset{i}", left, title, () => ChooseAsset(idx));
                 MenuStyle071.Paint(b, i == EquipmentIndex);
+                var bLe = b.gameObject.AddComponent<LayoutElement>();
+                bLe.minHeight = 40f;
+                bLe.preferredHeight = 40f;
             }
 
             EquipmentIndex = Mathf.Clamp(EquipmentIndex, 0, Mathf.Max(0, entries.Count - 1));
             var chosen = entries[EquipmentIndex];
-            Body(right, chosen.GetString("name", ""), 22, MenuStyle071.Ink);
+            var key = chosen.GetString("id", "");
+            AssetPreview(right, key);
+            Body(right, DisplayText.L(chosen.GetString("name", "")), 22, MenuStyle071.Ink);
             if (EquipmentGroup == 4)
             {
                 Body(right, Tx("Ofis donanımı • sahne modeli. Satın alınabilir bir yükseltme değil.", "Office furnishing • scene model, not a purchasable upgrade."));
@@ -723,8 +944,11 @@ namespace SaaSGame.UI
             var quote = Sim.GearQuote(EquipmentGroup, EquipmentIndex);
             Body(right, string.Format(Tx("Bedel ${0}   ·   Günlük gider ${1}", "Price ${0}   ·   Daily cost ${1}"),
                 chosen.GetInt("price", 0), chosen.GetInt("daily", 0)), 17, MenuStyle071.Gold);
+            if (chosen.ContainsKey("compute"))
+                Body(right, string.Format(Tx("İşlem kapasitesi: {0} · Kabin ihtiyacı: {1} yuva", "Compute rating: {0} · Rack slots required: {1}"),
+                    chosen.GetInt("compute", 0), chosen.GetInt("slots", 0)));
             if (quote.GetInt("cap", 0) == 0)
-                Body(right, Tx("Mevcut kurulumda çalışmaz. Eksik koşul: ", "Cannot operate in this configuration. Constraint: ") + quote.GetString("reason", ""), 16, MenuStyle071.Gold);
+                Body(right, Tx("Mevcut kurulumda çalışmaz. Eksik koşul: ", "Cannot operate in this configuration. Constraint: ") + DisplayText.L(quote.GetString("reason", "")), 16, MenuStyle071.Gold);
             else
                 Body(right, string.Format(Tx("Kurulum sonrası kullanılabilir kapasite: {0}", "Usable capacity after installation: {0}"), quote.GetInt("cap", 0)));
 
@@ -737,17 +961,139 @@ namespace SaaSGame.UI
                     var b = UiHelpers.CreateButton("ConfirmInstall", right, Tx("Kurulumu onayla", "Confirm installation"), () => { ConfirmPreview(); Refresh(); });
                     MenuStyle071.Paint(b, true);
                     b.interactable = allowed;
+                    var bLe = b.gameObject.AddComponent<LayoutElement>();
+                    bLe.minHeight = 40f;
                 }
                 else
                 {
                     var b = UiHelpers.CreateButton("ReviewInstall", right, Tx("Kurulumu incele", "Review installation"), () => { SetPreview(EquipmentGroup, EquipmentIndex); Refresh(); });
                     MenuStyle071.Paint(b, true);
                     b.interactable = allowed;
+                    var bLe = b.gameObject.AddComponent<LayoutElement>();
+                    bLe.minHeight = 40f;
+                }
+                if (!allowed)
+                {
+                    Body(right, quote.GetBool("already", false)
+                        ? Tx("Zaten kurulu.", "Already installed.")
+                        : (Sim.Cash < quote.GetInt("price", 0)
+                            ? Tx("Yetersiz bütçe.", "Insufficient cash.")
+                            : Tx("Alan yetersiz.", "Not enough floor space.")));
                 }
             }
             else
             {
                 Body(right, Tx("Katalog önizlemesi. Satın alma, uygun hosting işi sırasında açılır.", "Catalogue preview. Purchase opens during an eligible hosting job."));
+            }
+        }
+
+        public void AssetPreview(Transform outRoot, string id)
+        {
+            var tex = string.IsNullOrEmpty(id) ? null : RenderEquipmentPreview(id);
+            if (tex == null)
+            {
+                var fallback = UiHelpers.CreatePanel("PreviewPlaceholder", outRoot, MenuStyle071.Hex("#12333a"));
+                var fLe = fallback.gameObject.AddComponent<LayoutElement>();
+                fLe.minHeight = 134f;
+                fLe.preferredHeight = 134f;
+                var caption = UiHelpers.CreateLabel("PreviewCaption", fallback,
+                    string.IsNullOrEmpty(id) ? "● ────── ◊ ────── ●" : Tx("Ofis donanımı", "Office furnishing"), 24);
+                caption.color = MenuStyle071.Lime;
+                caption.alignment = TextAlignmentOptions.Center;
+                var cRt = caption.rectTransform;
+                cRt.anchorMin = Vector2.zero;
+                cRt.anchorMax = Vector2.one;
+                cRt.offsetMin = Vector2.zero;
+                cRt.offsetMax = Vector2.zero;
+                return;
+            }
+
+            var previewGo = new GameObject("EquipmentPreview", typeof(RectTransform), typeof(RawImage), typeof(LayoutElement));
+            previewGo.transform.SetParent(outRoot, false);
+            var raw = previewGo.GetComponent<RawImage>();
+            raw.texture = tex;
+            raw.raycastTarget = false;
+            var le = previewGo.GetComponent<LayoutElement>();
+            le.minHeight = 143f;
+            le.preferredHeight = 143f;
+        }
+
+        private static Texture2D RenderEquipmentPreview(string id)
+        {
+            if (EquipmentPreviewCache.TryGetValue(id, out var cached) && cached != null)
+                return cached;
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return null;
+            var prefab = Resources.Load<GameObject>($"ekipman/{id}");
+            if (prefab == null) return null;
+
+            const int width = 280;
+            const int height = 143;
+            var stagePos = new Vector3(4500f, -4500f, 4500f);
+            GameObject instance = null;
+            GameObject camGo = null;
+            GameObject lightGo = null;
+            RenderTexture rt = null;
+            var prevRt = RenderTexture.active;
+
+            try
+            {
+                instance = Instantiate(prefab, stagePos, Quaternion.identity);
+                var bounds = new Bounds(stagePos, Vector3.zero);
+                var hasBounds = false;
+                foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                    else bounds.Encapsulate(r.bounds);
+                }
+                if (!hasBounds) return null;
+
+                var center = bounds.center;
+                var span = Mathf.Max(bounds.size.magnitude, 0.5f);
+
+                camGo = new GameObject("PreviewCamera");
+                camGo.transform.position = center + new Vector3(1f, 0.68f, 1.38f) * span;
+                camGo.transform.LookAt(center);
+                var cam = camGo.AddComponent<Camera>();
+                cam.orthographic = true;
+                cam.orthographicSize = Mathf.Max(bounds.size.y * 0.75f, span * 0.405f);
+                cam.nearClipPlane = 0.05f;
+                cam.farClipPlane = span * 6f + 10f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = MenuStyle071.Hex("#203941");
+                cam.enabled = false;
+
+                lightGo = new GameObject("PreviewLight");
+                lightGo.transform.localEulerAngles = new Vector3(46f, -36f, 0f);
+                var light = lightGo.AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = 1.6f;
+
+                rt = RenderTexture.GetTemporary(width, height, 16, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+
+                var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                {
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply(false, false);
+                EquipmentPreviewCache[id] = tex;
+                return tex;
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                RenderTexture.active = prevRt;
+                if (rt != null) RenderTexture.ReleaseTemporary(rt);
+                NodeHelpers.SafeDestroy(lightGo);
+                NodeHelpers.SafeDestroy(camGo);
+                NodeHelpers.SafeDestroy(instance);
             }
         }
 

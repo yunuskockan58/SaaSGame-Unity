@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ namespace SaaSGame.Office
 {
     /// <summary>
     /// Lightweight cached loader for modular environment PBR textures and GLB meshes.
+    /// Loads strictly from Resources (and AssetLoader StreamingAssets fallback for async).
     /// </summary>
     public class EnvironmentAssets
     {
@@ -19,34 +21,22 @@ namespace SaaSGame.Office
         private static readonly Dictionary<string, Material> MatCache = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Mesh> MeshCache = new Dictionary<string, Mesh>();
         private static readonly Dictionary<string, GameObject> PrefabCache = new Dictionary<string, GameObject>();
+        private static readonly Dictionary<Material, Material> NightMatClones = new Dictionary<Material, Material>();
 
         public static Texture2D LoadTexture(string relativePath)
         {
-            if (TexCache.TryGetValue(relativePath, out var cached)) return cached;
+            if (string.IsNullOrWhiteSpace(relativePath)) return null;
+            if (TexCache.TryGetValue(relativePath, out var cached) && cached != null) return cached;
 
-            Texture2D tex = null;
-            var fullPath = Path.Combine(Application.dataPath, "Art", relativePath);
-            if (File.Exists(fullPath))
-            {
-                var bytes = File.ReadAllBytes(fullPath);
-                tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-                if (!tex.LoadImage(bytes, false))
-                {
-                    Object.Destroy(tex);
-                    tex = null;
-                }
-                else
-                {
-                    tex.wrapMode = TextureWrapMode.Repeat;
-                    tex.filterMode = FilterMode.Trilinear;
-                    tex.anisoLevel = 8;
-                    tex.Apply(true, false);
-                }
-            }
-            if (tex == null)
-            {
-                tex = Resources.Load<Texture2D>(Path.ChangeExtension(relativePath, null));
-            }
+            var normalized = relativePath.Replace('\\', '/').TrimStart('/');
+            if (normalized.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase))
+                normalized = normalized.Substring("Resources/".Length);
+            var resourcePath = Path.ChangeExtension(normalized, null);
+
+            var tex = Resources.Load<Texture2D>(resourcePath);
+            if (tex == null && !resourcePath.StartsWith(EnvDir + "/", StringComparison.OrdinalIgnoreCase))
+                tex = Resources.Load<Texture2D>($"{TexDir}/{resourcePath}");
+
             TexCache[relativePath] = tex;
             return tex;
         }
@@ -61,9 +51,11 @@ namespace SaaSGame.Office
         {
             var albedoColor = tint ?? Color.white;
             var key = $"{texName}:{tileMeters:F2}:{ColorUtility.ToHtmlStringRGBA(albedoColor)}:{triplanar}:{roughnessVal:F2}:{normalStrength:F2}";
-            if (MatCache.TryGetValue(key, out var cached)) return cached;
+            if (MatCache.TryGetValue(key, out var cached) && cached != null) return cached;
 
             var mat = NodeHelpers.CreateStandardMaterial(albedoColor, 0f, Mathf.Clamp01(1f - roughnessVal));
+            mat.hideFlags = HideFlags.HideAndDontSave;
+
             var alb = LoadTexture($"{TexDir}/{texName}_albedo.png");
             if (alb != null)
             {
@@ -90,11 +82,22 @@ namespace SaaSGame.Office
             return mat;
         }
 
-        public static Mesh LoadMesh(string assetName)
+        public static GameObject LoadPrefab(string assetName)
         {
-            if (MeshCache.TryGetValue(assetName, out var cached)) return cached;
+            if (string.IsNullOrWhiteSpace(assetName)) return null;
+            if (PrefabCache.TryGetValue(assetName, out var cached) && cached != null) return cached;
 
             var res = Resources.Load<GameObject>($"{EnvDir}/{assetName}");
+            if (res != null) PrefabCache[assetName] = res;
+            return res;
+        }
+
+        public static Mesh LoadMesh(string assetName)
+        {
+            if (string.IsNullOrWhiteSpace(assetName)) return null;
+            if (MeshCache.TryGetValue(assetName, out var cached) && cached != null) return cached;
+
+            var res = LoadPrefab(assetName);
             Mesh extracted = null;
             if (res != null)
             {
@@ -111,14 +114,22 @@ namespace SaaSGame.Office
 
         public static async Task<Mesh> LoadMeshAsync(string assetName)
         {
+            if (string.IsNullOrWhiteSpace(assetName)) return null;
             if (MeshCache.TryGetValue(assetName, out var cached) && cached != null) return cached;
 
             var go = await AssetLoader.LoadGlbAsync($"{EnvDir}/{assetName}.glb");
             if (go == null) return null;
             var extracted = ExtractFirstMesh(go);
+            if (PrefabCache.TryGetValue(assetName, out var prev) && prev != null && prev != go)
+                NodeHelpers.SafeDestroy(prev);
+
             PrefabCache[assetName] = go;
             go.SetActive(false);
-            Object.DontDestroyOnLoad(go);
+            if (Application.isPlaying)
+                UnityEngine.Object.DontDestroyOnLoad(go);
+            else
+                go.hideFlags = HideFlags.HideAndDontSave;
+
             MeshCache[assetName] = extracted;
             return extracted;
         }
@@ -136,6 +147,19 @@ namespace SaaSGame.Office
         }
 
         public static void RegisterNightMaterials(
+            GameObject root,
+            List<Material> lampMats,
+            List<Material> winWarmA,
+            List<Material> winWarmB)
+        {
+            if (root == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                RegisterNightMaterials(r, lampMats, winWarmA, winWarmB);
+            }
+        }
+
+        public static void RegisterNightMaterials(
             Renderer renderer,
             List<Material> lampMats,
             List<Material> winWarmA,
@@ -143,27 +167,41 @@ namespace SaaSGame.Office
         {
             if (renderer == null) return;
             var mats = renderer.sharedMaterials;
-            if (mats == null) return;
-            foreach (var mat in mats)
+            if (mats == null || mats.Length == 0) return;
+
+            var changed = false;
+            for (var i = 0; i < mats.Length; i++)
             {
+                var mat = mats[i];
                 if (mat == null) continue;
                 var mname = mat.name ?? "";
-                if (mname.StartsWith("WarmLampGlow") || mname.StartsWith("BollardGlow"))
+                var isLamp = mname.StartsWith("WarmLampGlow", StringComparison.Ordinal) || mname.StartsWith("BollardGlow", StringComparison.Ordinal);
+                var isWinA = mname.StartsWith("WindowWarmA", StringComparison.Ordinal);
+                var isWinB = mname.StartsWith("WindowWarmB", StringComparison.Ordinal);
+                if (!isLamp && !isWinA && !isWinB) continue;
+
+                if (!NightMatClones.TryGetValue(mat, out var clone) || clone == null)
                 {
-                    mat.EnableKeyword("_EMISSION");
-                    if (lampMats != null && !lampMats.Contains(mat)) lampMats.Add(mat);
+                    clone = new Material(mat)
+                    {
+                        name = mat.name,
+                        hideFlags = HideFlags.HideAndDontSave,
+                    };
+                    clone.EnableKeyword("_EMISSION");
+                    NightMatClones[mat] = clone;
                 }
-                else if (mname.StartsWith("WindowWarmA"))
+                if (mats[i] != clone)
                 {
-                    mat.EnableKeyword("_EMISSION");
-                    if (winWarmA != null && !winWarmA.Contains(mat)) winWarmA.Add(mat);
+                    mats[i] = clone;
+                    changed = true;
                 }
-                else if (mname.StartsWith("WindowWarmB"))
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    if (winWarmB != null && !winWarmB.Contains(mat)) winWarmB.Add(mat);
-                }
+
+                if (isLamp && lampMats != null && !lampMats.Contains(clone)) lampMats.Add(clone);
+                else if (isWinA && winWarmA != null && !winWarmA.Contains(clone)) winWarmA.Add(clone);
+                else if (isWinB && winWarmB != null && !winWarmB.Contains(clone)) winWarmB.Add(clone);
             }
+            if (changed)
+                renderer.sharedMaterials = mats;
         }
 
         public static GameObject SpawnMesh(
@@ -179,14 +217,12 @@ namespace SaaSGame.Office
             var resPrefab = Resources.Load<GameObject>($"{EnvDir}/{assetName}");
             if (resPrefab != null)
             {
-                go = Object.Instantiate(resPrefab);
+                go = UnityEngine.Object.Instantiate(resPrefab);
                 go.name = assetName;
-                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
-                    r.shadowCastingMode = castShadow;
             }
             else if (PrefabCache.TryGetValue(assetName, out var template) && template != null)
             {
-                go = Object.Instantiate(template);
+                go = UnityEngine.Object.Instantiate(template);
                 go.name = assetName;
                 go.SetActive(true);
             }
@@ -198,8 +234,9 @@ namespace SaaSGame.Office
                     go = new GameObject(assetName, typeof(MeshFilter), typeof(MeshRenderer));
                     go.GetComponent<MeshFilter>().sharedMesh = mesh;
                     var mr = go.GetComponent<MeshRenderer>();
-                    mr.sharedMaterial = NodeHelpers.CreateStandardMaterial(new Color(0.55f, 0.62f, 0.58f), 0f, 0.15f);
-                    mr.shadowCastingMode = castShadow;
+                    var fallbackMat = NodeHelpers.CreateStandardMaterial(new Color(0.55f, 0.62f, 0.58f), 0f, 0.15f);
+                    fallbackMat.hideFlags = HideFlags.HideAndDontSave;
+                    mr.sharedMaterial = fallbackMat;
                 }
             }
             if (go == null) return null;

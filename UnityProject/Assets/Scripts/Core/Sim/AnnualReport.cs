@@ -40,7 +40,7 @@ namespace SaaSGame.Core.Sim
 
         public static int YearOfDay(int day) => CalendarLedger.Date(Math.Max(1, day))["year"];
         public static int AnniversaryOfYear(int year) => Math.Max(1, year - MinYear + 1);
-        public static int CalcTax(int netProfit) => netProfit > 0 ? (int)Math.Round(netProfit * TaxRate) : 0;
+        public static int CalcTax(int netProfit) => netProfit > 0 ? (int)Math.Round(netProfit * TaxRate, MidpointRounding.AwayFromZero) : 0;
 
         private static int Spendable(Dictionary<string, object> s)
         {

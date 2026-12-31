@@ -64,6 +64,7 @@ namespace SaaSGame.UI
             if (Stage == "lab" && Input.GetKeyDown(KeyCode.Escape))
             {
                 OpenTeamPage();
+                InputHandled = true;
                 return;
             }
             base.OnInput();
@@ -154,8 +155,11 @@ namespace SaaSGame.UI
                     var r = VirtualLab.Vector(kv.Key, kv.Value?.ToString() ?? "fit");
                     for (var i = 0; i < 3; i++) reserved[i] += r[i];
                 }
-                var total = HostRoom.HOSTS.GetDict("rack").GetList("capacity");
-                Put($"{Tx("Ayrılan / rack", "Reserved / rack")}   CPU {reserved[0]}/{total[0]}   RAM {reserved[1]}/{total[1]} GB   SSD {reserved[2]}/{total[2]} GB", 17, 460, 698, 27, 17, MenuStyle071.Muted, p);
+                var total = HostRoom.HOSTS.GetList("rack");
+                var t0 = total.Count > 0 ? total[0] : 0;
+                var t1 = total.Count > 1 ? total[1] : 0;
+                var t2 = total.Count > 2 ? total[2] : 0;
+                Put($"{Tx("Ayrılan / rack", "Reserved / rack")}   CPU {reserved[0]}/{t0}   RAM {reserved[1]}/{t1} GB   SSD {reserved[2]}/{t2} GB", 17, 460, 698, 27, 17, MenuStyle071.Muted, p);
                 var last = s.GetString("last", "");
                 Put(last != "" ? Word(last) : "", 17, 493, 698, 27, 16, MenuStyle071.Muted, p);
             }

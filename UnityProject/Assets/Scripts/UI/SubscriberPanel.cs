@@ -57,32 +57,9 @@ namespace SaaSGame.UI
 
         public static RectTransform MakeList(Transform p, string id, float x, float y, float w, float h)
         {
-            var scrollGo = new GameObject(id, typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(p, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), x, y, w, h);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            return contentRt;
+            var sr = UiHelpers.CreateScrollRect(p, id, 6f, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), x, y, w, h);
+            return sr.content;
         }
 
         public static RectTransform MakeRow(Transform rows, string id, float h)
@@ -218,7 +195,7 @@ namespace SaaSGame.UI
             for (int i = 0; i < Strategies.Length; i++)
             {
                 string key = Strategies[i];
-                Btn(sc, p, "SaaSPrice" + Cap(key), (key == policy ? "✓ " : "") + PolicyName(sc, key) + suffixes[i], () => Choose(sc, key), 204 + i * 177, 190, 169, key == policy);
+                Btn(sc, p, "SaaSPrice" + Cap(key), (key == policy ? "√ " : "") + PolicyName(sc, key) + suffixes[i], () => Choose(sc, key), 204 + i * 177, 190, 169, key == policy);
             }
             var work = Btn(sc, p, "ProductDevelop", sc.Tx("Masada geliştir", "Develop at desk"), () => ProductPortfolioPanel.Act(sc, "booking", "develop"), 741, 190, 172);
             work.interactable = sc.Sim.Feature < 6 && ProductPortfolioPanel.CanWork(sc);

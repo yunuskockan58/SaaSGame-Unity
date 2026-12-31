@@ -71,7 +71,8 @@ namespace SaaSGame.UI
             {
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
-                name = $"OfficeIcon_{kind}"
+                name = $"OfficeIcon_{kind}",
+                hideFlags = HideFlags.HideAndDontSave,
             };
             var pixels = new Color[TexSize * TexSize];
             var painter = new Painter(pixels, TexSize, TexSize, Scale);
@@ -92,6 +93,7 @@ namespace SaaSGame.UI
             tex.SetPixels(pixels);
             tex.Apply(false, false);
             var sprite = Sprite.Create(tex, new Rect(0, 0, TexSize, TexSize), new Vector2(0.5f, 0.5f), 100f);
+            sprite.hideFlags = HideFlags.HideAndDontSave;
             Cache[cacheKey] = sprite;
             return sprite;
         }

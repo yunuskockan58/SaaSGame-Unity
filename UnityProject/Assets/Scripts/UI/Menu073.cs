@@ -54,6 +54,7 @@ namespace SaaSGame.UI
             if (Stage == "hosts" && Input.GetKeyDown(KeyCode.Escape))
             {
                 OpenManagement();
+                InputHandled = true;
                 return;
             }
             base.OnInput();
@@ -113,7 +114,7 @@ namespace SaaSGame.UI
             if (AnnexChassis != null && PhysicalPlant.Bound(s, "annex") != "-") AnnexChassis.SetActive(false);
             if (HardwareSignature == key) return;
             HardwareSignature = key;
-            if (HardwareRoot != null) Destroy(HardwareRoot);
+            if (HardwareRoot != null) NodeHelpers.SafeDestroy(HardwareRoot);
             HardwareRoot = NodeHelpers.CreateNode3D("HostHardware", Annex.transform);
             if (s.GetBool("rack", false) && PhysicalPlant.Bound(s, "rack") == "-")
             {
@@ -121,6 +122,11 @@ namespace SaaSGame.UI
                 AddAsset("server_2u", new Vector3(4.32f, 0.47f, -1.31f), 0.088f, 0f, HardwareRoot.transform);
                 var statusColor = (s.GetString("fault", "") == "rack" || s.GetInt("hot", 0) > 0) ? new Color(1f, 0.27f, 0f) : new Color(0.5f, 1f, 0.83f);
                 var lens = NodeHelpers.CreateBox("RackStatusLens", new Vector3(0.23f, 0.055f, 0.04f), statusColor, HardwareRoot.transform);
+                var lensCol = lens.GetComponent<Collider>();
+                if (lensCol != null) NodeHelpers.SafeDestroy(lensCol);
+                var lensRend = lens.GetComponent<MeshRenderer>();
+                if (lensRend != null && lensRend.sharedMaterial != null)
+                    lensRend.sharedMaterial.hideFlags = HideFlags.HideAndDontSave;
                 lens.transform.localPosition = new Vector3(4.32f, 0.80f, -1.23f);
             }
             if (s.GetString("extra", "") == "wall")
@@ -140,7 +146,12 @@ namespace SaaSGame.UI
                 var bad = s.GetBool("base_fault", false) || s.GetInt("hot", 0) > 0;
                 var c = bad ? new Color(1f, 0.27f, 0f) : s.GetBool("base_on", false) ? new Color(0.5f, 1f, 0.83f) : Color.gray;
                 var r = SignalLamp.GetComponent<MeshRenderer>();
-                if (r != null) r.material.color = c;
+                if (r != null && r.sharedMaterial != null)
+                {
+                    r.sharedMaterial.color = c;
+                    r.sharedMaterial.EnableKeyword("_EMISSION");
+                    if (r.sharedMaterial.HasProperty("_EmissionColor")) r.sharedMaterial.SetColor("_EmissionColor", c);
+                }
                 SignalLamp.transform.localEulerAngles = new Vector3(0f, 0f, bad ? 0.78f * Mathf.Rad2Deg : 0f);
             }
         }
@@ -157,11 +168,14 @@ namespace SaaSGame.UI
             foreach (var kv in HostRoom.HOSTS)
             {
                 var host = kv.Key;
-                var cap = kv.Value is Dictionary<string, object> hd ? hd.GetList("capacity") : new List<object>();
+                var cap = kv.Value as List<object> ?? new List<object>();
                 var u = HostRoom.Usage(s, host, s.GetInt("hour", 0));
                 var active = host == "annex" || s.GetBool("rack", false);
+                var c0 = cap.Count > 0 ? cap[0] : 0;
+                var c1 = cap.Count > 1 ? cap[1] : 0;
+                var c2 = cap.Count > 2 ? cap[2] : 0;
                 var line = active
-                    ? $"CPU {u[0]}/{cap[0]}   RAM {u[1]}/{cap[1]} GB   SSD {u[2]}/{cap[2]} GB"
+                    ? $"CPU {u[0]}/{c0}   RAM {u[1]}/{c1} GB   SSD {u[2]}/{c2} GB"
                     : Tx("Boş alan", "Empty bay");
                 Put($"{host.ToUpper()}   {line}", 16, y, 470, 32, 16, MenuStyle071.Ink, p);
                 y += 32;

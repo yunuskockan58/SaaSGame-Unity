@@ -74,19 +74,31 @@ namespace SaaSGame.QA
             return true;
         }
 
+        public static Button FindBuildConfirm(Menu080 sc)
+            => FindButton(sc, "ConfirmTool") ?? FindButton(sc, "BuildConfirm");
+
+        public static bool ClickBuildConfirm(Menu080 sc)
+            => FindButton(sc, "ConfirmTool") != null ? Click(sc, "ConfirmTool") : Click(sc, "BuildConfirm");
+
+        public static bool ClickBuildCancel(Menu080 sc)
+            => FindButton(sc, "CancelTool") != null ? Click(sc, "CancelTool") : Click(sc, "BuildCancel");
+
         public static bool BuildTool(Menu080 sc, string id)
         {
-            var category = id switch
+            var toolId = id == "room" ? "box_room" : id;
+            var category = toolId switch
             {
-                "station" or "desk" or "pc" => 0,
-                "parts" => 1,
-                "room" or "rack" or "ac" => 2,
-                "coffee" or "plant" or "lamp" => 3,
-                "select" => 4,
+                "box_room" or "free_wall" or "free_door" or "free_window" or "floor_paint" => 0,
+                "station" or "desk" or "pc" or "chair" or "lamp" or "parts" => 1,
+                "rack" or "ac" or "coffee" or "plant" or "sofa" or "meeting" => 2,
+                "select" or "move" or "style" or "copy_bp" or "place_bp" => 3,
+                "bulldoze" or "undo" => 4,
                 _ => -1,
             };
             if (category < 0 || !Click(sc, $"BuildCat{category}")) return false;
-            return Click(sc, "Tool" + id);
+            return FindButton(sc, $"Tool_{toolId}") != null
+                ? Click(sc, $"Tool_{toolId}")
+                : Click(sc, "Tool" + id);
         }
 
         public static IEnumerator Shot(Menu080 sc, string tag, string k, string versionDir = "surum-071")
@@ -175,8 +187,7 @@ namespace SaaSGame.QA
 
         public static void StudioExample(Menu080 sc)
         {
-            sc.NewShift();
-            sc.Nav("play");
+            sc.BeginOffice(new Dictionary<string, object>());
             sc.SyncStudio();
             sc.Refresh();
         }

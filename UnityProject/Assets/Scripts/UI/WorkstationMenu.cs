@@ -158,13 +158,15 @@ namespace SaaSGame.UI
                 {
                     string component = mounted ? id : kv.Key;
                     string caption = mounted ? sc.Tx("İstasyonu seç", "Select station") : sc.Tx("Yalnız PC", "PC only");
-                    sc.Btn("SelectComponent", caption, () => SelectPart(sc, component), 494, 9, 463, 40, false, bar);
+                    var compBtn = sc.Btn("SelectComponent", caption, () => SelectPart(sc, component), 494, 9, 463, 40, false, bar);
+                    StyleObsButton(compBtn, false, 13);
                     break;
                 }
             }
 
             string worker = items.GetDict(id).GetString("worker", "");
-            sc.Btn("StationUpgrade", sc.Tx("Donanımı yükselt", "Upgrade hardware"), () => sc.ManagementMenu.OpenUpgrade(sc, id, worker), 967, 9, 256, 40, false, bar);
+            var upgBtn = sc.Btn("StationUpgrade", sc.Tx("Donanımı yükselt", "Upgrade hardware"), () => sc.ManagementMenu.OpenUpgrade(sc, id, worker), 967, 9, 256, 40, false, bar);
+            StyleObsButton(upgBtn, false, 13);
 
             // Template name input
             var entryBox = UiHelpers.CreatePanel("TemplateName", bar, Hex("#CDD7E3"));
@@ -176,16 +178,29 @@ namespace SaaSGame.UI
             area.anchorMax = Vector2.one;
             area.offsetMin = new Vector2(10, 4);
             area.offsetMax = new Vector2(-10, -4);
+            var ph = UiHelpers.CreateLabel("Placeholder", area, sc.Tx("Şablon adı", "Template name"), 14);
+            ph.color = ObsMuted;
+            ph.alignment = TextAlignmentOptions.MidlineLeft;
+            ph.raycastTarget = false;
+            ph.rectTransform.anchorMin = Vector2.zero;
+            ph.rectTransform.anchorMax = Vector2.one;
+            ph.rectTransform.offsetMin = Vector2.zero;
+            ph.rectTransform.offsetMax = Vector2.zero;
             var txt = UiHelpers.CreateLabel("Text", area, "", 14);
             txt.color = ObsText;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
+            txt.raycastTarget = false;
             txt.rectTransform.anchorMin = Vector2.zero;
             txt.rectTransform.anchorMax = Vector2.one;
             txt.rectTransform.offsetMin = Vector2.zero;
             txt.rectTransform.offsetMax = Vector2.zero;
             var entry = entryBox.gameObject.AddComponent<TMP_InputField>();
+            entry.targetGraphic = entryBox.GetComponent<Image>();
             entry.textViewport = area;
+            entry.placeholder = ph;
             entry.textComponent = txt;
+            entry.fontAsset = txt.font;
+            entry.caretColor = ObsText;
             entry.characterLimit = 32;
 
             void SaveTemplate()
@@ -202,7 +217,8 @@ namespace SaaSGame.UI
                 sc.StudioNote = sc.Tx("Şablon kaydedildi: ", "Template saved: ") + tname;
                 sc.Refresh();
             }
-            sc.Btn("SaveTemplate", sc.Tx("Şablonu kaydet", "Save template"), SaveTemplate, 279, 9, 205, 40, false, bar);
+            var saveBtn = sc.Btn("SaveTemplate", sc.Tx("Şablonu kaydet", "Save template"), SaveTemplate, 279, 9, 205, 40, false, bar);
+            StyleObsButton(saveBtn, false, 13);
             entry.onSubmit.AddListener(_ => SaveTemplate());
 
             string hint = HrUi.MentorHint(sc, id);
@@ -225,21 +241,10 @@ namespace SaaSGame.UI
                 labels.Add($"{e.GetString("name", "")}  ·  {HrUi.Role(sc, e.GetString("role", ""))}");
                 if (eid == worker) selIdx = ids.Count - 1;
             }
-            var ddBox = UiHelpers.CreatePanel("EmployeePicker", bar, ObsBtn);
-            MenuStyle071.ApplyBoxBorder(ddBox.gameObject, ObsHairline, true);
-            MenuStyle071.Place(ddBox, 12, 55, 257, 40);
-            var ddLbl = UiHelpers.CreateLabel("Label", ddBox, labels[selIdx], 13);
-            ddLbl.color = ObsText;
-            ddLbl.overflowMode = TextOverflowModes.Ellipsis;
-            ddLbl.alignment = TextAlignmentOptions.MidlineLeft;
-            ddLbl.rectTransform.anchorMin = Vector2.zero;
-            ddLbl.rectTransform.anchorMax = Vector2.one;
-            ddLbl.rectTransform.offsetMin = new Vector2(8, 0);
-            ddLbl.rectTransform.offsetMax = new Vector2(-20, 0);
-            var picker = ddBox.gameObject.AddComponent<TMP_Dropdown>();
-            picker.captionText = ddLbl;
-            for (int i = 0; i < labels.Count; i++) picker.options.Add(new TMP_Dropdown.OptionData(labels[i]));
+            var picker = UiHelpers.CreateDropdown(bar, "EmployeePicker", labels, ObsBtn, ObsHairline, ObsText, 13);
+            MenuStyle071.Place(picker.GetComponent<RectTransform>(), 12, 55, 257, 40);
             picker.SetValueWithoutNotify(selIdx);
+            picker.RefreshShownValue();
 
             var assignBtn = sc.Btn("AssignWorker", sc.Tx("Tam ata", "Full-time"), () =>
             {
@@ -349,21 +354,10 @@ namespace SaaSGame.UI
                 if (areaMode && sc.AreaName == key) selIdx = keys.Count - 1;
             }
 
-            var ddBox = UiHelpers.CreatePanel("TemplatePicker", tools, ObsBtn);
-            MenuStyle071.ApplyBoxBorder(ddBox.gameObject, ObsHairline, true);
-            MenuStyle071.Place(ddBox, 374, pillY, 176, 30);
-            var ddLbl = UiHelpers.CreateLabel("Label", ddBox, labels[selIdx], 12);
-            ddLbl.color = ObsText;
-            ddLbl.overflowMode = TextOverflowModes.Ellipsis;
-            ddLbl.alignment = TextAlignmentOptions.MidlineLeft;
-            ddLbl.rectTransform.anchorMin = Vector2.zero;
-            ddLbl.rectTransform.anchorMax = Vector2.one;
-            ddLbl.rectTransform.offsetMin = new Vector2(6, 0);
-            ddLbl.rectTransform.offsetMax = new Vector2(-18, 0);
-            var picker = ddBox.gameObject.AddComponent<TMP_Dropdown>();
-            picker.captionText = ddLbl;
-            for (int i = 0; i < labels.Count; i++) picker.options.Add(new TMP_Dropdown.OptionData(labels[i]));
+            var picker = UiHelpers.CreateDropdown(tools, "TemplatePicker", labels, ObsBtn, ObsHairline, ObsText, 12);
+            MenuStyle071.Place(picker.GetComponent<RectTransform>(), 374, pillY, 176, 30);
             picker.SetValueWithoutNotify(selIdx);
+            picker.RefreshShownValue();
 
             var area = sc.Btn("AreaDraw", sc.Tx("Alan çiz", "Draw area"), () => sc.BeginArea(keys[Mathf.Clamp(picker.value, 0, keys.Count - 1)]), 556, pillY, 106, 30, false, tools);
             StyleObsButton(area, areaMode, 12);

@@ -62,8 +62,16 @@ namespace SaaSGame.UI
         {
             if (Stage == "management")
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) Section(0);
-                else if (Input.GetKeyDown(KeyCode.V)) ToggleOps();
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    Section(0);
+                    InputHandled = true;
+                }
+                else if (Input.GetKeyDown(KeyCode.V) && !IsInputFieldFocused())
+                {
+                    ToggleOps();
+                    InputHandled = true;
+                }
                 return;
             }
             base.OnInput();
@@ -83,6 +91,8 @@ namespace SaaSGame.UI
                 var go = new GameObject("OpsCamera");
                 go.transform.SetParent(transform, false);
                 OpsCam = go.AddComponent<Camera>();
+                OpsCam.backgroundColor = MenuStyle071.Hex("#b7cbca");
+                OpsCam.clearFlags = CameraClearFlags.SolidColor;
             }
             OpsCam.orthographic = !CloseView;
             OpsCam.orthographicSize = 3.8f;
@@ -124,27 +134,47 @@ namespace SaaSGame.UI
             if (Airflow == null)
             {
                 Airflow = NodeHelpers.CreateNode3D("Airflow", Annex.transform);
+                var bladeColor = new Color(0.48f, 0.81f, 0.90f, 0.6f);
+                var bladeMat = NodeHelpers.CreateStandardMaterial(bladeColor);
+                bladeMat.hideFlags = HideFlags.HideAndDontSave;
+                NodeHelpers.SetStandardTransparency(bladeMat, bladeColor);
                 for (var i = 0; i < 3; i++)
                 {
                     var blade = NodeHelpers.CreateBox($"Blade{i}", new Vector3(0.016f, 0.014f, 0.36f),
-                        new Color(0.48f, 0.81f, 0.90f, 0.6f), Airflow.transform);
+                        bladeColor, Airflow.transform);
+                    var bCol = blade.GetComponent<Collider>();
+                    if (bCol != null) NodeHelpers.SafeDestroy(bCol);
+                    var bRend = blade.GetComponent<MeshRenderer>();
+                    if (bRend != null) bRend.sharedMaterial = bladeMat;
                     blade.transform.localPosition = new Vector3(5.88f + i * 0.105f, 1.54f, -2.17f);
                     blade.transform.localEulerAngles = new Vector3(0.23f * Mathf.Rad2Deg, 0f, 0f);
                 }
                 SignalLamp = NodeHelpers.CreateBox("SignalLamp", new Vector3(0.11f, 0.075f, 0.055f), Color.white, Annex.transform);
+                var sCol = SignalLamp.GetComponent<Collider>();
+                if (sCol != null) NodeHelpers.SafeDestroy(sCol);
+                var lampRend = SignalLamp.GetComponent<MeshRenderer>();
+                if (lampRend != null)
+                {
+                    var lampMat = NodeHelpers.CreateStandardMaterial(Color.white);
+                    lampMat.hideFlags = HideFlags.HideAndDontSave;
+                    lampMat.EnableKeyword("_EMISSION");
+                    lampRend.sharedMaterial = lampMat;
+                }
                 SignalLamp.transform.localPosition = new Vector3(6.2f, 1.65f, -2.19f);
             }
             var m = Sim.Management.GetString("mode", "normal");
             Airflow.SetActive(m == "normal" || m == "repaired");
             SignalLamp.SetActive(true);
             var r = SignalLamp.GetComponent<MeshRenderer>();
-            if (r != null)
+            if (r != null && r.sharedMaterial != null)
             {
                 Color c;
                 if (m == "fault") ColorUtility.TryParseHtmlString("#fb6c45", out c);
                 else if (m == "off") ColorUtility.TryParseHtmlString("#535966", out c);
                 else ColorUtility.TryParseHtmlString("#75d7d8", out c);
-                r.material.color = c;
+                r.sharedMaterial.color = c;
+                r.sharedMaterial.EnableKeyword("_EMISSION");
+                if (r.sharedMaterial.HasProperty("_EmissionColor")) r.sharedMaterial.SetColor("_EmissionColor", c);
             }
             SignalLamp.transform.localEulerAngles = new Vector3(0f, 0f, m == "fault" ? 0.78f * Mathf.Rad2Deg : 0f);
         }

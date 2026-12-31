@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using SaaSGame.Adapters;
 using SaaSGame.Core;
@@ -26,12 +25,45 @@ namespace SaaSGame.Office
 
         private static readonly Dictionary<int, Color> BaseColors = new Dictionary<int, Color>();
         private static readonly Dictionary<int, float> BaseEnergies = new Dictionary<int, float>();
-        private static readonly Dictionary<int, Color[]> BaseInstanceColors = new Dictionary<int, Color[]>();
+        private static readonly Dictionary<int, Material> BaseMaterials = new Dictionary<int, Material>();
+        private static readonly Dictionary<string, Material> StyledMaterialCache = new Dictionary<string, Material>();
+
+        static OfficeStyle()
+        {
+            RegisterCoreHooks();
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void RegisterCoreHooks()
+        public static void RegisterCoreHooks()
         {
             ChapterSave.OfficeStyleValid = ValidSave;
+        }
+
+        private static Material GetStyledSharedMaterial(Material source, Color color, float? smoothness = null)
+        {
+            var baseMat = source;
+            if (baseMat == null)
+            {
+                baseMat = NodeHelpers.CreateStandardMaterial(color, 0f, smoothness ?? 0.5f);
+                baseMat.hideFlags = HideFlags.HideAndDontSave;
+                return baseMat;
+            }
+            var smoothVal = smoothness.HasValue ? smoothness.Value : (baseMat.HasProperty("_Glossiness") ? baseMat.GetFloat("_Glossiness") : 0.5f);
+            var key = $"{baseMat.GetEntityId().GetHashCode()}:{ColorUtility.ToHtmlStringRGBA(color)}:{smoothVal:F3}";
+            if (StyledMaterialCache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            var clone = new Material(baseMat)
+            {
+                name = baseMat.name,
+                color = color,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            if (clone.HasProperty("_BaseColor")) clone.SetColor("_BaseColor", color);
+            if (clone.HasProperty("_Glossiness")) clone.SetFloat("_Glossiness", smoothVal);
+            if (clone.HasProperty("_Smoothness")) clone.SetFloat("_Smoothness", smoothVal);
+            StyledMaterialCache[key] = clone;
+            return clone;
         }
 
         public static Dictionary<string, object> Catalog()
@@ -266,6 +298,7 @@ namespace SaaSGame.Office
             var wallTint = ParseHex(wallOpt.GetString("wing_tint", "#ffffff"), Color.white);
             var teamColors = floorOpt.GetList("wing_team_colors");
             var floorRough = (float)floorOpt.GetDouble("courtyard_roughness", 0.88);
+            var smooth = Mathf.Clamp01(1f - floorRough);
             var isDefaultFloor = floorOpt.GetString("id", "wood") == Defaults().GetString("floor", "wood");
 
             foreach (Transform wing in wingShell)
@@ -274,30 +307,31 @@ namespace SaaSGame.Office
                 foreach (Transform child in wing)
                 {
                     var renderer = child.GetComponent<MeshRenderer>();
-                    if (renderer == null) continue;
+                    if (renderer == null || renderer.sharedMaterial == null) continue;
+
+                    var id = child.GetEntityId().GetHashCode();
+                    if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
+                    if (!BaseMaterials.ContainsKey(id)) BaseMaterials[id] = renderer.sharedMaterial;
+                    var baseMat = BaseMaterials[id];
 
                     if (isTeam && child.name.StartsWith("FloorTile_") && teamColors.Count > 0)
                     {
-                        var id = child.GetEntityId().GetHashCode();
-                        if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
                         var idx = 0;
                         var parts = child.name.Split('_');
                         if (parts.Length > 1) int.TryParse(parts[1], out idx);
-                        var mat = renderer.material;
-                        mat.color = isDefaultFloor
+                        var targetColor = isDefaultFloor
                             ? BaseColors[id]
                             : ParseHex(teamColors[idx % teamColors.Count]?.ToString() ?? "#ffffff", BaseColors[id]);
-                        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", Mathf.Clamp01(1f - floorRough));
+                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor, smooth);
                     }
-                    else if (renderer.sharedMaterial != null)
+                    else
                     {
-                        var id = child.GetEntityId().GetHashCode();
-                        if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
                         var baseC = BaseColors[id];
                         var lum = 0.2126f * baseC.r + 0.7152f * baseC.g + 0.0722f * baseC.b;
                         if (lum > 0.62f && child.localPosition.y > 0.05f)
                         {
-                            renderer.material.color = preserveWall ? baseC : baseC * wallTint;
+                            var targetColor = preserveWall ? baseC : baseC * wallTint;
+                            renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor);
                         }
                     }
                 }
@@ -311,6 +345,7 @@ namespace SaaSGame.Office
             if (tileColors.Count == 0)
                 tileColors = new List<object> { "#566577", "#596a7d", "#546476" };
             var tileRough = (float)floorOpt.GetDouble("tile_roughness", 0.88);
+            var smooth = Mathf.Clamp01(1f - tileRough);
             var preserveWall = wallOpt.GetBool("preserve_original", false);
             var wallColor = (preserveWall || wallOpt.Count == 0)
                 ? ParseHex("#bcc5b6", Color.gray)
@@ -321,18 +356,21 @@ namespace SaaSGame.Office
                 foreach (Transform child in plotNode)
                 {
                     var renderer = child.GetComponent<MeshRenderer>();
-                    if (renderer == null) continue;
+                    if (renderer == null || renderer.sharedMaterial == null) continue;
+
+                    var id = child.GetEntityId().GetHashCode();
+                    if (!BaseMaterials.ContainsKey(id)) BaseMaterials[id] = renderer.sharedMaterial;
+                    var baseMat = BaseMaterials[id];
+
                     if (child.name.StartsWith("PlotTile_"))
                     {
-                        var id = child.GetEntityId().GetHashCode();
                         var ci = Math.Abs(id) % tileColors.Count;
-                        var mat = renderer.material;
-                        mat.color = ParseHex(tileColors[ci]?.ToString() ?? "#566577", mat.color);
-                        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", Mathf.Clamp01(1f - tileRough));
+                        var targetColor = ParseHex(tileColors[ci]?.ToString() ?? "#566577", baseMat.color);
+                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor, smooth);
                     }
                     else if (child.name.StartsWith("PlotWall"))
                     {
-                        renderer.material.color = wallColor;
+                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, wallColor);
                     }
                 }
             }

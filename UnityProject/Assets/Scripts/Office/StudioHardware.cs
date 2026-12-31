@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using SaaSGame.Core;
 using SaaSGame.Core.Office;
 using SaaSGame.Adapters;
@@ -10,8 +13,8 @@ using Vector2Int = UnityEngine.Vector2Int;
 namespace SaaSGame.Office
 {
     /// <summary>
-    /// Procedural hardware mesh builder and live display screen material cache.
-    /// Reuses meshes across shop previews and installed office equipment.
+    /// Equipment GLB prefab instantiator, procedural hardware mesh builder,
+    /// live display screen material cache, and offscreen 3D preview renderer.
     /// </summary>
     public class StudioHardware
     {
@@ -43,9 +46,11 @@ namespace SaaSGame.Office
         private readonly List<Color> _colors = new List<Color>();
         private readonly List<int> _tris = new List<int>();
         private readonly Dictionary<string, List<Bounds>> _pickBoxCache = new Dictionary<string, List<Bounds>>();
+        private readonly Dictionary<string, Texture2D> _previewCache = new Dictionary<string, Texture2D>();
 
         private static Mesh _unitCube;
         private static Mesh _unitDrum;
+        private static Material _proceduralMat;
 
         private static Color Hex(string html)
         {
@@ -59,20 +64,56 @@ namespace SaaSGame.Office
                 || Mounts.ContainsKey(kind) || StudioNavigation.SocialKind(kind);
         }
 
+        public static string AssetFileName(string kind, int tier)
+        {
+            var clampedTier = Mathf.Clamp(tier, 0, 2);
+            if (kind == "chair" || kind == "desk" || kind == "pc")
+                return $"{kind}_{clampedTier}";
+            return StudioLayout.C.GetDict("assets").GetDict(kind).GetString("mesh", kind);
+        }
+
         private static void EnsurePrimitives()
         {
             if (_unitCube == null)
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 _unitCube = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.DestroyImmediate(tmp);
+                NodeHelpers.SafeDestroy(tmp);
             }
             if (_unitDrum == null)
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 _unitDrum = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.DestroyImmediate(tmp);
+                NodeHelpers.SafeDestroy(tmp);
             }
+        }
+
+        public static Material ProceduralMaterial()
+        {
+            if (_proceduralMat != null) return _proceduralMat;
+            var shader = Shader.Find("Particles/Standard Surface");
+            if (shader != null)
+            {
+                var mat = new Material(shader)
+                {
+                    name = "StudioHardwareProcedural",
+                    color = Color.white,
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 0f);
+                if (mat.HasProperty("_ColorMode")) mat.SetFloat("_ColorMode", 0f);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.12f);
+                if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.47f);
+                _proceduralMat = mat;
+            }
+            else
+            {
+                var mat = NodeHelpers.CreateStandardMaterial(Slate, 0.12f, 0.47f);
+                mat.name = "StudioHardwareProcedural";
+                mat.hideFlags = HideFlags.HideAndDontSave;
+                _proceduralMat = mat;
+            }
+            return _proceduralMat;
         }
 
         public List<Bounds> GetPickBoxes(string key)
@@ -83,14 +124,21 @@ namespace SaaSGame.Office
         public Mesh Model(string kind, int tier, string mode = "project")
         {
             var key = kind + tier + (mode != "project" ? ":" + mode : "");
-            if (Library.TryGetValue(key, out var cached)) return cached;
+            if (Library.TryGetValue(key, out var cached) && cached != null) return cached;
 
             if (Imported(kind))
             {
-                var asset = (kind == "chair" || kind == "desk" || kind == "pc")
-                    ? $"{kind}_{tier}"
-                    : StudioLayout.C.GetDict("assets").GetDict(kind).GetString("mesh", kind);
+                var asset = AssetFileName(kind, tier);
                 var loaded = Resources.Load<Mesh>($"ekipman/{asset}");
+                if (loaded == null)
+                {
+                    var prefab = Resources.Load<GameObject>($"ekipman/{asset}");
+                    if (prefab != null)
+                    {
+                        var mf = prefab.GetComponentInChildren<MeshFilter>(true);
+                        if (mf != null) loaded = mf.sharedMesh;
+                    }
+                }
                 if (loaded != null)
                 {
                     Library[key] = loaded;
@@ -112,18 +160,113 @@ namespace SaaSGame.Office
             return FinishModel(key);
         }
 
+        public GameObject InstantiateModel(string kind, int tier, Transform parent, string mode = "project")
+        {
+            var safeMode = string.IsNullOrEmpty(mode) ? "project" : mode;
+            if (Imported(kind))
+            {
+                var asset = AssetFileName(kind, tier);
+                var prefab = Resources.Load<GameObject>($"ekipman/{asset}");
+                if (prefab != null)
+                {
+                    var go = UnityEngine.Object.Instantiate(prefab, parent, false);
+                    go.name = $"{kind}_{tier}";
+                    go.transform.localPosition = Vector3.zero;
+                    go.transform.localRotation = Quaternion.identity;
+                    go.transform.localScale = Vector3.one;
+                    if (kind == "pc")
+                        ApplyScreenMaterial(go, tier, safeMode, false);
+                    return go;
+                }
+            }
+
+            var mesh = Model(kind, tier, safeMode);
+            var fallback = new GameObject($"{kind}_{tier}", typeof(MeshFilter), typeof(MeshRenderer));
+            if (parent != null) fallback.transform.SetParent(parent, false);
+            fallback.transform.localPosition = Vector3.zero;
+            fallback.transform.localRotation = Quaternion.identity;
+            fallback.transform.localScale = Vector3.one;
+            fallback.GetComponent<MeshFilter>().sharedMesh = mesh;
+            fallback.GetComponent<MeshRenderer>().sharedMaterial = ProceduralMaterial();
+            return fallback;
+        }
+
+        public void ApplyScreenMaterial(GameObject instance, int tier, string mode, bool chart)
+        {
+            if (instance == null) return;
+            var safeMode = string.IsNullOrEmpty(mode) ? "project" : mode;
+
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                if (mats == null || mats.Length == 0) continue;
+
+                var changed = false;
+                for (var i = 0; i < mats.Length; i++)
+                {
+                    var mat = mats[i];
+                    if (mat == null) continue;
+                    var mname = mat.name ?? "";
+                    if (mname.StartsWith("ScreenFaceChart", StringComparison.Ordinal))
+                    {
+                        var target = ScreenMaterial(tier, safeMode, true);
+                        if (mats[i] != target)
+                        {
+                            mats[i] = target;
+                            changed = true;
+                        }
+                    }
+                    else if (mname.StartsWith("ScreenFace", StringComparison.Ordinal))
+                    {
+                        var target = ScreenMaterial(tier, safeMode, chart);
+                        if (mats[i] != target)
+                        {
+                            mats[i] = target;
+                            changed = true;
+                        }
+                    }
+                }
+
+                if (!changed)
+                {
+                    var goName = r.gameObject.name ?? "";
+                    if (goName.StartsWith("ScreenFaceChart", StringComparison.Ordinal))
+                    {
+                        mats[0] = ScreenMaterial(tier, safeMode, true);
+                        changed = true;
+                    }
+                    else if (goName.StartsWith("ScreenFace", StringComparison.Ordinal))
+                    {
+                        mats[0] = ScreenMaterial(tier, safeMode, chart);
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                    r.sharedMaterials = mats;
+            }
+        }
+
         public Material ScreenMaterial(int tier, string mode, bool chart)
         {
-            var key = $"{tier}:{mode}:{(chart ? "chart" : "code")}";
-            if (ScreenMats.TryGetValue(key, out var cached)) return cached;
+            var safeMode = string.IsNullOrEmpty(mode) ? "project" : mode;
+            var key = $"{tier}:{safeMode}:{(chart ? "chart" : "code")}";
+            if (ScreenMats.TryGetValue(key, out var cached) && cached != null) return cached;
 
             const int w = 160;
             const int h = 96;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = $"ScreenTex_{tier}_{safeMode}_{(chart ? "chart" : "code")}",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
             var accent = Lights[Mathf.Clamp(tier, 0, 2)];
-            if (chart && mode == "project") accent = Blue;
+            if (chart && safeMode == "project") accent = Blue;
 
-            if (mode == "idle")
+            if (safeMode == "idle")
             {
                 FillRect(tex, 0, 0, w, h, Hex("#111c2b"));
                 FillRect(tex, 4, 4, w - 8, h - 8, Hex("#142233"));
@@ -131,7 +274,7 @@ namespace SaaSGame.Office
                 FillCircle(tex, w / 2 + 7, h / 2 - 6, 14, Hex("#142233"));
                 FillRect(tex, w - 24, h - 8, 10, 3, Hex("#637482"));
             }
-            else if (mode == "support")
+            else if (safeMode == "support")
             {
                 FillRect(tex, 0, 0, w, h, Hex("#123449"));
                 FillRect(tex, 8, 10, w - 16, 12, Hex("#24566e"));
@@ -182,12 +325,166 @@ namespace SaaSGame.Office
 
             var mat = NodeHelpers.CreateStandardMaterial(Color.white, 0.05f, 0.76f);
             mat.name = chart ? "ScreenFaceChart" : "ScreenFace";
+            mat.hideFlags = HideFlags.HideAndDontSave;
             mat.mainTexture = tex;
             mat.EnableKeyword("_EMISSION");
             if (mat.HasProperty("_EmissionMap")) mat.SetTexture("_EmissionMap", tex);
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.white * (mode != "idle" ? 0.62f : 0.30f));
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.white * (safeMode != "idle" ? 0.62f : 0.30f));
             ScreenMats[key] = mat;
             return mat;
+        }
+
+        public Texture2D RenderPreviewTexture(string kind, int tier, int width = 280, int height = 160, Dictionary<string, object> extras = null)
+        {
+            var w = Mathf.Max(16, width);
+            var h = Mathf.Max(16, height);
+            var mode = extras != null && extras.TryGetValue("mode", out var modeObj)
+                ? modeObj?.ToString() ?? "project"
+                : "project";
+
+            var extrasSig = extras == null || extras.Count == 0
+                ? ""
+                : string.Join(",", extras.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"));
+            var cacheKey = $"{kind}:{tier}:{w}x{h}:{extrasSig}";
+            if (_previewCache.TryGetValue(cacheKey, out var cached) && cached != null)
+                return cached;
+
+            var isBundle = kind == "desk" && extras != null && extras.Count > 0;
+            var previewRoot = new GameObject("HardwarePreviewStage")
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            previewRoot.transform.position = new Vector3(0f, -5000f, 0f);
+
+            var modelsGo = new GameObject("PreviewModels");
+            modelsGo.transform.SetParent(previewRoot.transform, false);
+
+            var camGo = new GameObject("PreviewCamera", typeof(Camera));
+            camGo.transform.SetParent(previewRoot.transform, false);
+            var cam = camGo.GetComponent<Camera>();
+            cam.enabled = false;
+            cam.orthographic = true;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 20f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+
+            var lightGo = new GameObject("PreviewLight", typeof(Light));
+            lightGo.transform.SetParent(previewRoot.transform, false);
+            var light = lightGo.GetComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = Color.white;
+            light.intensity = 1.15f;
+
+            var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
+            var prevActive = RenderTexture.active;
+            var prevAmbientMode = RenderSettings.ambientMode;
+            var prevAmbientLight = RenderSettings.ambientLight;
+
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = $"Preview_{kind}_{tier}",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+
+            try
+            {
+                if (isBundle)
+                {
+                    var deskNode = InstantiateModel("desk", tier, modelsGo.transform, mode);
+                    if (Imported("desk"))
+                        deskNode.transform.localRotation = Quaternion.AngleAxis(180f, Vector3.up);
+
+                    var cs = (float)StudioLayout.C.GetDouble("cell", 0.6);
+                    var chairTier = extras.GetInt("chair", tier);
+                    var chairNode = InstantiateModel("chair", chairTier, modelsGo.transform, mode);
+                    chairNode.transform.localPosition = Vector3.forward * (1.15f * cs + ChairSetback);
+
+                    var pcTier = extras.GetInt("pc_tier", tier);
+                    var hasMonitor = extras.ContainsKey("monitor");
+                    var pcNode = InstantiateModel(hasMonitor ? "pc_base" : "pc", pcTier, modelsGo.transform, mode);
+                    pcNode.transform.localPosition = new Vector3(0f, 0.76f, 0f);
+                    if (!hasMonitor && Imported("pc"))
+                        pcNode.transform.localRotation = Quaternion.AngleAxis(180f, Vector3.up);
+
+                    foreach (var kv in extras)
+                    {
+                        if (kv.Key == "chair" || kv.Key == "pc_tier" || kv.Key == "mode" || kv.Key == "station")
+                            continue;
+                        var extraTier = 0;
+                        if (kv.Value != null) int.TryParse(kv.Value.ToString(), out extraTier);
+                        var extraNode = InstantiateModel(kv.Key, extraTier, modelsGo.transform, mode);
+                        var pos = new Vector3(0f, 0.76f, 0f);
+                        if (Mounts.TryGetValue(kv.Key, out var mountOff)) pos += mountOff;
+                        extraNode.transform.localPosition = pos;
+                        if (Imported(kv.Key))
+                            extraNode.transform.localRotation = Quaternion.AngleAxis(180f, Vector3.up);
+                    }
+
+                    cam.orthographicSize = 1.33f * 0.5f;
+                    cam.transform.localPosition = new Vector3(1.6f, 1.95f, 3.1f);
+                    cam.transform.LookAt(previewRoot.transform.TransformPoint(new Vector3(0f, 0.57f, 0f)));
+                    lightGo.transform.localRotation = Quaternion.Euler(45f, 32f, 0f);
+                }
+                else
+                {
+                    var item = InstantiateModel(kind, tier, modelsGo.transform, mode);
+                    if (Imported(kind))
+                        item.transform.localRotation = Quaternion.AngleAxis(180f, Vector3.up);
+
+                    var bounds = new Bounds(previewRoot.transform.position, Vector3.zero);
+                    var hasBounds = false;
+                    foreach (var r in item.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r == null) continue;
+                        if (!hasBounds)
+                        {
+                            bounds = r.bounds;
+                            hasBounds = true;
+                        }
+                        else
+                        {
+                            bounds.Encapsulate(r.bounds);
+                        }
+                    }
+                    if (!hasBounds)
+                        bounds = new Bounds(previewRoot.transform.position + Vector3.up * 0.3f, Vector3.one * 0.6f);
+
+                    cam.orthographicSize = Mathf.Max(0.15f, bounds.size.magnitude * 0.585f);
+                    cam.transform.position = bounds.center + new Vector3(1f, 0.65f, 1.65f).normalized * 3.4f;
+                    cam.transform.LookAt(bounds.center);
+                    lightGo.transform.localRotation = Quaternion.Euler(52f, -25f, 0f);
+                }
+
+                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                {
+                    RenderSettings.ambientMode = AmbientMode.Flat;
+                    RenderSettings.ambientLight = new Color(0.82f, 0.89f, 0.93f, 1f);
+                    cam.targetTexture = rt;
+                    RenderTexture.active = rt;
+                    cam.Render();
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    tex.Apply(false, false);
+                }
+                else
+                {
+                    tex.Apply(false, false);
+                }
+            }
+            finally
+            {
+                RenderSettings.ambientMode = prevAmbientMode;
+                RenderSettings.ambientLight = prevAmbientLight;
+                RenderTexture.active = prevActive;
+                cam.targetTexture = null;
+                RenderTexture.ReleaseTemporary(rt);
+                NodeHelpers.SafeDestroy(previewRoot);
+            }
+
+            _previewCache[cacheKey] = tex;
+            return tex;
         }
 
         private static void FillRect(Texture2D img, int x0, int y0, int w, int h, Color c)
@@ -220,7 +517,7 @@ namespace SaaSGame.Office
         public Mesh PersonalModel(string worker)
         {
             var key = "keepsakes:" + worker;
-            if (Library.TryGetValue(key, out var cached)) return cached;
+            if (Library.TryGetValue(key, out var cached) && cached != null) return cached;
 
             BeginMesh();
             DeskPersonals.Paint(this, worker);
@@ -240,7 +537,11 @@ namespace SaaSGame.Office
 
         public Mesh FinishModel(string key)
         {
-            var mesh = new Mesh { name = key };
+            var mesh = new Mesh
+            {
+                name = key,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
             mesh.SetVertices(_verts);
             mesh.SetNormals(_norms);
             mesh.SetColors(_colors);

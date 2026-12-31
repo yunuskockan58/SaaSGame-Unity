@@ -72,7 +72,14 @@ namespace SaaSGame.UI
         {
             var b = sc.Btn(id, label, () => Change(sc, key, value, id, redraw), x, y, w, 42, active, parent);
             var tmp = b.GetComponentInChildren<TextMeshProUGUI>();
-            if (tmp != null) tmp.alignment = TextAlignmentOptions.Center;
+            if (tmp != null)
+            {
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.overflowMode = TextOverflowModes.Ellipsis;
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = 12;
+                tmp.fontSizeMax = 14;
+            }
         }
 
         private static void Change(Menu080 sc, string key, object value, string id, Action redraw)

@@ -72,6 +72,7 @@ namespace SaaSGame.UI
             if (Stage == "team_shift" && Input.GetKeyDown(KeyCode.Escape))
             {
                 OpenRoom();
+                InputHandled = true;
                 return;
             }
             base.OnInput();

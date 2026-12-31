@@ -173,37 +173,32 @@ namespace SaaSGame.UI
 
         private TMP_Dropdown Picker(Menu080 sc, Transform p, string id, float x, float y, float w, List<(string Id, string Label)> values, string selected, bool station)
         {
-            var box = UiHelpers.CreatePanel(id, p, MenuStyle071.GlassSoft);
-            MenuStyle071.ApplyBoxBorder(box.gameObject, MenuStyle071.Border, true);
-            MenuStyle071.Place(box, x, y, w, 42);
-
-            string shown = values.Count == 0 ? sc.Tx("Henüz çalışan yok", "No employees yet") : values[0].Label;
+            string emptyLabel = sc.Tx("Henüz çalışan yok", "No employees yet");
             int selectedIdx = 0;
-            for (int i = 0; i < values.Count; i++)
-            {
-                if (values[i].Id == selected) { selectedIdx = i; shown = values[i].Label; break; }
-            }
-
-            var lbl = UiHelpers.CreateLabel("Label", box, shown, 14);
-            lbl.color = MenuStyle071.Ink;
-            lbl.alignment = TextAlignmentOptions.MidlineLeft;
-            lbl.rectTransform.anchorMin = Vector2.zero;
-            lbl.rectTransform.anchorMax = Vector2.one;
-            lbl.rectTransform.offsetMin = new Vector2(10, 0);
-            lbl.rectTransform.offsetMax = new Vector2(-24, 0);
-
-            var dd = box.gameObject.AddComponent<TMP_Dropdown>();
-            dd.captionText = lbl;
-            dd.options.Clear();
+            var opts = new List<string>(Mathf.Max(1, values.Count));
             if (values.Count == 0)
             {
-                dd.options.Add(new TMP_Dropdown.OptionData(shown));
-                dd.interactable = false;
+                opts.Add(emptyLabel);
             }
             else
             {
                 for (int i = 0; i < values.Count; i++)
-                    dd.options.Add(new TMP_Dropdown.OptionData(values[i].Label));
+                {
+                    opts.Add(values[i].Label);
+                    if (values[i].Id == selected) selectedIdx = i;
+                }
+            }
+
+            var dd = UiHelpers.CreateDropdown(p, id, opts, MenuStyle071.GlassSoft, MenuStyle071.Border, MenuStyle071.Ink, 14);
+            MenuStyle071.ApplyBoxBorder(dd.gameObject, MenuStyle071.Border, true);
+            MenuStyle071.Place(dd.GetComponent<RectTransform>(), x, y, w, 42);
+
+            if (values.Count == 0)
+            {
+                dd.interactable = false;
+            }
+            else
+            {
                 dd.SetValueWithoutNotify(selectedIdx);
                 dd.onValueChanged.AddListener(idx =>
                 {
@@ -268,7 +263,9 @@ namespace SaaSGame.UI
             string context = !string.IsNullOrEmpty(owner)
                 ? sc.Tx("Tam zamanlı: ", "Full-time: ") + Person(sc, owner)
                 : string.Format(sc.Tx("Haftada {0} / 10 dilim ayrılmış", "{0} / 10 weekly slots booked"), row.Count);
-            sc.Put(context, 514, 131, 349, 39, 16, Teal, box).name = "HybridSummary";
+            var summaryLbl = sc.Put(context, 514, 131, 349, 39, 16, Teal, box);
+            summaryLbl.name = "HybridSummary";
+            summaryLbl.overflowMode = TextOverflowModes.Ellipsis;
 
             string reservedBy = owner;
             var dayLabels = Days(sc);

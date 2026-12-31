@@ -71,7 +71,7 @@ namespace SaaSGame.UI
             rt.sizeDelta = new Vector2(targetW, h);
 
             var old = b.transform.Find("LeftAccent");
-            if (old != null) UnityEngine.Object.Destroy(old.gameObject);
+            if (old != null) NodeHelpers.SafeDestroy(old.gameObject);
             var bar = UiHelpers.CreatePanel("LeftAccent", b.transform, accent);
             bar.GetComponent<Image>().raycastTarget = false;
             MenuStyle071.Place(bar, 0f, 0f, 3f, h);
@@ -136,8 +136,10 @@ namespace SaaSGame.UI
                 string nextLbl = macro.GetString(en ? "next_label_en" : "next_label_tr", "");
                 title += string.Format(sc.Tx("  ·  {0} gün sonra: {1}", "  ·  In {0}d: {1}"), macro.GetInt("days_until_shift", 0), nextLbl);
             }
-            sc.Put(title, 14, 7, Mathf.RoundToInt(w - 180), 24, 15, accent, card);
-            sc.Put(MultSummary(sc, macro), 14, 33, Mathf.RoundToInt(w - 180), 22, 13, TextSec, card);
+            var t1 = sc.Put(title, 14, 7, Mathf.RoundToInt(w - 180), 24, 15, accent, card);
+            if (t1 != null) t1.overflowMode = TextOverflowModes.Ellipsis;
+            var t2 = sc.Put(MultSummary(sc, macro), 14, 33, Mathf.RoundToInt(w - 180), 22, 13, TextSec, card);
+            if (t2 != null) t2.overflowMode = TextOverflowModes.Ellipsis;
 
             if (hasActive)
             {
@@ -145,7 +147,8 @@ namespace SaaSGame.UI
                 string cname = act.GetString(en ? "label_en" : "label_tr", "");
                 bool mitigated = act.GetBool("mitigated", false);
                 string cstatus = mitigated ? sc.Tx("Önlem alındı", "Mitigated") : sc.Tx("Aktif Domino Kriz", "Active Domino Crisis");
-                sc.Put($"{cname} ({sc.Tx("Gün", "Day")} {act.GetInt("day_index", 1)}/{act.GetInt("duration", 1)}) · {cstatus}", 14, 59, Mathf.RoundToInt(w - 180), 24, 14, mitigated ? Emerald : Coral, card);
+                var t3 = sc.Put($"{cname} ({sc.Tx("Gün", "Day")} {act.GetInt("day_index", 1)}/{act.GetInt("duration", 1)}) · {cstatus}", 14, 59, Mathf.RoundToInt(w - 180), 24, 14, mitigated ? Emerald : Coral, card);
+                if (t3 != null) t3.overflowMode = TextOverflowModes.Ellipsis;
             }
 
             var b = sc.Btn("OpenCrisisDrawerInline", sc.Tx("Kriz / Makro", "Crisis / Macro"), () => sc.OpenCrisisFromPanel(), Mathf.RoundToInt(w - 156), 14, 142, 36, hasActive, card);
@@ -224,7 +227,8 @@ namespace SaaSGame.UI
                 if (!string.IsNullOrEmpty(targetName)) header += "   ·   " + targetName;
                 bool mitigated = act.GetBool("mitigated", false);
                 sc.Put(header, 26, 178, 838, 30, 20, mitigated ? Emerald : Coral, card);
-                sc.Put(cdesc, 26, 212, 838, 38, 14, TextSec, card);
+                var cd = sc.Put(cdesc, 26, 212, 838, 38, 14, TextSec, card);
+                if (cd != null) { cd.textWrappingMode = TextWrappingModes.Normal; cd.overflowMode = TextOverflowModes.Ellipsis; }
 
                 var options = crisis.GetList("options");
                 for (int i = 0; i < options.Count; i++)

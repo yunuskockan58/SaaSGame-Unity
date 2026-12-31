@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using SaaSGame.Core;
 using SaaSGame.Core.Office;
 using SaaSGame.Core.Sim;
@@ -15,6 +16,18 @@ namespace SaaSGame.Office
     /// </summary>
     public class StudioOwnedProps
     {
+        private static Material _airflowMat;
+
+        private static Material AirflowMaterial()
+        {
+            if (_airflowMat != null) return _airflowMat;
+            var mat = NodeHelpers.CreateStandardMaterial(new Color(0.46f, 0.83f, 0.93f, 0.45f), 0f, 0.25f);
+            NodeHelpers.SetStandardTransparency(mat, new Color(0.46f, 0.83f, 0.93f, 0.45f));
+            mat.hideFlags = HideFlags.HideAndDontSave;
+            _airflowMat = mat;
+            return _airflowMat;
+        }
+
         public static bool Fixture(string kind)
         {
             return !string.IsNullOrEmpty(kind) && (kind.StartsWith("office_") || kind.StartsWith("annex_"));
@@ -121,6 +134,7 @@ namespace SaaSGame.Office
                     var status = sc.Box(tower ? new Vector3(0.24f, 0.74f, 0.145f) : new Vector3(0.09f, y + 0.31f, 0.06f),
                         new Vector3(0.055f, 0.031f, 0.022f), Hex("#79c6c1"), n.transform);
                     sc.RegisterOwnedClimateStatus(status);
+                    var airflowMat = AirflowMaterial();
                     for (var i = 0; i < 3; i++)
                     {
                         var ribbon = sc.Box(
@@ -130,9 +144,8 @@ namespace SaaSGame.Office
                         var r = ribbon.GetComponent<MeshRenderer>();
                         if (r != null)
                         {
-                            var mat = r.material;
-                            mat.color = new Color(0.46f, 0.83f, 0.93f, 0.45f);
-                            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                            r.sharedMaterial = airflowMat;
+                            r.shadowCastingMode = ShadowCastingMode.Off;
                         }
                         sc.RegisterOwnedAirflow(ribbon);
                     }

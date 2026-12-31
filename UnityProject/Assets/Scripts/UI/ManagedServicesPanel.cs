@@ -121,7 +121,7 @@ namespace SaaSGame.UI
 
             var card = MenuStyle071.Surface(p, x, 91, 437, 99, SubscriberPanel.Card);
             string title = licenseMode ? sc.Tx("Lisanslı altyapı", "Licensed infrastructure") : sc.Tx("Kendi ekibin", "Your own team");
-            var cb = SubscriberPanel.Btn(sc, card, licenseMode ? "ManagedModeLicense" : "ManagedModeTeam", (current ? "✓ " : "") + title, () => ChooseMode(sc, key), 10, 8, 415, current);
+            var cb = SubscriberPanel.Btn(sc, card, licenseMode ? "ManagedModeLicense" : "ManagedModeTeam", (current ? "√ " : "") + title, () => ChooseMode(sc, key), 10, 8, 415, current);
             cb.interactable = (current || canChange) && available;
             string cost = licenseMode
                 ? sc.Tx("$35 / müşteri · +1 destek · hızlı kurtarma", "$35 / client · +1 support · faster recovery")

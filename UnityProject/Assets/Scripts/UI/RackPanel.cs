@@ -58,32 +58,9 @@ namespace SaaSGame.UI
 
         private static RectTransform MakeList(Transform p, string id, float x, float y, float w, float h)
         {
-            var scrollGo = new GameObject(id, typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(p, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), x, y, w, h);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            return contentRt;
+            var sr = UiHelpers.CreateScrollRect(p, id, 6f, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), x, y, w, h);
+            return sr.content;
         }
 
         private static RectTransform MakeRow(Transform rows, float h, Color? border = null)
@@ -532,7 +509,7 @@ namespace SaaSGame.UI
                     bool healthy = sv.GetBool("healthy", true);
                     bool assigned = sv.GetBool("assigned", false);
                     var card = MakeRow(svcRows, 96, (assigned && !healthy) ? Danger : Hex("#ffffff22"));
-                    string sname = SvcName(sc, sv.GetString("service", "")) + (sv.GetBool("critical", false) ? " ★" : "");
+                    string sname = SvcName(sc, sv.GetString("service", "")) + (sv.GetBool("critical", false) ? " !" : "");
                     Line(sc, card, $"RackSvcName_{skey}", sname, 8, 4, 168, 22, 14, MenuStyle071.Ink);
                     Line(sc, card, $"RackSvcSpec_{skey}", $"{sv.GetInt("cpu", 0)}C·{sv.GetInt("ram", 0)}G·{sv.GetInt("tb", 0)}T", 178, 4, 102, 22, 12, Sea, TextAlignmentOptions.Right);
 
@@ -547,27 +524,17 @@ namespace SaaSGame.UI
                     }
                     Line(sc, card, $"RackSvcLoc_{skey}", locTxt, 8, 26, 272, 20, 12, locCol);
 
-                    var ddBox = UiHelpers.CreatePanel($"RackMoveTarget_{skey}", card, MenuStyle071.GlassSoft);
-                    MenuStyle071.ApplyBoxBorder(ddBox.gameObject, MenuStyle071.Border, true);
-                    MenuStyle071.Place(ddBox, 8, 52, 142, 34);
                     int selIdx = 0;
                     for (int ti = 0; ti < targetPairs.Count; ti++)
                     {
                         if (assigned && targetPairs[ti].RackId == svRack && targetPairs[ti].ModId == svMod) { selIdx = ti; break; }
                     }
-                    var ddLbl = UiHelpers.CreateLabel("Label", ddBox, targetLabels.Count > 0 ? targetLabels[selIdx] : "—", 12);
-                    ddLbl.color = MenuStyle071.Ink;
-                    ddLbl.overflowMode = TextOverflowModes.Ellipsis;
-                    ddLbl.alignment = TextAlignmentOptions.MidlineLeft;
-                    ddLbl.rectTransform.anchorMin = Vector2.zero;
-                    ddLbl.rectTransform.anchorMax = Vector2.one;
-                    ddLbl.rectTransform.offsetMin = new Vector2(6, 0);
-                    ddLbl.rectTransform.offsetMax = new Vector2(-18, 0);
-                    var picker = ddBox.gameObject.AddComponent<TMP_Dropdown>();
-                    picker.captionText = ddLbl;
-                    picker.options.Clear();
-                    for (int ti = 0; ti < targetLabels.Count; ti++) picker.options.Add(new TMP_Dropdown.OptionData(targetLabels[ti]));
+                    IReadOnlyList<string> ddOpts = targetLabels.Count > 0 ? targetLabels : (IReadOnlyList<string>)new[] { "—" };
+                    var picker = UiHelpers.CreateDropdown(card, $"RackMoveTarget_{skey}", ddOpts, MenuStyle071.GlassSoft, MenuStyle071.Border, MenuStyle071.Ink, 12);
+                    MenuStyle071.ApplyBoxBorder(picker.gameObject, MenuStyle071.Border, true);
+                    MenuStyle071.Place(picker.GetComponent<RectTransform>(), 8, 52, 142, 34);
                     picker.SetValueWithoutNotify(selIdx);
+                    picker.RefreshShownValue();
                     picker.interactable = targetLabels.Count > 0;
 
                     string capKey = skey;

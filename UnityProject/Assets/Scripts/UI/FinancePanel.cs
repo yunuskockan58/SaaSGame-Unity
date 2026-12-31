@@ -273,7 +273,7 @@ namespace SaaSGame.UI
         {
             if (sc == null || wrap == null) return;
             var old = wrap.Find("CashFlow");
-            if (old != null) UnityEngine.Object.Destroy(old.gameObject);
+            if (old != null) NodeHelpers.SafeDestroy(old.gameObject);
 
             var panel = MenuStyle071.Surface(wrap, 0, 108, 866, 300, Card);
             panel.name = "CashFlow";

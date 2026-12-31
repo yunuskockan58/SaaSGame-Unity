@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using SaaSGame.Adapters;
 using SaaSGame.Core;
 using SaaSGame.Core.Sim;
 
@@ -14,10 +15,29 @@ namespace SaaSGame.UI
     public class Menu079 : Menu078
     {
         public string ContinuationNote = "";
+        public bool ConsultCrewOpen = false;
 
         public override void OnReady()
         {
             base.OnReady();
+        }
+
+        public override void Nav(string s)
+        {
+            ConsultCrewOpen = false;
+            base.Nav(s);
+        }
+
+        public override void OnInput()
+        {
+            if (Stage == "open_company" && ConsultCrewOpen && Input.GetKeyDown(KeyCode.Escape))
+            {
+                ConsultCrewOpen = false;
+                Refresh();
+                InputHandled = true;
+                return;
+            }
+            base.OnInput();
         }
 
         public override bool HostExampleAllowed(string path)
@@ -119,6 +139,39 @@ namespace SaaSGame.UI
             ConfirmAsk("cancel_project");
         }
 
+        public override void Confirmation()
+        {
+            if (ConfirmAction == "cancel_project")
+            {
+                var proj = Sim.Continued.GetDict("project");
+                var charge = Mathf.CeilToInt(proj.GetInt("fee", 0) / 5f);
+                var shield = UiHelpers.CreatePanel("ConfirmShield", Paper, new Color(0.03f, 0.07f, 0.08f, 0.93f));
+                MenuStyle071.Place(shield, 0, 0, 1280, 720);
+                var card = MenuStyle071.Surface(Paper, 357, 208, 566, 278);
+                Put(Tx("İşi iptal et", "Cancel project"), 30, 27, 514, 49, 29, MenuStyle071.Ink, card);
+                var msg = string.Format(Tx("İptal bedeli %20 (${0}). Kasadan ${1} düşülecek.", "Cancellation fee 20% (${0}). You will pay ${1}."), charge, Mathf.Min(charge, Sim.Cash));
+                if (Sim.Cash < charge)
+                    msg += Tx("\nYetersiz nakit nedeniyle güven 5 azalacak.", "\nInsufficient cash will cost 5 trust.");
+                var wl = Put(msg, 30, 90, 506, 62, 17, MenuStyle071.Muted, card);
+                wl.textWrappingMode = TextWrappingModes.Normal;
+                Btn("Cancel", Tx("Vazgeç", "Keep project"), () => ConfirmAsk(""), 30, 185, 232, 46, true, card);
+                Btn("Confirm", Tx("İptali onayla", "Confirm cancellation"), ConfirmYes, 273, 185, 255, 46, false, card);
+                return;
+            }
+            base.Confirmation();
+        }
+
+        public override void ConfirmYes()
+        {
+            if (ConfirmAction == "cancel_project")
+            {
+                ConfirmAction = "";
+                Ca("cancel");
+                return;
+            }
+            base.ConfirmYes();
+        }
+
         public void ContinuedPage()
         {
             var s = Sim.Continued;
@@ -157,7 +210,7 @@ namespace SaaSGame.UI
                     var cid = kv.Key;
                     var c = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
                     var label = c.GetBool("active", false) ? Tx("Aktif", "Active") : Tx("Ayrıldı", "Churned");
-                    Cb(cid + "Support", $"{CustomerCaption(cid)} · {label}{(c.GetBool("covered", false) ? " ✓" : "")}", "support|" + cid, 17, y, 379, p);
+                    Cb(cid + "Support", $"{CustomerCaption(cid)} · {label}{(c.GetBool("covered", false) ? " √" : "")}", "support|" + cid, 17, y, 379, p);
                     y += 46;
                 }
             }
@@ -186,9 +239,122 @@ namespace SaaSGame.UI
             if (Sim.Team.ContainsKey("expo")) Btn("ContinuationExpo", Tx("Fuar", "Expo"), OpenExpo, 546, 503, 266, 43, false, p);
             if (!transferred && !clients.ContainsKey(OpenCompany.Prospect) && !clients.GetDict(s.GetString("incumbent", "")).GetBool("active", false))
                 Cb("NewProspect", string.Format(Tx("Yeni müşteri · ${0}", "New customer · ${0}"), cfg.GetInt("prospect_cost", 0)), "onboard", 17, 503, 251, p);
+            if (Sim.Roster.Count > 0)
+                Btn("ConsultCrew", Tx("Personel görevleri", "Staff assignments"), ConsultCrew, 542, 550, 270, 39, false, p);
             Put(ContinuationNote, 17, 547, 510, 32, 18, MenuStyle071.Gold, p);
             Btn("ContinueSave", Tx("Kaydet", "Save"), SaveGame, 17, 604, 372, 43, false, p);
             Btn("BackCompany", Tx("Şirket masası", "Company desk"), () => Section(0), 405, 604, 407, 43, false, p);
+            if (ConsultCrewOpen) DrawConsultCrewModal();
+        }
+
+        public void ConsultCrew()
+        {
+            ConsultCrewOpen = true;
+            Refresh();
+        }
+
+        public void DrawConsultCrewModal()
+        {
+            var shield = UiHelpers.CreatePanel("ConsultCrewShield", Paper, new Color(0.03f, 0.07f, 0.08f, 0.88f));
+            MenuStyle071.Place(shield, 0, 0, 1280, 720);
+
+            var dialog = MenuStyle071.Surface(Paper, 360, 165, 560, 390, new Color(0.07f, 0.16f, 0.20f, 0.98f));
+            dialog.name = "ConsultCrewDialog";
+            Put(Tx("Personel görevleri", "Staff assignments"), 20, 14, 460, 34, 22, MenuStyle071.Ink, dialog);
+
+            var sr = UiHelpers.CreateScrollRect(dialog, "ConsultCrewScroll", 8f, new RectOffset(4, 4, 4, 4));
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), 20, 56, 520, 268);
+            var vlg = sr.content.GetComponent<VerticalLayoutGroup>();
+            vlg.childControlHeight = true;
+
+            var items = Sim.Studio.GetDict("items");
+            var duties = Sim.Continued.GetDict("duties");
+            var choices = new[] { "support", "project", "standby" };
+            var choiceLabels = new[] { Tx("Destek", "Support"), Tx("Proje", "Project"), Tx("Bekle", "Standby") };
+
+            foreach (var p in Sim.Employees())
+            {
+                if (p == null || p.Count == 0) continue;
+                var empId = p.GetString("id", "");
+                var empRole = p.GetString("role", "");
+                var hasStation = false;
+                foreach (var raw in items.Values)
+                {
+                    if (raw is Dictionary<string, object> item && item.GetString("worker", "") == empId)
+                    {
+                        hasStation = true;
+                        break;
+                    }
+                }
+
+                var row = new GameObject($"CrewRow_{empId}", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+                row.transform.SetParent(sr.content, false);
+                var hlg = row.GetComponent<HorizontalLayoutGroup>();
+                hlg.spacing = 10f;
+                hlg.childControlWidth = true;
+                hlg.childControlHeight = true;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+                var rowLe = row.AddComponent<LayoutElement>();
+                rowLe.minHeight = 40f;
+                rowLe.preferredHeight = 40f;
+
+                var text = $"{p.GetString("name", "")} · ${p.GetInt("wage", 0)}{(hasStation ? "" : Tx(" · masa yok", " · no desk"))}";
+                var label = UiHelpers.CreateLabel("CrewInfo", row.transform, text, 15);
+                label.color = MenuStyle071.Ink;
+                label.alignment = TextAlignmentOptions.MidlineLeft;
+                var lblLe = label.gameObject.AddComponent<LayoutElement>();
+                lblLe.flexibleWidth = 1f;
+                lblLe.minHeight = 36f;
+
+                if (empRole == "sales")
+                {
+                    var salesDd = UiHelpers.CreateDropdown(
+                        row.transform,
+                        $"Duty_{empId}",
+                        new[] { Tx("Satış · teknik görev almaz", "Sales · no technical duties") },
+                        MenuStyle071.GlassSoft,
+                        MenuStyle071.Border,
+                        MenuStyle071.Ink,
+                        13);
+                    salesDd.interactable = false;
+                    var ddLe = salesDd.gameObject.AddComponent<LayoutElement>();
+                    ddLe.minWidth = 220f;
+                    ddLe.preferredWidth = 220f;
+                    ddLe.minHeight = 36f;
+                    continue;
+                }
+
+                var pick = UiHelpers.CreateDropdown(
+                    row.transform,
+                    $"Duty_{empId}",
+                    choiceLabels,
+                    MenuStyle071.GlassSoft,
+                    MenuStyle071.Border,
+                    MenuStyle071.Ink,
+                    14);
+                var pickLe = pick.gameObject.AddComponent<LayoutElement>();
+                pickLe.minWidth = 220f;
+                pickLe.preferredWidth = 220f;
+                pickLe.minHeight = 36f;
+
+                var currentDuty = duties.GetString(empId, empRole == "dev" ? "project" : "support");
+                var selectedIdx = System.Array.IndexOf(choices, currentDuty);
+                if (selectedIdx < 0) selectedIdx = 0;
+                pick.SetValueWithoutNotify(selectedIdx);
+                pick.RefreshShownValue();
+                pick.onValueChanged.AddListener(i =>
+                {
+                    if (i >= 0 && i < choices.Length)
+                        Sim.CompanyAction($"duty|{empId}|{choices[i]}");
+                });
+            }
+
+            Btn("ConsultCrewClose", Tx("Tamam", "OK"), () =>
+            {
+                ConsultCrewOpen = false;
+                Refresh();
+            }, 390, 336, 150, 40, true, dialog);
         }
     }
 }

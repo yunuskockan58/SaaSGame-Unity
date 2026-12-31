@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using SaaSGame.Adapters;
 using SaaSGame.Core;
 using SaaSGame.Core.Office;
 using SaaSGame.Core.Sim;
@@ -10,8 +11,8 @@ using Vector3 = UnityEngine.Vector3;
 namespace SaaSGame.Office
 {
     /// <summary>
-    /// Read-only presentation layer for ledger edge notifications and world-space crew status badges.
-    /// Nothing here is serialized or advances the sim clock.
+    /// Read-only presentation layer for ledger edge notifications, environment alerts,
+    /// and world-space crew status badges. Nothing here is serialized or advances the sim clock.
     /// </summary>
     public class LiveFeedback : MonoBehaviour
     {
@@ -29,8 +30,9 @@ namespace SaaSGame.Office
             ["delivered"] = "#bfe8a8",
         };
 
-        public List<Dictionary<string, object>> Notices = new List<Dictionary<string, object>>();
-        public Dictionary<int, Dictionary<string, object>> Badges = new Dictionary<int, Dictionary<string, object>>();
+        [NonSerialized] public List<Dictionary<string, object>> Notices = new List<Dictionary<string, object>>();
+        [NonSerialized] public Dictionary<int, Dictionary<string, object>> Badges = new Dictionary<int, Dictionary<string, object>>();
+        [NonSerialized] public Action<Dictionary<string, object>, int, bool> onShowEnvironment;
 
         private readonly List<Dictionary<string, object>> _waiting = new List<Dictionary<string, object>>();
         private Dictionary<string, object> _last = new Dictionary<string, object>();
@@ -39,6 +41,8 @@ namespace SaaSGame.Office
         private Dictionary<string, object> _air = new Dictionary<string, object>();
         private List<int> _airStamp = new List<int>();
         private float _relief;
+        private bool _envDirty;
+        private int _envLastDay = 1;
         private Dictionary<string, bool> _layoutFaults = new Dictionary<string, bool>();
         private OfficeCrew _crewRef;
         private readonly Dictionary<int, float> _deliveryTtl = new Dictionary<int, float>();
@@ -51,6 +55,7 @@ namespace SaaSGame.Office
         private GUIStyle _titleStyle;
         private GUIStyle _amountStyle;
         private Texture2D _bgTex;
+        private Texture2D _dotTex;
 
         public void ResetSession()
         {
@@ -60,21 +65,46 @@ namespace SaaSGame.Office
             _air.Clear();
             _airStamp.Clear();
             _relief = 0f;
+            _envDirty = false;
+            _envLastDay = 1;
             _layoutFaults.Clear();
             Notices.Clear();
             _waiting.Clear();
             _deliveryTtl.Clear();
             HideBadges();
+            _visibleNotices = false;
         }
 
         private void OnDestroy()
         {
+            if (_crewRef != null)
+            {
+                _crewRef.DeliveryCompleted -= OnDeliveryCompleted;
+                _crewRef = null;
+            }
             foreach (var sr in _badges.Values)
             {
-                if (sr != null) Destroy(sr.gameObject);
+                if (sr != null) NodeHelpers.SafeDestroy(sr.gameObject);
             }
             _badges.Clear();
-            if (_bgTex != null) Destroy(_bgTex);
+            foreach (var sp in _spritesCache.Values)
+            {
+                if (sp == null) continue;
+                var tex = sp.texture;
+                NodeHelpers.SafeDestroy(sp);
+                if (tex != null) NodeHelpers.SafeDestroy(tex);
+            }
+            _spritesCache.Clear();
+            if (_bgTex != null)
+            {
+                NodeHelpers.SafeDestroy(_bgTex);
+                _bgTex = null;
+            }
+            if (_dotTex != null)
+            {
+                NodeHelpers.SafeDestroy(_dotTex);
+                _dotTex = null;
+            }
         }
 
         private static Dictionary<string, bool> AcFaults(Dictionary<string, object> layout)
@@ -213,32 +243,160 @@ namespace SaaSGame.Office
             Badges.Clear();
         }
 
+        private static float DistToSeg(float px, float py, float x1, float y1, float x2, float y2)
+        {
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var len2 = dx * dx + dy * dy;
+            if (len2 <= 0.0001f) return Mathf.Sqrt((px - x1) * (px - x1) + (py - y1) * (py - y1));
+            var t = Mathf.Clamp01(((px - x1) * dx + (py - y1) * dy) / len2);
+            var cx = x1 + dx * t;
+            var cy = y1 + dy * t;
+            return Mathf.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+        }
+
+        private static float IconDistance(string kind, float px, float sy)
+        {
+            var d = 99f;
+            switch (kind)
+            {
+                case "coffee":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 18f, 26f, 39f, 26f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 18f, 26f, 18f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 26f, 39f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 18f, 34f, 23f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 23f, 43f, 34f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 34f, 43f, 39f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 28f, 44f, 30f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 44f, 30f, 44f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 44f, 34f, 39f, 36f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 24f, 21f, 25f, 17f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 31f, 21f, 32f, 17f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 47f, 43f, 47f));
+                    break;
+                case "sofa":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 34f, 17f, 22f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 22f, 46f, 22f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 46f, 22f, 46f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 30f, 21f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 21f, 31f, 21f, 35f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 21f, 35f, 41f, 35f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 41f, 35f, 41f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 41f, 31f, 47f, 30f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 47f, 30f, 47f, 41f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 30f, 15f, 41f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 41f, 47f, 41f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 19f, 42f, 19f, 45f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 43f, 42f, 43f, 45f));
+                    break;
+                case "snack":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 20f, 27f, 41f, 27f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 41f, 27f, 38f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 38f, 43f, 23f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 23f, 43f, 20f, 27f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 20f, 31f, 40f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 32f, 27f, 36f, 17f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 36f, 17f, 42f, 17f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 16f, 47f, 44f, 47f));
+                    break;
+                case "tired":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 25f, 45f, 25f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 45f, 25f, 45f, 40f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 45f, 40f, 15f, 40f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 40f, 15f, 25f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 46f, 29f, 49f, 29f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 49f, 29f, 49f, 36f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 49f, 36f, 46f, 36f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 20f, 30f, 25f, 30f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 25f, 30f, 25f, 35f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 25f, 35f, 20f, 35f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 20f, 35f, 20f, 30f));
+                    break;
+                case "stress":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 14f, 34f, 22f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 22f, 34f, 27f, 22f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 27f, 22f, 34f, 42f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 34f, 42f, 39f, 30f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 30f, 42f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 42f, 34f, 48f, 34f));
+                    break;
+                case "deskless":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 27f, 49f, 27f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 49f, 27f, 49f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 49f, 31f, 15f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 15f, 31f, 15f, 27f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 19f, 32f, 19f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 45f, 32f, 45f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 25f, 20f, 38f, 20f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 38f, 20f, 38f, 26f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 25f, 26f, 25f, 20f));
+                    break;
+                case "delivered":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 32f, 27f, 42f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 27f, 42f, 47f, 20f));
+                    break;
+            }
+            return d;
+        }
+
+        private static float RoundedRectSignedDist(float px, float py, float cx, float cy, float hw, float hh, float r)
+        {
+            var qx = Mathf.Abs(px - cx) - hw + r;
+            var qy = Mathf.Abs(py - cy) - hh + r;
+            var outDist = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+            var inDist = Mathf.Min(Mathf.Max(qx, qy), 0f);
+            return outDist + inDist - r;
+        }
+
         private Sprite GetBadgeSprite(string kind)
         {
-            if (_spritesCache.TryGetValue(kind, out var cached)) return cached;
+            if (_spritesCache.TryGetValue(kind, out var cached) && cached != null) return cached;
             var hex = IconColors.TryGetValue(kind, out var c) ? c : "#e3ebea";
-            ColorUtility.TryParseHtmlString(hex, out var ringColor);
+            ColorUtility.TryParseHtmlString(hex, out var inkColor);
             ColorUtility.TryParseHtmlString("#122932", out var bgColor);
 
             const int size = 64;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
             var pixels = new Color[size * size];
             for (var y = 0; y < size; y++)
             {
+                var sy = size - 1 - y;
                 for (var x = 0; x < size; x++)
                 {
-                    var dx = (x - 31.5f) / 26f;
-                    var dy = (y - 34f) / 24f;
-                    var d2 = dx * dx + dy * dy;
-                    if (d2 <= 1f)
-                        pixels[y * size + x] = d2 >= 0.78f ? ringColor : bgColor;
-                    else
-                        pixels[y * size + x] = Color.clear;
+                    var px = (float)x;
+                    var boxSdf = RoundedRectSignedDist(px, sy, 32f, 29.5f, 27f, 24.5f, 17f);
+                    var inTail = sy >= 52f && sy <= 60f && Mathf.Abs(px - 32f) <= (60f - sy) * 0.75f;
+                    var col = Color.clear;
+                    if (boxSdf <= 0.75f)
+                    {
+                        if (boxSdf > -3.0f)
+                            col = inkColor;
+                        else
+                        {
+                            var iconD = IconDistance(kind, px, sy);
+                            col = iconD <= 1.95f
+                                ? Color.Lerp(inkColor, bgColor, Mathf.Clamp01((iconD - 1.35f) / 0.6f))
+                                : bgColor;
+                        }
+                        if (boxSdf > 0f)
+                            col.a *= Mathf.Clamp01(1f - boxSdf / 0.75f);
+                    }
+                    else if (inTail)
+                    {
+                        col = bgColor;
+                    }
+                    pixels[y * size + x] = col;
                 }
             }
             tex.SetPixels(pixels);
             tex.Apply();
             var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.2f), 64f);
+            sprite.hideFlags = HideFlags.HideAndDontSave;
             _spritesCache[kind] = sprite;
             return sprite;
         }
@@ -310,7 +468,7 @@ namespace SaaSGame.Office
 
         private void UpdateEnvironment(Shift sim, int revision, float dt, bool allowShow, Action<Dictionary<string, object>, int, bool> onShow)
         {
-            if (sim.Phase > 8 || sim.Office.Count == 0) return;
+            if (sim == null || sim.Phase > 8 || sim.Office == null || sim.Office.Count == 0) return;
             var day = sim.Office.GetInt("day", 1);
             var minuteQuarter = Mathf.FloorToInt((float)(sim.Office.GetDouble("minute", 540.0) * 4.0));
             var stamp = new List<int> { revision, day, minuteQuarter };
@@ -324,12 +482,20 @@ namespace SaaSGame.Office
                 if (next.GetBool("open", false)) _relief = 0f;
                 _air = next;
                 _airStamp = stamp;
+                _envLastDay = day;
+                _envDirty = true;
             }
             if (allowShow)
             {
                 var expired = _relief > 0f && _relief <= dt;
                 _relief = Mathf.Max(0f, _relief - dt);
-                if (changed || expired) onShow?.Invoke(_air, day, _relief > 0f);
+                if (expired) _envDirty = true;
+                var cb = onShow ?? onShowEnvironment;
+                if ((changed || expired || _envDirty) && cb != null)
+                {
+                    _envDirty = false;
+                    cb.Invoke(_air, _envLastDay, _relief > 0f);
+                }
             }
         }
 
@@ -448,22 +614,60 @@ namespace SaaSGame.Office
             }
         }
 
-        private void OnGUI()
+        private void EnsureGuiAssets()
         {
-            if (!_visibleNotices || Notices.Count == 0) return;
             if (_bgTex == null)
             {
-                _bgTex = new Texture2D(1, 1);
+                _bgTex = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
                 _bgTex.SetPixel(0, 0, Color.white);
                 _bgTex.Apply();
             }
+            if (_dotTex == null)
+            {
+                const int d = 16;
+                _dotTex = new Texture2D(d, d, TextureFormat.RGBA32, false)
+                {
+                    hideFlags = HideFlags.HideAndDontSave,
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[d * d];
+                for (var y = 0; y < d; y++)
+                {
+                    for (var x = 0; x < d; x++)
+                    {
+                        var dist = Mathf.Sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f));
+                        px[y * d + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - (dist - 5.5f) / 1.5f));
+                    }
+                }
+                _dotTex.SetPixels(px);
+                _dotTex.Apply();
+            }
             _titleStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
-            _amountStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            _amountStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        }
+
+        private void OnGUI()
+        {
+            if (!_visibleNotices || Notices.Count == 0) return;
+            EnsureGuiAssets();
 
             ColorUtility.TryParseHtmlString("#122932", out var baseBg);
             ColorUtility.TryParseHtmlString("#cbefb7", out var posInk);
             ColorUtility.TryParseHtmlString("#f3c493", out var negInk);
             ColorUtility.TryParseHtmlString("#e3ebea", out var textInk);
+
+            var scale = _paperScale;
+            var offset = _paperPos;
+            if (offset == Vector2.zero && Mathf.Approximately(scale, 1f) && Screen.width > 0 && Screen.height > 0 && (Screen.width != 1280 || Screen.height != 720))
+            {
+                scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+                offset = new Vector2((Screen.width - 1280f * scale) * 0.5f, (Screen.height - 720f * scale) * 0.5f);
+            }
+
+            var prevMatrix = GUI.matrix;
+            var prevColor = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(offset.x, offset.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             for (var i = 0; i < Notices.Count; i++)
             {
@@ -476,24 +680,34 @@ namespace SaaSGame.Office
                     ? string.Format(_tr ? "Yeni şirket seviyesi: {0}" : "Company level {0} reached", n.GetInt("tier", 1))
                     : Caption(kind, _tr);
                 var amt = n.GetInt("amount", 0);
-                var amount = amt == 0 ? "" : (amt > 0 ? $"+${amt}" : $"-${Mathf.Abs(amt)}");
+                var amount = amt == 0 ? "" : (amt > 0 ? $"+${amt}" : $"−${Mathf.Abs(amt)}");
 
-                var x = _paperPos.x + (635f - 150f) * _paperScale;
-                var y = _paperPos.y + (270f + (Notices.Count - 1 - i) * 45f - 13f * (1f - Mathf.Exp(-2f * age))) * _paperScale;
-                var w = 300f * _paperScale;
-                var h = 37f * _paperScale;
+                var smallW = _titleStyle.CalcSize(new GUIContent(title)).x;
+                var largeW = string.IsNullOrEmpty(amount) ? 0f : _amountStyle.CalcSize(new GUIContent(amount)).x;
+                var gap = string.IsNullOrEmpty(amount) ? 0f : 13f;
+                var w = Mathf.Ceil(smallW + largeW + gap + 38f);
+                var x = 635f - w * 0.5f;
+                var y = 270f + (Notices.Count - 1 - i) * 45f - 13f * (1f - Mathf.Exp(-2f * age));
+                const float h = 37f;
 
+                GUI.color = new Color(ink.r, ink.g, ink.b, 0.58f * alpha);
+                GUI.DrawTexture(new Rect(x - 1f, y - 1f, w + 2f, h + 2f), _bgTex);
                 GUI.color = new Color(baseBg.r, baseBg.g, baseBg.b, 0.93f * alpha);
                 GUI.DrawTexture(new Rect(x, y, w, h), _bgTex);
+
+                GUI.color = new Color(ink.r, ink.g, ink.b, alpha);
+                GUI.DrawTexture(new Rect(x + 9f, y + 15f, 6f, 6f), _dotTex);
+
                 GUI.color = new Color(textInk.r, textInk.g, textInk.b, alpha);
-                GUI.Label(new Rect(x + 14f, y, w * 0.65f, h), title, _titleStyle);
+                GUI.Label(new Rect(x + 22f, y + 1f, smallW + 4f, h), title, _titleStyle);
                 if (!string.IsNullOrEmpty(amount))
                 {
                     GUI.color = new Color(ink.r, ink.g, ink.b, alpha);
-                    GUI.Label(new Rect(x + w * 0.6f, y, w * 0.36f, h), amount, _amountStyle);
+                    GUI.Label(new Rect(x + 22f + smallW + gap, y, largeW + 6f, h), amount, _amountStyle);
                 }
             }
-            GUI.color = Color.white;
+            GUI.color = prevColor;
+            GUI.matrix = prevMatrix;
         }
     }
 }

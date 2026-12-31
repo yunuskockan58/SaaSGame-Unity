@@ -413,7 +413,7 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyBoxBorder(tile.gameObject, selected ? Hex("#96C2A7") : Hex("#B6C4D4"), false);
 
                 string capFid = fid;
-                var togBtn = UiHelpers.CreateButton("StudioFeat_" + fid, tile, (selected ? "☑ " : "☐ ") + sc.Tx(f.GetString("name_tr", fid), f.GetString("name_en", fid)), () => ToggleFeature(!selected, sc, capFid));
+                var togBtn = UiHelpers.CreateButton("StudioFeat_" + fid, tile, (selected ? "● " : "○ ") + sc.Tx(f.GetString("name_tr", fid), f.GetString("name_en", fid)), () => ToggleFeature(!selected, sc, capFid));
                 MenuStyle071.Place(togBtn.GetComponent<RectTransform>(), 4, 1, 192, 24);
                 MenuStyle071.ApplyButtonColors(togBtn, Color.clear, Hex("#1E293B14"), Hex("#1E293B24"), Color.clear, Color.clear, selected ? MenuStyle071.Lime : MenuStyle071.Ink, MenuStyle071.Muted, 13, false);
                 var tlbl = togBtn.GetComponentInChildren<TextMeshProUGUI>();
@@ -508,31 +508,9 @@ namespace SaaSGame.UI
                     14, 104, 415, 22, 13, Sea);
             }
 
-            var scrollGo = new GameObject("StudioHistoryScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(rcard, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), 14, 130, 415, 60);
-
-            var hboxGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            hboxGo.transform.SetParent(scrollGo.transform, false);
-            var hboxRt = hboxGo.GetComponent<RectTransform>();
-            hboxRt.anchorMin = new Vector2(0f, 1f);
-            hboxRt.anchorMax = new Vector2(1f, 1f);
-            hboxRt.pivot = new Vector2(0.5f, 1f);
-            hboxRt.sizeDelta = Vector2.zero;
-            var hvlg = hboxGo.GetComponent<VerticalLayoutGroup>();
-            hvlg.spacing = 3f;
-            hvlg.childControlWidth = true;
-            hvlg.childControlHeight = false;
-            hvlg.childForceExpandWidth = true;
-            hvlg.childForceExpandHeight = false;
-            hboxGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var hsr = scrollGo.GetComponent<ScrollRect>();
-            hsr.content = hboxRt;
-            hsr.horizontal = false;
-            hsr.vertical = true;
-            hsr.movementType = ScrollRect.MovementType.Clamped;
+            var hsr = UiHelpers.CreateScrollRect(rcard, "StudioHistoryScroll", 3f, null, false, true);
+            MenuStyle071.Place(hsr.GetComponent<RectTransform>(), 14, 130, 415, 60);
+            var hboxRt = hsr.content;
 
             var hist = snap.GetList("history");
             for (int idx = hist.Count - 1; idx >= 0; idx--)

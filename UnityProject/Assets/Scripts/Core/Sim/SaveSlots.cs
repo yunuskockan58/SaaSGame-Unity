@@ -8,14 +8,14 @@ namespace SaaSGame.Core.Sim
     {
         public static Func<Dictionary<string, object>, string, bool, bool> ChapterLoadInto = null;
 
-        public static string BaseFor(int slot, string root = "saves")
+        public static string BaseFor(int slot, string root = null)
         {
             if (slot < 0 || slot > 3) return "";
             string leaf = slot == 0 ? "chapter" : $"manual_{slot}_gen_";
-            return Path.Combine(root, leaf);
+            return Path.Combine(root ?? ChapterSave.SaveRoot ?? "", leaf);
         }
 
-        public static Dictionary<string, object> Inspect(int slot, string root = "saves")
+        public static Dictionary<string, object> Inspect(int slot, string root = null)
         {
             var result = new Dictionary<string, object>
             {
@@ -81,13 +81,13 @@ namespace SaaSGame.Core.Sim
             return result;
         }
 
-        public static bool SaveSlot(Dictionary<string, object> sim, int slot, string root = "saves")
+        public static bool SaveSlot(Dictionary<string, object> sim, int slot, string root = null)
         {
             if (slot < 1 || slot > 3) return false;
             return ChapterSave.SaveFrom(sim, BaseFor(slot, root), true);
         }
 
-        public static bool LoadSlot(Dictionary<string, object> sim, int slot, string root = "saves")
+        public static bool LoadSlot(Dictionary<string, object> sim, int slot, string root = null)
         {
             string basePath = BaseFor(slot, root);
             if (string.IsNullOrEmpty(basePath)) return false;
@@ -110,7 +110,7 @@ namespace SaaSGame.Core.Sim
             return true;
         }
 
-        public static bool DeleteSlot(int slot, string root = "saves")
+        public static bool DeleteSlot(int slot, string root = null)
         {
             if (slot < 1 || slot > 3) return false;
             string basePath = BaseFor(slot, root);

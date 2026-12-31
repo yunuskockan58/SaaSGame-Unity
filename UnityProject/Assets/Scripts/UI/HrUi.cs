@@ -135,7 +135,7 @@ namespace SaaSGame.UI
         public static string Complaint(string cause, double temp) => cause switch
         {
             "both" => DisplayText.L("Ofis çok sıcak ve gürültülü. Kabini duvarla ayıralım."),
-            "heat" => string.Format(DisplayText.L("Ofis {0:F1} °C oldu. Klima veya ayrı bir oda gerek."), temp),
+            "heat" => string.Format(DisplayText.L("Ofis %.1f °C oldu. Klima veya ayrı bir oda gerek.").Replace("%.1f", "{0:F1}"), temp),
             "noise" => DisplayText.L("Sunucu fanı çok gürültülü, odaklanamıyorum."),
             _ => "",
         };
@@ -146,6 +146,8 @@ namespace SaaSGame.UI
         {
             var line = sc.Put("", 13, 212, 834, 23, 15, MenuStyle071.Lime, card);
             line.name = $"CrewEnvironment{i}";
+            line.textWrappingMode = TextWrappingModes.NoWrap;
+            line.overflowMode = TextOverflowModes.Ellipsis;
             UpdateEnvironment(sc, line, row, temp);
         }
 

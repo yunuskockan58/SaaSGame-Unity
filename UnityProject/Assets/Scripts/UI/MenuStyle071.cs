@@ -266,7 +266,8 @@ namespace SaaSGame.UI
                 {
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
-                    name = $"Fade_{key}"
+                    name = $"Fade_{key}",
+                    hideFlags = HideFlags.HideAndDontSave,
                 };
                 var pixels = new Color[64];
                 for (int i = 0; i < 64; i++)

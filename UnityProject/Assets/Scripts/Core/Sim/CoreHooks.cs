@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using SaaSGame.Core.Office;
 
 namespace SaaSGame.Core.Sim
@@ -9,13 +10,28 @@ namespace SaaSGame.Core.Sim
     {
         private static readonly object _initLock = new object();
         public static bool Initialized { get; private set; }
+#if UNITY_5_3_OR_NEWER
+        private static bool _unityHooksInitialized;
+#endif
 
         public static void EnsureInitialized()
         {
-            if (Initialized) return;
+            if (Initialized)
+            {
+#if UNITY_5_3_OR_NEWER
+                if (!_unityHooksInitialized) EnsureUnityHooks();
+#endif
+                return;
+            }
             lock (_initLock)
             {
-                if (Initialized) return;
+                if (Initialized)
+                {
+#if UNITY_5_3_OR_NEWER
+                    if (!_unityHooksInitialized) EnsureUnityHooks();
+#endif
+                    return;
+                }
 
             // Core/Office hooks
             StudioLayout.HiringValidId = Hiring.ValidId;
@@ -299,8 +315,54 @@ namespace SaaSGame.Core.Sim
             // FounderGuide
             FounderGuide.SimEmployees = s => new Shift(s).Employees();
 
+#if UNITY_5_3_OR_NEWER
+                EnsureUnityHooks();
+#endif
+
                 Initialized = true;
             }
         }
+
+#if UNITY_5_3_OR_NEWER
+        private static void EnsureUnityHooks()
+        {
+            lock (_initLock)
+            {
+                if (_unityHooksInitialized) return;
+                var targets = new (string typeName, string methodName)[]
+                {
+                    ("SaaSGame.Office.OfficeCrew", "RegisterCoreHooks"),
+                    ("SaaSGame.Office.OfficeStyle", "RegisterCoreHooks"),
+                    ("SaaSGame.UI.FounderSetup", "BindSaveValidator"),
+                };
+                int boundCount = 0;
+                var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                foreach (var (typeName, methodName) in targets)
+                {
+                    for (int i = 0; i < assemblies.Length; i++)
+                    {
+                        var type = assemblies[i].GetType(typeName, false);
+                        if (type == null) continue;
+                        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
+                        if (method != null)
+                        {
+                            try
+                            {
+                                method.Invoke(null, null);
+                                boundCount++;
+                            }
+                            catch (Exception ex)
+                            {
+                                LogAdapter.Warn($"CoreHooks failed invoking {typeName}.{methodName}: {ex.Message}");
+                            }
+                        }
+                        break;
+                    }
+                }
+                if (boundCount == targets.Length)
+                    _unityHooksInitialized = true;
+            }
+        }
+#endif
     }
 }

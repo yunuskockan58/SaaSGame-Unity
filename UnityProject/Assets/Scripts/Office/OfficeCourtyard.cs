@@ -123,7 +123,7 @@ namespace SaaSGame.Office
             go.transform.localPosition = pos;
             go.transform.localScale = size;
             var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            NodeHelpers.SafeDestroy(col);
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = castShadow;
@@ -140,8 +140,7 @@ namespace SaaSGame.Office
                     : PrimitiveType.Cube;
             var tmp = GameObject.CreatePrimitive(ptype);
             var mesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-            if (Application.isPlaying) Destroy(tmp);
-            else DestroyImmediate(tmp);
+            NodeHelpers.SafeDestroy(tmp);
             _shapes[kind] = mesh;
             return mesh;
         }
@@ -158,6 +157,7 @@ namespace SaaSGame.Office
                 var mesh = MeshFor(shapeKind);
                 var baseColor = Hex(hex);
                 var mat = NodeHelpers.CreateStandardMaterial(baseColor, 0f, section == "road_markings" ? 0.06f : 0.10f);
+                mat.hideFlags = HideFlags.HideAndDontSave;
                 if (hex == "ffe9af" || hex == "ffcc80")
                 {
                     mat.EnableKeyword("_EMISSION");
@@ -203,8 +203,7 @@ namespace SaaSGame.Office
                         m.rotation.eulerAngles.y * Mathf.Deg2Rad, m.lossyScale, true, ShadowCastingMode.On);
                     if (spawned != null)
                     {
-                        var r = spawned.GetComponent<MeshRenderer>();
-                        if (r != null) EnvironmentAssets.RegisterNightMaterials(r, _lampGlows, _winWarmA, _winWarmB);
+                        EnvironmentAssets.RegisterNightMaterials(spawned, _lampGlows, _winWarmA, _winWarmB);
                     }
                 }
             }
@@ -238,17 +237,23 @@ namespace SaaSGame.Office
             var brickMat = EnvironmentAssets.PbrMaterial("brick_warm", 1.8f, Color.white, true, 0.90f, 0.72f);
 
             var curbMat = NodeHelpers.CreateStandardMaterial(Hex("#bfb9a6"), 0f, 0.08f);
+            curbMat.hideFlags = HideFlags.HideAndDontSave;
             var markMat = NodeHelpers.CreateStandardMaterial(Hex("#d6d2be"), 0f, 0.06f);
+            markMat.hideFlags = HideFlags.HideAndDontSave;
             var pondBedMat = NodeHelpers.CreateStandardMaterial(Hex("#2e4b52"), 0f, 0.05f);
+            pondBedMat.hideFlags = HideFlags.HideAndDontSave;
             var pondWaterMat = NodeHelpers.CreateStandardMaterial(new Color(0.24f, 0.56f, 0.62f, 0.72f), 0.12f, 0.86f);
-            if (pondWaterMat.HasProperty("_Surface")) pondWaterMat.SetFloat("_Surface", 1f);
+            NodeHelpers.SetStandardTransparency(pondWaterMat, new Color(0.24f, 0.56f, 0.62f, 0.72f));
+            pondWaterMat.hideFlags = HideFlags.HideAndDontSave;
             var soilMat = NodeHelpers.CreateStandardMaterial(Hex("#5a5146"), 0f, 0.04f);
+            soilMat.hideFlags = HideFlags.HideAndDontSave;
 
             _passName = "outside";
             PbrBox(new Vector3(8f, YMeadowTop - 0.25f, 9f), new Vector3(240f, 0.50f, 240f), grassMat, "outside", ShadowCastingMode.Off);
 
             // Empty-lot ground
-            var outerMeadowMat = NodeHelpers.CreateStandardMaterial(Hex("#6F8E5B"), 0f, 0.04f);
+            var outerMeadowMat = NodeHelpers.CreateStandardMaterial(Hex("#59754D"), 0f, 0.04f);
+            outerMeadowMat.hideFlags = HideFlags.HideAndDontSave;
             PbrBox(new Vector3(8f, -0.032f - 0.12f, 9f), new Vector3(240f, 0.24f, 240f), outerMeadowMat, "empty_lot_ground", ShadowCastingMode.Off);
             var elRect = StudioLayout.EMPTY_LOT_RECT;
             var elMin = StudioLayout.Ground(new System.Numerics.Vector2(elRect.Position.X, elRect.Position.Y));
@@ -257,13 +262,16 @@ namespace SaaSGame.Office
             var elCz = (elMin.Z + elMax.Z) * 0.5f;
             var elW = elMax.X - elMin.X;
             var elD = elMax.Z - elMin.Z;
-            var lotGrassMat = new Material(grassMat);
+            var lotGrassMat = new Material(grassMat) { hideFlags = HideFlags.HideAndDontSave };
             lotGrassMat.mainTextureScale = new Vector2(Mathf.Max(2f, elW * 0.45f), Mathf.Max(2f, elD * 0.45f));
             PbrBox(new Vector3(elCx, -0.008f - 0.012f, elCz), new Vector3(elW, 0.024f, elD), lotGrassMat, "empty_lot_ground", ShadowCastingMode.Off);
 
             var lotBorderMat = NodeHelpers.CreateStandardMaterial(Hex("#E6E1D3"), 0f, 0.10f);
+            lotBorderMat.hideFlags = HideFlags.HideAndDontSave;
             var lotPostMat = NodeHelpers.CreateStandardMaterial(Hex("#D8D2C5"), 0f, 0.12f);
+            lotPostMat.hideFlags = HideFlags.HideAndDontSave;
             var lotCapMat = NodeHelpers.CreateStandardMaterial(Hex("#A89882"), 0f, 0.18f);
+            lotCapMat.hideFlags = HideFlags.HideAndDontSave;
             const float bw = 0.14f;
             const float bh = 0.020f;
             var by = 0.012f - bh * 0.5f;
@@ -510,13 +518,14 @@ namespace SaaSGame.Office
             Box(0f, capY, -3.07f, 7.48f, capH, 0.26f, "5a746d");
 
             var paneMat = NodeHelpers.CreateStandardMaterial(new Color(0.57f, 0.77f, 0.80f, 0.16f), 0f, 0.72f);
-            if (paneMat.HasProperty("_Surface")) paneMat.SetFloat("_Surface", 1f);
+            NodeHelpers.SetStandardTransparency(paneMat, new Color(0.57f, 0.77f, 0.80f, 0.16f));
+            paneMat.hideFlags = HideFlags.HideAndDontSave;
             var panes = GameObject.CreatePrimitive(PrimitiveType.Cube);
             panes.name = "BackWindowPane";
             panes.transform.localPosition = new Vector3(0.135f, 0.92f, -3.074f);
             panes.transform.localScale = new Vector3(4.42f, 0.44f, 0.014f);
             var col = panes.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            NodeHelpers.SafeDestroy(col);
             var pr = panes.GetComponent<MeshRenderer>();
             pr.sharedMaterial = paneMat;
             pr.shadowCastingMode = ShadowCastingMode.Off;
@@ -702,17 +711,20 @@ namespace SaaSGame.Office
             foreach (var m in _lampGlows)
             {
                 if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", lampCol * lampMult);
+                if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", lampCol * lampMult);
             }
             var winAMult = Mathf.Lerp(0f, 1.05f, dusk) * _styleGlobeEnergy;
             foreach (var m in _winWarmA)
             {
                 if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Hex("#ffd592") * winAMult);
+                if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", Hex("#ffd592") * winAMult);
             }
             var winBCol = Color.Lerp(Hex("#c8dff0"), Hex("#ffe2b0"), night * 0.5f);
             var winBMult = Mathf.Lerp(0f, 0.52f, dusk) * _styleGlobeEnergy;
             foreach (var m in _winWarmB)
             {
                 if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", winBCol * winBMult);
+                if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", winBCol * winBMult);
             }
             foreach (var sl in _streetLights)
             {
@@ -748,12 +760,14 @@ namespace SaaSGame.Office
             var fColors = floorOpt.GetList("courtyard_colors");
             var fRough = (float)floorOpt.GetDouble("courtyard_roughness", 0.88);
             var origOrder = new[] { "ab947c", "b29b83", "a58f77", "b7a189" };
+            var smooth = Mathf.Clamp01(1f - fRough);
             foreach (var entry in _floorEntries)
             {
                 var idx = Array.IndexOf(origOrder, entry.hex);
                 if (idx >= 0 && idx < fColors.Count)
                     entry.mat.color = Hex(fColors[idx]?.ToString() ?? entry.hex);
-                if (entry.mat.HasProperty("_Smoothness")) entry.mat.SetFloat("_Smoothness", Mathf.Clamp01(1f - fRough));
+                if (entry.mat.HasProperty("_Glossiness")) entry.mat.SetFloat("_Glossiness", smooth);
+                if (entry.mat.HasProperty("_Smoothness")) entry.mat.SetFloat("_Smoothness", smooth);
             }
 
             var preserveWall = wallOpt.GetBool("preserve_original", false);

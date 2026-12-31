@@ -1,7 +1,12 @@
+using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using SaaSGame.Core;
+using SaaSGame.Core.Office;
+using SaaSGame.UI;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 
@@ -9,8 +14,9 @@ namespace SaaSGame.Office
 {
     /// <summary>
     /// Smooth isometric tycoon camera controller with exponential damping,
-    /// zoom-to-cursor on y=0 plane, middle-drag orbit, right-drag pan, Q/E rotation,
-    /// WASD/Arrow pan, and Home/C reset.
+    /// zoom-to-cursor on y=0 plane, middle-drag orbit, right-drag pan vs short right-click,
+    /// Q/E rotation, WASD/Arrow pan, Home/C reset, focus-aware input suppression,
+    /// and first-person [V] POV movement/look helpers.
     /// </summary>
     public class OfficeCamera
     {
@@ -37,34 +43,71 @@ namespace SaaSGame.Office
         public const float OrbitYawSens = 0.0065f;
         public const float OrbitPitchSens = 0.0052f;
         public const float ZoomStep = 1.12f;
+        public const float RightDragThreshold = 6f;
 
-        public Vector3 Center = Vector3.zero;
-        public Vector3 TargetCenter = Vector3.zero;
-        public Vector3 Origin = Vector3.zero;
+        public const float PovEyeHeight = 1.58f;
+        public const float PovDefaultPitch = -0.11f;
+        public const float PovMinPitch = -0.85f;
+        public const float PovMaxPitch = 0.55f;
+        public const float PovMoveSpeed = 1.8f;
+        public const float PovKeyTurnSpeed = 1f;
+        public const float PovMouseYawSens = 0.0045f;
+        public const float PovMousePitchSens = 0.0045f;
+        public const float PovBobAmp = 0.022f;
+        public const float PovBobFreq = 8f;
+        public const float PovBobReturnSpeed = 0.15f;
 
-        public float Yaw = DefaultYaw;
-        public float TargetYaw = DefaultYaw;
-        public float Pitch = DefaultPitch;
-        public float TargetPitch = DefaultPitch;
-        public float OrbitDistance = DefaultDistance;
+        [NonSerialized] public Vector3 Center = Vector3.zero;
+        [NonSerialized] public Vector3 TargetCenter = Vector3.zero;
+        [NonSerialized] public Vector3 Origin = Vector3.zero;
 
-        public float CurrentSize = 13.5f;
-        public float TargetSize = 13.5f;
+        [NonSerialized] public float Yaw = DefaultYaw;
+        [NonSerialized] public float TargetYaw = DefaultYaw;
+        [NonSerialized] public float Pitch = DefaultPitch;
+        [NonSerialized] public float TargetPitch = DefaultPitch;
+        [NonSerialized] public float OrbitDistance = DefaultDistance;
 
-        public float DefaultYawSaved = DefaultYaw;
-        public float DefaultPitchSaved = DefaultPitch;
-        public float DefaultSizeSaved = 13.5f;
+        [NonSerialized] public float CurrentSize = 13.5f;
+        [NonSerialized] public float TargetSize = 13.5f;
 
-        public bool Dragging;
-        public bool RightDown;
-        public bool RightDragged;
-        public Vector2 RightStart = Vector2.zero;
+        [NonSerialized] public float DefaultYawSaved = DefaultYaw;
+        [NonSerialized] public float DefaultPitchSaved = DefaultPitch;
+        [NonSerialized] public float DefaultSizeSaved = 13.5f;
+
+        [NonSerialized] public bool Dragging;
+        [NonSerialized] public bool RightDown;
+        [NonSerialized] public bool RightDragged;
+        [NonSerialized] public Vector2 RightStart = Vector2.zero;
+
+        [NonSerialized] public float PovYaw;
+        [NonSerialized] public float PovPitch = PovDefaultPitch;
+        [NonSerialized] public float PovBobPhase;
+        [NonSerialized] public float PovVOffset;
+        [NonSerialized] public bool PovLookDragging;
 
         private float _keyRotHeld;
         private bool _initialized;
         private Vector3 _lastAppliedPos = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
         private float _lastAppliedSize = -1f;
         private Vector2 _lastMousePos = Vector2.zero;
+        private bool _hasLastMousePos;
+
+        public static bool IsTextInputFocused()
+        {
+            var es = EventSystem.current;
+            if (es == null) return false;
+            var selected = es.currentSelectedGameObject;
+            if (selected == null) return false;
+            var tmp = selected.GetComponent<TMP_InputField>() ?? selected.GetComponentInParent<TMP_InputField>();
+            if (tmp != null && tmp.isFocused) return true;
+            var legacy = selected.GetComponent<InputField>() ?? selected.GetComponentInParent<InputField>();
+            return legacy != null && legacy.isFocused;
+        }
+
+        private static bool IsPointerOverUi()
+        {
+            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        }
 
         private static Vector3 OffsetFromAngles(float yRad, float pRad, float dist)
         {
@@ -78,10 +121,10 @@ namespace SaaSGame.Office
             return Mathf.Max(viewSize / (2f * Mathf.Tan(effFov * 0.5f * Mathf.Deg2Rad)), 0.5f);
         }
 
-        private static void EnsureClipPlanes(Camera iso)
+        private static void EnsureClipPlanes(Camera cam)
         {
-            iso.nearClipPlane = CamNear;
-            iso.farClipPlane = CamFar;
+            cam.nearClipPlane = CamNear;
+            cam.farClipPlane = CamFar;
         }
 
         private void Apply(Camera iso)
@@ -155,6 +198,7 @@ namespace SaaSGame.Office
             RightDown = false;
             RightDragged = false;
             _keyRotHeld = 0f;
+            _hasLastMousePos = false;
 
             var offset = iso.transform.position - focus;
             var dist = offset.magnitude;
@@ -237,6 +281,7 @@ namespace SaaSGame.Office
             RightDown = false;
             RightDragged = false;
             _keyRotHeld = 0f;
+            _hasLastMousePos = false;
             _initialized = true;
             Apply(iso);
             return true;
@@ -326,7 +371,8 @@ namespace SaaSGame.Office
             if (cursorPos.HasValue && !Mathf.Approximately(newTarget, oldTarget))
             {
                 var hit = GroundHit(iso, cursorPos.Value);
-                if (float.IsFinite(hit.x) && Vector3.Distance(hit, TargetCenter) < Mathf.Max(CurrentSize * 3f, 48f))
+                if (float.IsFinite(hit.x) && float.IsFinite(hit.y) && float.IsFinite(hit.z)
+                    && Vector3.Distance(hit, TargetCenter) < Mathf.Max(CurrentSize * 3f, 48f))
                 {
                     var ratio = newTarget / Mathf.Max(oldTarget, 0.001f);
                     var shift = (hit - TargetCenter) * (1f - ratio);
@@ -347,24 +393,31 @@ namespace SaaSGame.Office
             SyncIfExternal(iso);
             var dt = Mathf.Clamp(delta, 0f, 0.1f);
 
-            var rx = ((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) ? 1f : 0f)
-                - ((Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) ? 1f : 0f);
-            var fy = ((Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) ? 1f : 0f)
-                - ((Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) ? 1f : 0f);
-            if (rx != 0f || fy != 0f)
+            if (!IsTextInputFocused())
             {
-                var dir = new Vector2(rx, fy).normalized;
-                var mult = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? KeyPanFastMult : 1f;
-                var speed = CurrentSize * KeyPanSpeed * mult * dt;
-                GroundAxes(Yaw, out var right, out var forward);
-                TargetCenter = ClampTarget(TargetCenter + right * (dir.x * speed) + forward * (dir.y * speed), layout);
-            }
+                var rx = ((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) ? 1f : 0f)
+                    - ((Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) ? 1f : 0f);
+                var fy = ((Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) ? 1f : 0f)
+                    - ((Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) ? 1f : 0f);
+                if (rx != 0f || fy != 0f)
+                {
+                    var dir = new Vector2(rx, fy).normalized;
+                    var mult = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? KeyPanFastMult : 1f;
+                    var speed = CurrentSize * KeyPanSpeed * mult * dt;
+                    GroundAxes(Yaw, out var right, out var forward);
+                    TargetCenter = ClampTarget(TargetCenter + right * (dir.x * speed) + forward * (dir.y * speed), layout);
+                }
 
-            var rotDir = (Input.GetKey(KeyCode.Q) ? 1f : 0f) - (Input.GetKey(KeyCode.E) ? 1f : 0f);
-            if (rotDir != 0f)
-            {
-                _keyRotHeld += dt;
-                if (_keyRotHeld >= KeyRotHoldDelay) TargetYaw += rotDir * KeyRotSpeed * dt;
+                var rotDir = (Input.GetKey(KeyCode.Q) ? 1f : 0f) - (Input.GetKey(KeyCode.E) ? 1f : 0f);
+                if (rotDir != 0f)
+                {
+                    _keyRotHeld += dt;
+                    if (_keyRotHeld >= KeyRotHoldDelay) TargetYaw += rotDir * KeyRotSpeed * dt;
+                }
+                else
+                {
+                    _keyRotHeld = 0f;
+                }
             }
             else
             {
@@ -438,30 +491,122 @@ namespace SaaSGame.Office
                 Dragging = false;
                 RightDown = false;
                 RightDragged = false;
+                _hasLastMousePos = false;
                 return false;
             }
 
             var handled = false;
-            var overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            if (Input.GetKeyDown(KeyCode.Q)) { RotateView(iso, KeyRotTap); handled = true; }
-            if (Input.GetKeyDown(KeyCode.E)) { RotateView(iso, -KeyRotTap); handled = true; }
-            if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.C)) { ResetHome(iso, false); handled = true; }
-            if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) { ApplyZoom(iso, -1f, layout); handled = true; }
-            if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) { ApplyZoom(iso, 1f, layout); handled = true; }
+            var overUi = IsPointerOverUi();
+            if (!IsTextInputFocused())
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) { RotateView(iso, KeyRotTap); handled = true; }
+                if (Input.GetKeyDown(KeyCode.E)) { RotateView(iso, -KeyRotTap); handled = true; }
+                if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.C)) { ResetHome(iso, false); handled = true; }
+                if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown(KeyCode.KeypadPlus))
+                {
+                    ApplyZoom(iso, -1f, layout);
+                    handled = true;
+                }
+                if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus))
+                {
+                    ApplyZoom(iso, 1f, layout);
+                    handled = true;
+                }
+            }
 
             var mousePos = (Vector2)Input.mousePosition;
-            var mouseDelta = mousePos - _lastMousePos;
+            var mouseDelta = _hasLastMousePos ? (mousePos - _lastMousePos) : Vector2.zero;
             _lastMousePos = mousePos;
+            _hasLastMousePos = true;
 
-            if (!overUi && Input.GetMouseButtonDown(2)) { Dragging = true; handled = true; }
-            if (Input.GetMouseButtonUp(2)) { Dragging = false; handled = true; }
-
-            if (Input.GetMouseButtonDown(1))
+            if (!overUi && Input.GetMouseButtonDown(2))
             {
-                RightDown = !overUi;
+                Dragging = true;
+                mouseDelta = Vector2.zero;
+                handled = true;
+            }
+
+            if (!overUi && Input.GetMouseButtonDown(1))
+            {
+                RightDown = true;
                 RightDragged = false;
                 RightStart = mousePos;
+                mouseDelta = Vector2.zero;
+                handled = true;
             }
+
+            if (!overUi)
+            {
+                var scroll = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(scroll) <= 0.0001f)
+                {
+                    try { scroll = Input.GetAxis("Mouse ScrollWheel") * 10f; }
+                    catch { scroll = 0f; }
+                }
+                if (Mathf.Abs(scroll) > 0.0001f)
+                {
+                    var dir = -Mathf.Clamp(scroll * 1.5f, -3f, 3f);
+                    var hasCursor = mousePos != Vector2.zero
+                        && mousePos.x >= 0f && mousePos.y >= 0f
+                        && mousePos.x <= Screen.width && mousePos.y <= Screen.height;
+                    ApplyZoom(iso, dir, layout, hasCursor ? mousePos : (Vector2?)null);
+                    handled = true;
+                }
+            }
+
+            if (Dragging)
+            {
+                if (!Input.GetMouseButton(2) && !Input.GetMouseButtonUp(2))
+                {
+                    Dragging = false;
+                }
+                else if (mouseDelta.sqrMagnitude > 0.001f)
+                {
+                    var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                    if (shift)
+                    {
+                        var vpH = Mathf.Max(Screen.height, 1f);
+                        var scalePerPixel = CurrentSize / vpH;
+                        var pitchComp = Mathf.Max(Mathf.Sin(Pitch), 0.25f);
+                        PanView(iso, -mouseDelta.x * scalePerPixel, (-mouseDelta.y * scalePerPixel) / pitchComp, layout);
+                    }
+                    else
+                    {
+                        RotateView(iso, -mouseDelta.x * OrbitYawSens, -mouseDelta.y * OrbitPitchSens);
+                    }
+                    handled = true;
+                }
+            }
+
+            if (RightDown)
+            {
+                if (!Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1))
+                {
+                    RightDown = false;
+                    RightDragged = false;
+                }
+                else
+                {
+                    if (!RightDragged && Vector2.Distance(mousePos, RightStart) > RightDragThreshold)
+                        RightDragged = true;
+                    if (RightDragged && mouseDelta.sqrMagnitude > 0.001f)
+                    {
+                        var vpH = Mathf.Max(Screen.height, 1f);
+                        var scalePerPixel = CurrentSize / vpH;
+                        var pitchComp = Mathf.Max(Mathf.Sin(Pitch), 0.25f);
+                        PanView(iso, -mouseDelta.x * scalePerPixel, (-mouseDelta.y * scalePerPixel) / pitchComp, layout);
+                        handled = true;
+                    }
+                }
+            }
+
+            if (Input.GetMouseButtonUp(2))
+            {
+                var wasDragging = Dragging;
+                Dragging = false;
+                if (wasDragging) handled = true;
+            }
+
             if (Input.GetMouseButtonUp(1))
             {
                 var wasDragged = RightDragged;
@@ -470,50 +615,147 @@ namespace SaaSGame.Office
                 if (wasDragged) handled = true;
             }
 
-            if (!overUi)
+            return handled;
+        }
+
+        public void EnterPov(Camera pov, Vector3 floorPos, float yawRad = 0f, float pitchRad = PovDefaultPitch)
+        {
+            if (pov == null) return;
+            pov.orthographic = false;
+            ApplyPovFov(pov);
+            EnsureClipPlanes(pov);
+            PovYaw = yawRad;
+            PovPitch = Mathf.Clamp(pitchRad, PovMinPitch, PovMaxPitch);
+            PovBobPhase = 0f;
+            PovVOffset = 0f;
+            PovLookDragging = false;
+            _hasLastMousePos = false;
+            pov.transform.position = new Vector3(floorPos.x, PovEyeHeight, floorPos.z);
+            pov.transform.localEulerAngles = new Vector3(-PovPitch * Mathf.Rad2Deg, PovYaw * Mathf.Rad2Deg, 0f);
+        }
+
+        public Vector3 ExitPov(Camera pov)
+        {
+            PovLookDragging = false;
+            PovBobPhase = 0f;
+            PovVOffset = 0f;
+            _hasLastMousePos = false;
+            if (pov == null) return Center;
+            return new Vector3(pov.transform.position.x, 0f, pov.transform.position.z);
+        }
+
+        public static void ApplyPovFov(Camera pov)
+        {
+            if (pov == null) return;
+            pov.fieldOfView = Mathf.Clamp(DisplayPrefs.Fov, 50, 110);
+        }
+
+        public bool MovePov(Camera pov, Vector3 proposed, Dictionary<string, object> layout = null, bool annexVisible = false)
+        {
+            if (pov == null) return false;
+            var d = layout ?? new Dictionary<string, object>();
+            var before = pov.transform.position;
+            var baseY = PovEyeHeight + PovVOffset;
+            proposed.y = baseY;
+            var sysBefore = new System.Numerics.Vector3(before.x, 0f, before.z);
+            var sysProp = new System.Numerics.Vector3(proposed.x, 0f, proposed.z);
+            if (StudioNavigation.Open(d, sysBefore, sysProp, annexVisible))
             {
-                var scroll = Input.mouseScrollDelta.y;
-                if (Mathf.Abs(scroll) <= 0.0001f)
-                    scroll = Input.GetAxis("Mouse ScrollWheel") * 10f;
-                if (Mathf.Abs(scroll) > 0.0001f)
+                pov.transform.position = proposed;
+                return true;
+            }
+            var slideX = new Vector3(proposed.x, baseY, before.z);
+            if (StudioNavigation.Open(d, sysBefore, new System.Numerics.Vector3(slideX.x, 0f, slideX.z), annexVisible))
+            {
+                pov.transform.position = slideX;
+                return true;
+            }
+            var slideZ = new Vector3(before.x, baseY, proposed.z);
+            if (StudioNavigation.Open(d, sysBefore, new System.Numerics.Vector3(slideZ.x, 0f, slideZ.z), annexVisible))
+            {
+                pov.transform.position = slideZ;
+                return true;
+            }
+            return false;
+        }
+
+        public void TickPov(Camera pov, float delta, Dictionary<string, object> layout = null, bool annexVisible = false, bool allowMouseLook = true)
+        {
+            if (pov == null || !pov.enabled) return;
+            ApplyPovFov(pov);
+            EnsureClipPlanes(pov);
+            var dt = Mathf.Clamp(delta, 0f, 0.1f);
+            var typing = IsTextInputFocused();
+            var overUi = IsPointerOverUi();
+
+            var mousePos = (Vector2)Input.mousePosition;
+            var mouseDelta = _hasLastMousePos ? (mousePos - _lastMousePos) : Vector2.zero;
+            _lastMousePos = mousePos;
+            _hasLastMousePos = true;
+
+            if (allowMouseLook)
+            {
+                if (!overUi && (Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2)))
                 {
-                    var dir = -Mathf.Clamp(scroll * 1.5f, -3f, 3f);
-                    ApplyZoom(iso, dir, layout, mousePos);
-                    handled = true;
+                    PovLookDragging = true;
+                    mouseDelta = Vector2.zero;
+                }
+                if (PovLookDragging && !Input.GetMouseButton(1) && !Input.GetMouseButton(2))
+                    PovLookDragging = false;
+                if (PovLookDragging && mouseDelta.sqrMagnitude > 0.001f)
+                {
+                    PovYaw += mouseDelta.x * PovMouseYawSens;
+                    PovPitch = Mathf.Clamp(PovPitch + mouseDelta.y * PovMousePitchSens, PovMinPitch, PovMaxPitch);
+                }
+                if (Input.GetMouseButtonUp(1) || Input.GetMouseButtonUp(2))
+                    PovLookDragging = false;
+            }
+
+            if (!typing)
+            {
+                var yawDir = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+                var pitchDir = (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+                PovYaw += yawDir * PovKeyTurnSpeed * dt;
+                PovPitch = Mathf.Clamp(PovPitch + pitchDir * PovKeyTurnSpeed * dt, PovMinPitch, PovMaxPitch);
+            }
+
+            pov.transform.localEulerAngles = new Vector3(-PovPitch * Mathf.Rad2Deg, PovYaw * Mathf.Rad2Deg, 0f);
+
+            var before = pov.transform.position;
+            if (!typing)
+            {
+                var move = Vector3.zero;
+                if (Input.GetKey(KeyCode.W)) move += pov.transform.forward;
+                if (Input.GetKey(KeyCode.S)) move -= pov.transform.forward;
+                if (Input.GetKey(KeyCode.D)) move += pov.transform.right;
+                if (Input.GetKey(KeyCode.A)) move -= pov.transform.right;
+                move.y = 0f;
+                if (move.sqrMagnitude > 0.000001f)
+                {
+                    move.Normalize();
+                    MovePov(pov, before + move * (dt * PovMoveSpeed), layout, annexVisible);
                 }
             }
 
-            if (Dragging && mouseDelta.sqrMagnitude > 0.001f)
+            var after = pov.transform.position;
+            var stride = new Vector2(after.x - before.x, after.z - before.z).magnitude;
+            if (DisplayPrefs.CameraBob)
             {
-                var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (shift)
+                if (stride > 0.00001f)
                 {
-                    var vpH = Mathf.Max(Screen.height, 1f);
-                    var scalePerPixel = CurrentSize / vpH;
-                    var pitchComp = Mathf.Max(Mathf.Sin(Pitch), 0.25f);
-                    PanView(iso, -mouseDelta.x * scalePerPixel, (-mouseDelta.y * scalePerPixel) / pitchComp, layout);
+                    PovBobPhase = (PovBobPhase + stride * PovBobFreq) % (Mathf.PI * 2f);
+                    PovVOffset = Mathf.Sin(PovBobPhase) * PovBobAmp;
                 }
                 else
                 {
-                    RotateView(iso, -mouseDelta.x * OrbitYawSens, -mouseDelta.y * OrbitPitchSens);
+                    PovVOffset = Mathf.MoveTowards(PovVOffset, 0f, dt * PovBobReturnSpeed);
                 }
-                handled = true;
             }
-
-            if (RightDown)
+            else
             {
-                if (!RightDragged && Vector2.Distance(mousePos, RightStart) > 6f) RightDragged = true;
-                if (RightDragged && mouseDelta.sqrMagnitude > 0.001f)
-                {
-                    var vpH = Mathf.Max(Screen.height, 1f);
-                    var scalePerPixel = CurrentSize / vpH;
-                    var pitchComp = Mathf.Max(Mathf.Sin(Pitch), 0.25f);
-                    PanView(iso, -mouseDelta.x * scalePerPixel, (-mouseDelta.y * scalePerPixel) / pitchComp, layout);
-                    handled = true;
-                }
+                PovVOffset = 0f;
             }
-
-            return handled;
+            pov.transform.position = new Vector3(after.x, PovEyeHeight + PovVOffset, after.z);
         }
     }
 }

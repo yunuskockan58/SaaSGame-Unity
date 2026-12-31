@@ -345,33 +345,9 @@ namespace SaaSGame.UI
                 : sc.Tx("Satış yok (kısıtlı)", "No Sales (limited)");
             Line(sc, lbox, "FairsLeadsSalesInfo", salesBadge, 350, 6, 218, 22, 12, salesCnt > 0 ? MenuStyle071.Lime : MenuStyle071.Gold, TextAlignmentOptions.Right);
 
-            var scrollGo = new GameObject("FairsLeadsScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(lbox, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            var scrollRt = scrollGo.GetComponent<RectTransform>();
-            MenuStyle071.Place(scrollRt, 10, 31, 563, 86);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = new Vector2(0f, 0f);
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            var fitter = contentGo.GetComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
+            var sr = UiHelpers.CreateScrollRect(lbox, "FairsLeadsScroll", 4f, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), 10, 31, 563, 86);
+            var contentRt = sr.content;
 
             var pLeads = snap.GetList("pipeline_leads");
             if (pLeads.Count == 0)

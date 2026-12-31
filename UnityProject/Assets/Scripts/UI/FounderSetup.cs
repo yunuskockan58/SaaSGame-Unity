@@ -40,6 +40,9 @@ namespace SaaSGame.UI
             BindSaveValidator();
         }
 
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void BindSaveValidator()
         {
@@ -75,17 +78,7 @@ namespace SaaSGame.UI
             var renderers = sc.FounderMesh.GetComponentsInChildren<Renderer>(true);
             for (int r = 0; r < renderers.Length; r++)
             {
-                var mats = renderers[r].materials;
-                bool changed = false;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] != null && mats[i].name.StartsWith("jacket", StringComparison.OrdinalIgnoreCase))
-                    {
-                        mats[i].color = Colors[index];
-                        changed = true;
-                    }
-                }
-                if (changed) renderers[r].materials = mats;
+                NodeHelpers.SetGltfTint(renderers[r], Colors[index], "jacket");
             }
         }
 
@@ -125,24 +118,10 @@ namespace SaaSGame.UI
 
         private static TMP_Dropdown CreateDropdown(Transform parent, string id, string[] options, float x, float y, float w, float h)
         {
-            var box = UiHelpers.CreatePanel(id, parent, MenuStyle071.GlassSoft);
-            MenuStyle071.ApplyBoxBorder(box.gameObject, MenuStyle071.Border, true);
-            MenuStyle071.Place(box, x, y, w, h);
-
-            var caption = UiHelpers.CreateLabel("Label", box, options.Length > 0 ? options[0] : "", 14);
-            caption.color = Hex("#1E293B");
-            caption.alignment = TextAlignmentOptions.MidlineLeft;
-            caption.rectTransform.anchorMin = Vector2.zero;
-            caption.rectTransform.anchorMax = Vector2.one;
-            caption.rectTransform.offsetMin = new Vector2(12, 0);
-            caption.rectTransform.offsetMax = new Vector2(-28, 0);
-
-            var dd = box.gameObject.AddComponent<TMP_Dropdown>();
-            dd.captionText = caption;
-            dd.options.Clear();
-            for (int i = 0; i < options.Length; i++)
-                dd.options.Add(new TMP_Dropdown.OptionData(options[i]));
-            dd.value = 0;
+            var dd = UiHelpers.CreateDropdown(parent, id, options, MenuStyle071.GlassSoft, MenuStyle071.Border, Hex("#1E293B"), 14);
+            MenuStyle071.ApplyBoxBorder(dd.gameObject, MenuStyle071.Border, true);
+            MenuStyle071.Place(dd.GetComponent<RectTransform>(), x, y, w, h);
+            dd.SetValueWithoutNotify(0);
             dd.RefreshShownValue();
             return dd;
         }
@@ -168,7 +147,7 @@ namespace SaaSGame.UI
             sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioName0", title, 15, 12, 292, 31, 22, Hex("#1E293B"));
             var price = sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioCash0", $"${config.GetInt("cash", 5000)}", 304, 12, 115, 31, 21, Hex("#14532D"));
             if (price != null) price.alignment = TextAlignmentOptions.Right;
-            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioMode0", difficulty + "   ✓ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
+            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
             for (int j = 0; j < GarageCopy.Length; j++)
             {
                 sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1E293B") : Hex("#475569"));

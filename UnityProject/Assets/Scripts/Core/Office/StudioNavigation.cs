@@ -48,6 +48,16 @@ namespace SaaSGame.Core.Office
             return b.X >= lo.X - 0.15 && b.X <= hi.X + 0.15 && b.Z >= lo.Z - 0.15 && b.Z <= hi.Z + 0.15;
         }
 
+        /// <summary>Whether a persisted actor position is legal: the classic studio/annex bounds or anywhere on an empty lot.</summary>
+        public static bool SavedPoint(Dictionary<string, object> d, double x, double z)
+        {
+            if (!double.IsFinite(x) || !double.IsFinite(z)) return false;
+            var point = new Vector3((float)x, 0f, (float)z);
+            if (d != null && EmptyLotSpace(d, point)) return true;
+            if (x < -3.1 || x > 6.36 || z < -2.6 || z > 8.85) return false;
+            return x <= 4.25 || Interior(point, true);
+        }
+
         public static bool Open(Dictionary<string, object> d, Vector3 a, Vector3 b, bool annex = false)
         {
             if (!a.IsFinite() || !b.IsFinite()) return false;

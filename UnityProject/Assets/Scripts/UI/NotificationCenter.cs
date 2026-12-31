@@ -33,9 +33,9 @@ namespace SaaSGame.UI
 
         public bool Opened = false;
         private bool _focusPending = false;
-        public Button ButtonRef;
-        public List<Dictionary<string, object>> Rows = new List<Dictionary<string, object>>();
-        public Dictionary<string, object> Air = new Dictionary<string, object>();
+        [NonSerialized] public Button ButtonRef;
+        [NonSerialized] public List<Dictionary<string, object>> Rows = new List<Dictionary<string, object>>();
+        [NonSerialized] public Dictionary<string, object> Air = new Dictionary<string, object>();
         public bool AllClear = false;
 
         public static void Add(List<Dictionary<string, object>> outList, string id, string route, string title, int n = 1, string detail = "", string product = "")
@@ -259,6 +259,7 @@ namespace SaaSGame.UI
             if (tmp != null)
             {
                 tmp.alignment = TextAlignmentOptions.Right;
+                tmp.raycastTarget = false;
                 tmp.rectTransform.offsetMin = new Vector2(28, 0);
                 tmp.rectTransform.offsetMax = new Vector2(-12, 0);
             }
@@ -279,7 +280,9 @@ namespace SaaSGame.UI
                 {
                     if (current[i].GetString("id", "") != Rows[i].GetString("id", "") ||
                         current[i].GetInt("n", 0) != Rows[i].GetInt("n", 0) ||
-                        current[i].GetString("title", "") != Rows[i].GetString("title", ""))
+                        current[i].GetString("title", "") != Rows[i].GetString("title", "") ||
+                        current[i].GetString("detail", "") != Rows[i].GetString("detail", "") ||
+                        current[i].GetString("product", "") != Rows[i].GetString("product", ""))
                     { same = false; break; }
                 }
                 if (same) return;
@@ -318,7 +321,20 @@ namespace SaaSGame.UI
             if (toastWrap != null) toastWrap.gameObject.SetActive(false);
 
             var old = sc.Paper.Find("NotificationDrawer");
-            if (old != null) UnityEngine.Object.Destroy(old.gameObject);
+            bool hasPreviousScroll = false;
+            float previousScroll = 1f;
+            if (old != null)
+            {
+                var oldSr = old.GetComponentInChildren<ScrollRect>(true);
+                if (oldSr != null)
+                {
+                    hasPreviousScroll = true;
+                    previousScroll = oldSr.verticalNormalizedPosition;
+                }
+                old.gameObject.SetActive(false);
+                old.SetParent(null, false);
+                NodeHelpers.SafeDestroy(old.gameObject);
+            }
 
             float w = 496f;
             float h = Mathf.Min(462f, 72f + Mathf.Max(1, Rows.Count) * 50f);
@@ -329,6 +345,10 @@ namespace SaaSGame.UI
                 float anchorRight = dockRt.anchoredPosition.x + dockRt.sizeDelta.x + 76f;
                 x = Mathf.Clamp(anchorRight - w, 20f, 1260f - w);
                 y = Mathf.Max(96f, (-dockRt.anchoredPosition.y) - 10f - h);
+            }
+            else if (sc.Paper.Find("EmergencyStrip") != null)
+            {
+                y = 98f;
             }
 
             var panel = MenuStyle071.Surface(sc.Paper, x, y, w, h, GlassSheet);
@@ -346,70 +366,55 @@ namespace SaaSGame.UI
             if (cTmp != null) { cTmp.alignment = TextAlignmentOptions.Center; cTmp.fontSize = 17; }
             MenuStyle071.ApplyButtonColors(close, GlassSoft, Hex("#EEF3F8"), Hex("#C9D4E2"), GlassSoft, Border, TextPri, TextSec, 17, true);
 
-            var scrollGo = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(panel, false);
-            scrollGo.GetComponent<Image>().color = Color.clear;
-            MenuStyle071.Place(scrollGo.GetComponent<RectTransform>(), 12, 56, w - 24f, h - 66f);
+            var sr = UiHelpers.CreateScrollRect(panel, "List", 4f, null, false, true);
+            MenuStyle071.Place(sr.GetComponent<RectTransform>(), 12, 56, w - 24f, h - 66f);
+            var contentRt = sr.content;
 
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var contentRt = contentGo.GetComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0f, 1f);
-            contentRt.anchorMax = new Vector2(1f, 1f);
-            contentRt.pivot = new Vector2(0.5f, 1f);
-            contentRt.sizeDelta = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.content = contentRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-
+            Button first = null;
             if (Rows.Count == 0)
             {
                 var empty = MenuStyle071.Label(contentRt, DisplayText.L("Bekleyen bildirim yok."), 13, TextSec);
                 empty.rectTransform.sizeDelta = new Vector2(452f, 28f);
-                return;
             }
-
-            Button first = null;
-            foreach (var item in Rows)
+            else
             {
-                string route = item.GetString("route", "");
-                string product = item.GetString("product", "");
-                int n = item.GetInt("n", 1);
-                var b = UiHelpers.CreateButton(item.GetString("id", "Notif"), contentRt, item.GetString("title", ""), () => Follow(sc, route, product));
-                var le = b.gameObject.AddComponent<LayoutElement>();
-                le.preferredHeight = 44f;
-                le.minHeight = 44f;
-                MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#EEF3F8"), Hex("#D0DAE6"), GlassSoft, Border, TextPri, TextSec, 13, true);
-                var bTmp = b.GetComponentInChildren<TextMeshProUGUI>();
-                if (bTmp != null)
+                foreach (var item in Rows)
                 {
-                    bTmp.alignment = TextAlignmentOptions.MidlineLeft;
-                    bTmp.overflowMode = TextOverflowModes.Ellipsis;
-                    bTmp.rectTransform.offsetMin = new Vector2(38, 0);
-                    bTmp.rectTransform.offsetMax = new Vector2(-42, 0);
+                    string route = item.GetString("route", "");
+                    string product = item.GetString("product", "");
+                    int n = item.GetInt("n", 1);
+                    var b = UiHelpers.CreateButton(item.GetString("id", "Notif"), contentRt, item.GetString("title", ""), () => Follow(sc, route, product));
+                    var le = b.gameObject.AddComponent<LayoutElement>();
+                    le.preferredHeight = 44f;
+                    le.minHeight = 44f;
+                    MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#EEF3F8"), Hex("#D0DAE6"), GlassSoft, Border, TextPri, TextSec, 13, true);
+                    var bTmp = b.GetComponentInChildren<TextMeshProUGUI>();
+                    if (bTmp != null)
+                    {
+                        bTmp.alignment = TextAlignmentOptions.MidlineLeft;
+                        bTmp.overflowMode = TextOverflowModes.Ellipsis;
+                        bTmp.rectTransform.offsetMin = new Vector2(38, 0);
+                        bTmp.rectTransform.offsetMax = new Vector2(-42, 0);
+                    }
+                    MenuStyle071.Icon(b.transform, route, 10, 12, 20, true);
+                    if (n > 0)
+                    {
+                        var badge = UiHelpers.CreatePanel("Badge", b.transform, WarnBg);
+                        badge.GetComponent<Image>().raycastTarget = false;
+                        MenuStyle071.ApplyBoxBorder(badge.gameObject, WarnEdge, false);
+                        MenuStyle071.Place(badge, 416, 12, 28, 20);
+                        var num = MenuStyle071.Label(badge, n < 100 ? n.ToString() : "99+", 11, Amber);
+                        num.raycastTarget = false;
+                        num.alignment = TextAlignmentOptions.Center;
+                        MenuStyle071.Place(num.rectTransform, 0, 0, 28, 20);
+                    }
+                    if (first == null) first = b;
                 }
-                MenuStyle071.Icon(b.transform, route, 10, 12, 20, true);
-                if (n > 0)
-                {
-                    var badge = UiHelpers.CreatePanel("Badge", b.transform, WarnBg);
-                    badge.GetComponent<Image>().raycastTarget = false;
-                    MenuStyle071.ApplyBoxBorder(badge.gameObject, WarnEdge, false);
-                    MenuStyle071.Place(badge, 416, 12, 28, 20);
-                    var num = MenuStyle071.Label(badge, n < 100 ? n.ToString() : "99+", 11, Amber);
-                    num.alignment = TextAlignmentOptions.Center;
-                    MenuStyle071.Place(num.rectTransform, 0, 0, 28, 20);
-                }
-                if (first == null) first = b;
+            }
+            if (hasPreviousScroll)
+            {
+                Canvas.ForceUpdateCanvases();
+                sr.verticalNormalizedPosition = Mathf.Clamp01(previousScroll);
             }
             if (_focusPending)
             {
