@@ -253,15 +253,6 @@ namespace SaaSGame.Core.Office
             };
         }
 
-        public static Dictionary<string, object> CopyRoomBlueprint(Dictionary<string, object> d, string roomId)
-        {
-            var rm = StudioLayout.RoomById(d, roomId);
-            if (rm.Count == 0) return new Dictionary<string, object>();
-            var r = StudioLayout.Rect(rm.GetList("rect"));
-            if (!r.HasArea()) return new Dictionary<string, object>();
-            return CopyBlueprint(d, new List<object> { r.Position.X, r.Position.Y }, new List<object> { r.End.X - 1, r.End.Y - 1 });
-        }
-
         private static Dictionary<string, object> _BlueprintPlan(Dictionary<string, object> d, Dictionary<string, object> a, int cash)
         {
             var m = new Dictionary<string, object>

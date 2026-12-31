@@ -35,13 +35,6 @@ namespace SaaSGame.UI
                 && (continued.Count == 0 || continued.GetBool("transferred", false));
         }
 
-        public override void CompanyPage()
-        {
-            base.CompanyPage();
-            if (CanManage())
-                Btn("Manage", Tx("Yönetici vardiyası", "Management shift"), OpenManagement, 41, 418, 215, 46, true);
-        }
-
         public void OpenManagement()
         {
             if (!CanManage()) return;
@@ -243,17 +236,6 @@ namespace SaaSGame.UI
             Btn("Store", Tx("Kaydet", "Save"), SaveGame, 19, 590, 170, 41, false, p);
             Btn("Exit", Tx("Şirket masası", "Company desk"), () => Section(0), 207, 590, 178, 41, false, p);
             Btn("Camera", "V   /   " + (CloseView ? "ISO" : "POV"), ToggleOps, 1081, 28, 157, 43);
-        }
-
-        public override void Hud()
-        {
-            base.Hud();
-            if (CanManage())
-            {
-                Btn("OpsDesk", Tx("Sistem odası", "Server room"), OpenManagement, 965, 83, 287, 40);
-                if (Sim.Management.Count > 0)
-                    Put($"{Tx("Teknik oda", "Server room")}  ·  {Tx("Duvar kliması", "Wall AC")}  {Sim.Management.GetInt("temp", 22)} °C", 30, 108, 430, 32, 17, MenuStyle071.Ink);
-            }
         }
     }
 }

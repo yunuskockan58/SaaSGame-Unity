@@ -113,14 +113,6 @@ namespace SaaSGame.Core.Sim
             return new Dictionary<string, object>();
         }
 
-        public static List<string> FairIds()
-        {
-            var result = new List<string>();
-            foreach (var raw in Cfg().GetList("fairs"))
-                if (raw is Dictionary<string, object> f) result.Add(f.GetString("id", ""));
-            return result;
-        }
-
         private static int CivilDay(Dictionary<string, object> s) => Math.Max(1, s.GetDict("office").GetInt("day", s.GetInt("day", 1)));
 
         public static int CivilDayForDate(int year, int month, int day)

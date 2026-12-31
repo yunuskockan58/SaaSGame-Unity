@@ -32,14 +32,12 @@ namespace SaaSGame.UI
         public bool PlayingSession = false;
         public int Generation = 0;
         public string Note = "";
-        public string QaTag = "";
         public string FocusId = "";
         public int ScrollPos = 0;
 
         public int EquipmentGroup = 0;
         public int EquipmentIndex = 0;
         public ScrollRect MyScroll;
-        public RectTransform PreviewBox;
 
         private static readonly HashSet<string> TeamMethods = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -70,11 +68,6 @@ namespace SaaSGame.UI
 
         public override void OnReady()
         {
-            foreach (var arg in DeveloperArgs())
-            {
-                if (arg.StartsWith("--menu-qa="))
-                    QaTag = arg.Substring("--menu-qa=".Length);
-            }
             base.OnReady();
 
             var camGo = new GameObject("StageCamera");
@@ -116,8 +109,6 @@ namespace SaaSGame.UI
             Paper.sizeDelta = new Vector2(1280f, 720f);
             ScaleUi();
 
-            if (!string.IsNullOrEmpty(QaTag))
-                ChangeLocale(QaTag.StartsWith("en") ? "en" : "tr");
             Refresh();
         }
 
@@ -243,12 +234,6 @@ namespace SaaSGame.UI
             Refresh();
         }
 
-        public void GoTab(int t)
-        {
-            int[] map = { 0, 3, 2 };
-            Section(map[Mathf.Clamp(t, 0, 2)]);
-        }
-
         public void Section(int i)
         {
             Area = i;
@@ -369,27 +354,6 @@ namespace SaaSGame.UI
             if (Stage == "play") base.OnTick(delta);
         }
 
-        public void RunWork()
-        {
-            if (Working) return;
-            StartCoroutine(RunWorkRoutine(Generation));
-        }
-
-        private IEnumerator RunWorkRoutine(int token)
-        {
-            Working = true;
-            Refresh();
-            while (Sim.Phase == 1 && token == Generation)
-            {
-                yield return new WaitForSeconds(0.62f);
-                if (token != Generation) yield break;
-                Sim.Work();
-                Refresh();
-            }
-            Working = false;
-            Refresh();
-        }
-
         public static string NamePart(string id)
         {
             if (string.IsNullOrEmpty(id)) return "Element";
@@ -503,14 +467,7 @@ namespace SaaSGame.UI
         }
 
         public virtual void Hud()
-        {
-            var bar = MenuStyle071.Surface(Paper, 28, 26, 302, 76, new Color(0.08f, 0.16f, 0.19f, 0.93f));
-            Put($"{Tx("VARDİYA", "SHIFT")}   /   {Sim.Day:D2}", 16, 6, 177, 27, 14, MenuStyle071.Muted, bar);
-            Put($"${Sim.Cash}", 16, 31, 184, 34, 25, MenuStyle071.Ink, bar);
-            Btn("Company", Tx("Şirket  [M]", "Company  [M]"), () => Section(Area), 965, 28, 158, 44, true);
-            Btn("Pause", Tx("Mola  [Esc]", "Pause  [Esc]"), () => Nav("pause"), 1130, 28, 122, 44);
-            Put(Walk ? Tx("WASD   Yürü     V   Kamera", "WASD   Walk     V   Camera") : Tx("V   Kamera", "V   Camera"), 30, 658, 460, 37, 16, MenuStyle071.Ink);
-        }
+        { }
 
         public virtual void PausePage()
         {
@@ -527,39 +484,7 @@ namespace SaaSGame.UI
         }
 
         public virtual void SettingsPage()
-        {
-            MenuStyle071.Fade(Paper, 0.98f, 0.4f);
-            Put(Tx("Ayarlar", "Settings"), 68, 110, 520, 84, 52);
-            Put(Tx("DİL", "LANGUAGE"), 70, 219, 400, 32, 15, MenuStyle071.Muted);
-            Btn("Locale", "Türkçe   /   English", () => { ChangeLocale(Locale == "tr" ? "en" : "tr"); Refresh(); }, 68, 259, 350);
-            Put(Tx("GÖRÜNTÜ", "DISPLAY"), 70, 334, 400, 32, 15, MenuStyle071.Muted);
-            var nativeLabel = $"{Tx("Yerel · Tam ekran", "Native · Fullscreen")}  {Screen.currentResolution.width} × {Screen.currentResolution.height}";
-            Btn("Native", nativeLabel, () => { SetDisplayChoice(2); Refresh(); }, 68, 375, 350, 42, DisplayPrefsNativeFullscreen);
-            Btn("High", "1920 × 1080", () => { SetDisplayChoice(0); Refresh(); }, 68, 425, 172, 42, DisplayPrefsDesired == 0 && !DisplayPrefsNativeFullscreen);
-            Btn("Low", "1280 × 720", () => { SetDisplayChoice(1); Refresh(); }, 247, 425, 171, 42, DisplayPrefsDesired == 1);
-
-            var soundCard = MenuStyle071.Surface(Paper, 510, 211, 466, 268, new Color(0.07f, 0.15f, 0.18f, 0.93f));
-            Put(Tx("OFİS SESLERİ", "OFFICE AUDIO"), 24, 12, 410, 32, 15, MenuStyle071.Muted, soundCard);
-            var soundOn = OfficeAudio.GetSoundEnabled();
-            var volPct = OfficeAudio.GetVolumePercent();
-            Btn("SoundToggle", soundOn ? Tx("Ses açık", "Sound on") : Tx("Ses kapalı", "Sound off"),
-                () => AdjustSound(!soundOn, volPct, "SoundToggle"), 24, 56, 416, 44, soundOn, soundCard);
-            Put(Tx("SES DÜZEYİ", "VOLUME"), 24, 114, 405, 26, 15, MenuStyle071.Muted, soundCard);
-            for (var idx = 0; idx < 5; idx++)
-            {
-                var level = idx * 25;
-                var key = $"Volume{level}";
-                Btn(key, $"{level}%", () => AdjustSound(soundOn, level, key), 24 + idx * 84, 151, 78, 42, volPct == level, soundCard);
-            }
-            Put(Tx("Ayar tüm ofis seslerine uygulanır.", "Applies to all office sounds."), 24, 205, 415, 34, 16, MenuStyle071.Muted, soundCard);
-            Btn("Back", Tx("Geri", "Back"), () => Nav(StageBack), 68, 500, 350);
-        }
-
-        public void AdjustSound(bool enabled, int percent, string key)
-        {
-            SetAudioPrefs(enabled, percent);
-            Refresh();
-        }
+        { }
 
         public virtual void Confirmation()
         {
@@ -610,55 +535,8 @@ namespace SaaSGame.UI
             return (Tx("Açık şirket", "Open company"), Tx("Müşteri, yatırım veya teslimat seç.", "Pick a customer, investment or delivery."));
         }
 
-        public void BridgeSidebarLabel(Transform side, string id, string caption, int y, int h, int px, Color color)
-        {
-            var label = Put(caption, 18, y, 205, h, px, color, side);
-            label.name = id;
-            label.textWrappingMode = TextWrappingModes.Normal;
-        }
-
         public virtual void CompanyPage()
-        {
-            var advanced = Sim.Phase >= 9;
-            var bg = UiHelpers.CreatePanel("CompanyBg", Paper, advanced ? new Color(0.04f, 0.10f, 0.14f, 0.27f) : new Color(0.05f, 0.11f, 0.13f, 0.97f));
-            MenuStyle071.Place(bg, 0, 0, 1280, 720);
-            if (advanced)
-            {
-                var header = MenuStyle071.Surface(Paper, 28, 15, 1219, 55, new Color(0.07f, 0.17f, 0.21f, 0.86f));
-                header.name = "BridgeHeader";
-            }
-            Mark(40, 32);
-            Put(advanced ? Sim.Founder.GetString("company", "SaaSGame") : "SAASGAME    /    " + Tx("ŞİRKET MASASI", "COMPANY DESK"), 76, 23, 490, 38, 17);
-            Put($"{Tx("KASA", "CASH")}     ${Sim.Cash}", 754, 24, 306, 37, 17, MenuStyle071.Lime);
-            Btn("Pause", Tx("Duraklat", "Pause"), () => Nav("pause"), 945, 20, 119, 42);
-            Btn("Close", Tx("Ofise dön  [Esc]", "Office  [Esc]"), () => Nav("play"), 1074, 20, 171, 42);
-
-            var side = MenuStyle071.Surface(Paper, 28, 90, 241, 580, advanced ? new Color(0.07f, 0.17f, 0.21f, 0.84f) : new Color(0.07f, 0.15f, 0.18f, 1f));
-            Put(Tx("ÇALIŞMA ALANI", "WORKSPACE"), 19, 15, 209, 33, 14, MenuStyle071.Muted, side);
-            var tabs = TabNames();
-            for (var i = 0; i < 4; i++)
-            {
-                var idx = i;
-                Btn($"Tab{i}", $"{i + 1:D2}    {tabs[i]}", () => Section(idx), 13, 71 + i * 59, 215, 47, Area == i, side);
-            }
-            if (advanced)
-            {
-                var info = BridgeStageCopy();
-                Put(Tx("AŞAMA", "STAGE"), 18, 428, 205, 24, 13, MenuStyle071.Gold, side);
-                BridgeSidebarLabel(side, "BridgeStage", info.title, 447, 54, 17, MenuStyle071.Ink);
-                BridgeSidebarLabel(side, "BridgeGoal", info.goal, 506, 70, 15, MenuStyle071.Muted);
-            }
-            else
-            {
-                Put(Tx("KURUCU OFİSİ", "FOUNDER OFFICE"), 18, 477, 205, 28, 15, MenuStyle071.Gold, side);
-                Put("SaaSGame   /   0.7.1", 18, 513, 201, 28, 14, MenuStyle071.Muted, side);
-            }
-
-            var workspace = MenuStyle071.Surface(Paper, 285, 90, 962, 580, advanced ? new Color(0.06f, 0.16f, 0.20f, 0.78f) : new Color(0.10f, 0.18f, 0.20f, 1f));
-            Put($"0{Area + 1}   /   {Tx("ŞİRKET MASASI", "COMPANY DESK")}", 23, 12, 580, 28, 14, MenuStyle071.Gold, workspace);
-            Put(tabs[Area], 23, 41, 766, 58, 37, MenuStyle071.Ink, workspace);
-            DepartmentActions(workspace);
-        }
+        { }
 
         public void DepartmentActions(RectTransform workspace)
         {
@@ -816,10 +694,7 @@ namespace SaaSGame.UI
         }
 
         public virtual void AcceptJob(int i)
-        {
-            Sim.Offer(i);
-            Refresh();
-        }
+        { }
 
         public virtual void Finance(Transform outRoot)
         {
@@ -842,13 +717,7 @@ namespace SaaSGame.UI
         }
 
         public virtual void Team(Transform outRoot)
-        {
-            Row(outRoot, Tx("Kurucu", "Founder"), Tx("Görevde", "On duty"));
-            Row(outRoot, Tx("İlk ekip • sistem uzmanı / yazılımcı", "Initial team • systems / developer"), $"{(Sim.Role ? 1 : 0)}   /   {Sim.Staff}");
-            if (Sim.Phase <= 9) Row(outRoot, Tx("Destek kuyruğu", "Support queue"), Sim.Queue.ToString());
-            Body(outRoot, Tx("Bu aşamadaki ekip kararları", "Team decisions at this stage"), 20, MenuStyle071.Ink);
-            StageActions(outRoot, true);
-        }
+        { }
 
         public void Equipment(Transform outRoot)
         {

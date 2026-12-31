@@ -34,12 +34,6 @@ namespace SaaSGame.UI
             base.OnReady();
         }
 
-        public override bool HostExampleAllowed(string path)
-        {
-            return !string.IsNullOrEmpty(path)
-                && (path.Contains("/ekipornekprofili/") || path.Contains("/inceleme/surum-074/"));
-        }
-
         public override void RoomPage()
         {
             base.RoomPage();

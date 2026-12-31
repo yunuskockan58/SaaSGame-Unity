@@ -27,9 +27,7 @@ namespace SaaSGame.UI
         public static readonly Color ObsEmerald = Hex("#14532D");
         public static readonly Color ObsActiveBg = Hex("#36537E");
         public static readonly Color ObsActiveInk = Hex("#F1F5F9");
-        public static readonly Color ObsFocus = Hex("#36537E");
         public static readonly string[] Names = { "Starter", "Office", "Enterprise", "Custom" };
-        public static readonly string[] Addons = { "monitor", "plant" };
 
         public int Preset = 0;
         public int Desk = 0;

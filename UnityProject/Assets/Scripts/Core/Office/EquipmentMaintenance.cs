@@ -50,16 +50,6 @@ namespace SaaSGame.Core.Office
             return Condition(sim, id) < FAULT_THRESHOLD;
         }
 
-        public static bool IsFaulted(Dictionary<string, object> sim, string id)
-        {
-            var item = ItemOf(sim, id);
-            if (item.Count == 0)
-            {
-                return false;
-            }
-            return IsItemFaulted(sim, id, item);
-        }
-
         public static string Status(Dictionary<string, object> sim, string id)
         {
             var item = ItemOf(sim, id);

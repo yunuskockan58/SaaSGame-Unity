@@ -141,43 +141,47 @@ def monitor(cx,cy,w,h,z,face,bez,yaw=0,back='Graphite'):
     if yaw:
         T=Matrix.Translation(G((cx,cy,z)))
         for p in parts[k:]: p.matrix_world=T@rot(0,yaw,0)@T.inverted()@p.matrix_world
-# tier 0: slim silver display + small form factor PC
-mat_(0,-.13,.62,.20); keyboard(.03,-.135,.34,'Aluminium','Warm white'); mouse(-.225,-.135,'Warm white')
-monitor(0,.292,.52,.31,.105,'ScreenFace',.010,0,'Aluminium')
-slab(rrect(.20,.15,.02,4,0,.135),0,.007,'Aluminium',.002); box((0,.085,.145),(.055,.16,.010),'Aluminium',.004,(6,0,0))
-box((-.40,.045,.09),(.15,.09,.17),'Aluminium',.016); box((-.40,.045,.0035),(.11,.05,.003),'Graphite',.001); box((-.352,.022,.002),(.010,.010,.003),'Status blue',.001)
-save('pc_0')
-# tier 1: twin displays on an arm + compact tower
-mat_(0,-.13,.70,.21); keyboard(.03,-.135,.38,'Graphite','Felt grey'); mouse(-.245,-.135,'Graphite')
+# Every tier is split in two, so a desk can also carry a separately bought display.
 def arm(xs,y,z):
     cyl((0,.012,z+.075),.045,.024,'Graphite'); cyl((0,y/2,z+.075),.013,y,'Graphite')
     for x in xs: tube([(0,y,z+.075),(x*.5,y,z+.085),(x,y,z+.045)],.011,'Graphite')
-arm((-.235,.235),.285,.09)
-# viewer's left (+x) shows code, right (-x) the second code view: both share ScreenFace
-monitor(.236,.300,.455,.275,.095,'ScreenFace',.007,11); monitor(-.236,.300,.455,.275,.095,'ScreenFace',.007,-11)
-box((-.475,.12,.06),(.115,.24,.26),'Matte black',.012)
-for i in range(6): box((-.475,.19-i*.022,-.0715),(.080,.008,.004),'Vent dark',.001)
-box((-.475,.035,-.0715),(.010,.010,.004),'Status blue',.001)
-save('pc_1')
-# tier 2: curved ultrawide, mini workstation, headphones
-mat_(0,-.13,.74,.21); keyboard(.03,-.135,.40,'Matte black','Graphite'); mouse(-.26,-.135,'Matte black')
-W,cy,H=.86,.305,.30; R=.95
-zf=lambda x:.150-(R-math.sqrt(R*R-x*x)) # edges come toward the user
-SEG=16
-v=[];f=[]
-for i in range(SEG+1):
-    x=-W/2+W*i/SEG; z=zf(x); v+=[(x,cy-H/2,z),(x,cy+H/2,z),(x,cy+H/2,z+.02),(x,cy-H/2,z+.02)]
-for i in range(SEG):
-    a,b=4*i,4*i+4
-    for k in range(4): f.append((a+k,a+(k+1)%4,b+(k+1)%4,b+k))
-f+=[(0,3,2,1),(4*SEG,4*SEG+1,4*SEG+2,4*SEG+3)]
-o=poly(v,f,'Matte black',smooth=True,bev=.004)
-import bmesh; b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(o.data); b.free()
-zs=lambda x:zf(x)-.0015; e=W/2-.009
-screen(0,e,cy-H/2+.010,cy+H/2-.008,zs,'ScreenFace',8); screen(-e,0,cy-H/2+.010,cy+H/2-.008,zs,'ScreenFaceChart',8)
-cyl((0,.010,.205),.05,.020,'Graphite'); cyl((0,.15,.205),.014,.29,'Graphite'); tube([(0,.29,.205),(0,.305,.172)],.018,'Graphite')
-box((.44,.055,.10),(.17,.11,.17),'Aluminium',.026); box((.44,.022,.0138),(.05,.006,.003),'Graphite',.001); box((.385,.022,.0138),(.008,.008,.003),'Status blue',.001)
-save('pc_2')
+def base_small():
+    mat_(0,-.13,.62,.20); keyboard(.03,-.135,.34,'Aluminium','Warm white'); mouse(-.225,-.135,'Warm white')
+    box((-.40,.045,.09),(.15,.09,.17),'Aluminium',.016); box((-.40,.045,.0035),(.11,.05,.003),'Graphite',.001); box((-.352,.022,.002),(.010,.010,.003),'Status blue',.001)
+def base_tower():
+    mat_(0,-.13,.70,.21); keyboard(.03,-.135,.38,'Graphite','Felt grey'); mouse(-.245,-.135,'Graphite')
+    box((-.475,.12,.06),(.115,.24,.26),'Matte black',.012)
+    for i in range(6): box((-.475,.19-i*.022,-.0715),(.080,.008,.004),'Vent dark',.001)
+    box((-.475,.035,-.0715),(.010,.010,.004),'Status blue',.001)
+def base_mini():
+    mat_(0,-.13,.74,.21); keyboard(.03,-.135,.40,'Matte black','Graphite'); mouse(-.26,-.135,'Matte black')
+    box((.44,.055,.10),(.17,.11,.17),'Aluminium',.026); box((.44,.022,.0138),(.05,.006,.003),'Graphite',.001); box((.385,.022,.0138),(.008,.008,.003),'Status blue',.001)
+def display_single():
+    monitor(0,.292,.52,.31,.105,'ScreenFace',.010,0,'Aluminium')
+    slab(rrect(.20,.15,.02,4,0,.135),0,.007,'Aluminium',.002); box((0,.085,.145),(.055,.16,.010),'Aluminium',.004,(6,0,0))
+def display_twin(): # outer edges come toward the user
+    arm((-.235,.235),.285,.09)
+    monitor(.236,.300,.455,.275,.095,'ScreenFace',.007,11); monitor(-.236,.300,.455,.275,.095,'ScreenFace',.007,-11)
+def display_ultrawide():
+    W,cy,H=.86,.305,.30; R=.95
+    zf=lambda x:.150-(R-math.sqrt(R*R-x*x)) # edges come toward the user
+    SEG=16; v=[];f=[]
+    for i in range(SEG+1):
+        x=-W/2+W*i/SEG; z=zf(x); v+=[(x,cy-H/2,z),(x,cy+H/2,z),(x,cy+H/2,z+.02),(x,cy-H/2,z+.02)]
+    for i in range(SEG):
+        a,b=4*i,4*i+4
+        for k in range(4): f.append((a+k,a+(k+1)%4,b+(k+1)%4,b+k))
+    f+=[(0,3,2,1),(4*SEG,4*SEG+1,4*SEG+2,4*SEG+3)]
+    o=poly(v,f,'Matte black',smooth=True,bev=.004)
+    import bmesh; b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(o.data); b.free()
+    zs=lambda x:zf(x)-.0015; e=W/2-.009
+    screen(0,e,cy-H/2+.010,cy+H/2-.008,zs,'ScreenFace',8); screen(-e,0,cy-H/2+.010,cy+H/2-.008,zs,'ScreenFaceChart',8)
+    cyl((0,.010,.205),.05,.020,'Graphite'); cyl((0,.15,.205),.014,.29,'Graphite'); tube([(0,.29,.205),(0,.305,.172)],.018,'Graphite')
+for tier,(base,display) in enumerate(((base_small,display_single),(base_tower,display_twin),(base_mini,display_ultrawide))):
+    base(); display(); save(f'pc_{tier}')
+    base(); save(f'pc_base_{tier}')
+# separately sold displays: single, wide, dual
+for tier,display in enumerate((display_single,display_ultrawide,display_twin)): display(); save(f'monitor_{tier}')
 
 # ---------- chairs (seat faces -z, back at +z) ----------
 def chair(tier):

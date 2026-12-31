@@ -23,7 +23,6 @@ namespace SaaSGame.UI
         public static readonly Color Mint = Hex("#86EFAC");
         public static readonly Color Leaf = Hex("#4ADE80");
         public static readonly Color Violet = Hex("#C4B5FD");
-        public static readonly Color Plum = Hex("#A5B4FC");
         public static readonly Color Ice = Hex("#CBD5E1");
 
         private static readonly Color DarkInk = Hex("#1E293B");

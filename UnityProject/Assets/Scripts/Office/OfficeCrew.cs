@@ -52,7 +52,6 @@ namespace SaaSGame.Office
         private static readonly Color[] SkinPalette = { Hex("#f0cbb0"), Hex("#e5b895"), Hex("#dda886"), Hex("#c58a66"), Hex("#a46b4d") };
         private static readonly Color[] AccessoryPalette = { Hex("#263342"), Hex("#5e4835"), Hex("#3d6175"), Hex("#b0864a") };
         private static readonly Dictionary<string, Sprite> OverheadSprites = new Dictionary<string, Sprite>();
-        private static Material _chairSharedMaterial;
         private static RuntimeAnimatorController _founderController;
 
         [NonSerialized] public List<int> MentorIndices = new List<int>();
@@ -279,15 +278,8 @@ namespace SaaSGame.Office
                 }
 
                 var baseGo = NodeHelpers.CreateNode3D($"WorkerDeskAnchor_{kind}", transform);
-                var chairGo = new GameObject($"WorkerChair_{kind}", typeof(MeshFilter), typeof(MeshRenderer));
-                chairGo.transform.SetParent(baseGo.transform, false);
-                chairGo.GetComponent<MeshFilter>().sharedMesh = Hardware.Model("chair", 0);
-                if (_chairSharedMaterial == null)
-                {
-                    _chairSharedMaterial = NodeHelpers.CreateStandardMaterial(StudioHardware.Slate);
-                    _chairSharedMaterial.hideFlags = HideFlags.HideAndDontSave;
-                }
-                chairGo.GetComponent<MeshRenderer>().sharedMaterial = _chairSharedMaterial;
+                var chairGo = Hardware.InstantiateModel("chair", 0, baseGo.transform);
+                chairGo.name = $"WorkerChair_{kind}";
                 baseGo.SetActive(false);
                 Desks.Add(baseGo);
                 Chairs.Add(chairGo);
@@ -1366,19 +1358,7 @@ namespace SaaSGame.Office
             }
         }
 
-        public Dictionary<string, object> GetGaitProfile(int kind)
-        {
-            if (kind < 0 || kind >= Records.Count) return GaitProfile(null, false, _cachedInsolvencyBoost);
-            return GaitProfile(Records[kind].GetDict("needs"), _cachedUrgent, _cachedInsolvencyBoost);
-        }
-
-        public Vector2 GetHeadLook(int kind) => (kind >= 0 && kind < HeadLookAngles.Count) ? HeadLookAngles[kind] : Vector2.zero;
-
-        public bool IsCarryingCoffee(int kind) => kind >= 0 && kind < CoffeeCarryTimer.Count && CoffeeCarryTimer[kind] > 0f;
-
         public int GetSocialPartner(int kind) => (kind >= 0 && kind < SocialPartners.Count) ? SocialPartners[kind] : -1;
-
-        public Vector3 GetPassingOffset(int kind) => (kind >= 0 && kind < VisualOffsets.Count) ? VisualOffsets[kind] : Vector3.zero;
 
         private static bool ApplyBoneEulerOffset(Transform bone, Vector3 eulerOffsetRad, Vector3? posOffset = null)
         {

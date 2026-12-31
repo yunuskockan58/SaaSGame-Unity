@@ -239,10 +239,11 @@ public static class CaptureUnityScreens
         {
             for (var y = y0; y < y1; y++) yield return FreeformWalls.EdgeBetween(new CoreInt2(x - 1, y), new CoreInt2(x, y));
         }
-        void Put(string kind, int x, int y, int rot = 0, int tier = 0, int pc = -1)
+        void Put(string kind, int x, int y, int rot = 0, int tier = 0, int pc = -1, int display = -1)
         {
             var a = new Dictionary<string, object> { ["op"] = "put", ["kind"] = kind, ["pos"] = new List<object> { X + x, Y + y }, ["rot"] = rot, ["tier"] = tier, ["freeform"] = true };
             if (pc >= 0) a["pc_tier"] = pc;
+            if (display >= 0) a["parts"] = new Dictionary<string, object> { ["monitor"] = display };
             Do(a);
         }
 
@@ -269,13 +270,14 @@ public static class CaptureUnityScreens
 
         Put("plant", 0, 0); Put("coffee", 2, 0); Put("snack", 3, 0); Put("project_board", 5, 0);
         Put("wall_lamp", 8, 0); Put("wall_lamp", 0, 7, 1);
-        Put("desk", 1, 2, 0, 0, 0); Put("desk", 4, 2, 0, 1, 1); Put("desk", 7, 2, 0, 2, 2);
-        Put("desk", 1, 5, 0, 1, 1); Put("desk", 4, 5, 0, 2, 2);
+        Put("desk", 1, 2, 0, 0, 0, 1); Put("desk", 4, 2, 0, 1, 1); Put("desk", 7, 2, 0, 2, 2);
+        Put("desk", 1, 5, 0, 1, 1); Put("desk", 4, 5, 0, 2, 2, 2);
         Put("floor_lamp", 7, 5); Put("sofa", 9, 7, 2); Put("floor_lamp", 12, 8); Put("plant", 14, 8); Put("plant", 0, 8);
         Put("meeting", 11, 5);
         Put("rack", 12, 0, 0, 1); Put("rack", 13, 0, 0, 1); Put("ac", 14, 1, 0, 1);
 
         menu.Building = false;
+        if (menu.Person != null) menu.Person.transform.position = new Vector3(StudioLayout.Ground(new System.Numerics.Vector2(X + 9f, Y + 4f)).X, 0f, StudioLayout.Ground(new System.Numerics.Vector2(X + 9f, Y + 4f)).Z);
         var at = StudioLayout.Ground(new System.Numerics.Vector2(X + W * 0.5f, Y + H * 0.5f));
         foreach (var (minute, name) in new[] { (690.0, "20_showcase_day.png"), (1170.0, "21_showcase_evening.png") })
         {

@@ -39,7 +39,6 @@ namespace SaaSGame.UI
         public static readonly Color ObsSubtle = MenuStyle071.Hex("#5B6B80");
         public static readonly Color ObsEmerald = MenuStyle071.Hex("#14532D");
         public static readonly Color ObsAmber = MenuStyle071.Hex("#78350F");
-        public static readonly Color ObsCoral = MenuStyle071.Hex("#881337");
         public static readonly Color ObsIce = MenuStyle071.Hex("#36537E");
         public static readonly Color Sea = ObsIce;
         public static readonly Color Card = ObsCard;
@@ -773,8 +772,6 @@ namespace SaaSGame.UI
             SubscriberOpen = sc.Sim.Product && sc.Sim.Phase == 8;
             sc.Section(0);
         }
-
-        public void CloseSubscribers(Menu080 sc) { ClearSubFlags(); sc.Section(0); }
 
         public void SwitchTab(Menu080 sc, int tab)
         {

@@ -243,24 +243,6 @@ namespace SaaSGame.Core.Sim
             return GenDef("hardware", AdoptedGenFromDict(book, "hardware")).GetDouble("power_mult", 1.0);
         }
 
-        public static double PowerMultiplierAtDay(object bookObj, int civilDay)
-        {
-            if (bookObj is not Dictionary<string, object> book || book.IsEmpty()) return 1.0;
-            string g = "gen1";
-            int bestIdx = 0;
-            foreach (var recObj in book.GetList("history"))
-            {
-                if (recObj is not Dictionary<string, object> rec || rec.GetString("track", "") != "hardware") continue;
-                if (rec.GetInt("civil_day", 9999999) <= civilDay)
-                {
-                    string rgen = rec.GetString("gen", "gen1");
-                    int ridx = GenIndex(rgen);
-                    if (ridx > bestIdx) { bestIdx = ridx; g = rgen; }
-                }
-            }
-            return GenDef("hardware", g).GetDouble("power_mult", 1.0);
-        }
-
         public static Dictionary<string, object> StudioModsForGen(string genId)
         {
             var d = GenDef("cloud", Generations.Contains(genId) ? genId : "gen1");
@@ -281,19 +263,12 @@ namespace SaaSGame.Core.Sim
             return StudioModsForGen(AdoptedGenFromDict(book, "cloud"));
         }
 
-        public static int StudioScoreBonus(Dictionary<string, object> s) => StudioMods(s).GetInt("score_bonus", 0);
-        public static double StudioDevTimeMult(Dictionary<string, object> s) => StudioMods(s).GetDouble("dev_time_mult", 1.0);
-        public static int StudioBugReduction(Dictionary<string, object> s) => StudioMods(s).GetInt("bug_reduction", 0);
-
         public static int StudioDecayPenalty(string currentGen, string releaseGen, int perGen = 20)
         {
             int curI = GenIndex(Generations.Contains(currentGen) ? currentGen : "gen1");
             int relI = GenIndex(Generations.Contains(releaseGen) ? releaseGen : "gen1");
             return Math.Max(0, curI - relI) * Math.Max(0, perGen);
         }
-
-        public static int StudioVersionDecay(Dictionary<string, object> s, string releaseGen, int perGen = 20)
-            => StudioDecayPenalty(AdoptedGen(s, "cloud"), releaseGen, perGen);
 
         public static string StatusFor(Dictionary<string, object> s, string track, string genId, int civilDay = -1)
         {

@@ -148,7 +148,6 @@ namespace SaaSGame.UI
         public string SlotConfirmation = "";
         public int SlotTarget = 0;
         public string SlotNotice = "";
-        public float BobPhase = 0f;
 
         public bool EventHidden = false;
         public string EventSeen = "";
@@ -226,24 +225,6 @@ namespace SaaSGame.UI
                 if (ctrl != null) FounderAnimator.runtimeAnimatorController = ctrl;
             }
 
-            // Hide legacy prototype facade & floor tiles from Main.MakeRoom() (replaced by OfficeCourtyard)
-            for (int i = 0; i < transform.childCount; i++)
-            {
-                var child = transform.GetChild(i);
-                if (child.name == "OriginalFacade")
-                {
-                    child.gameObject.SetActive(false);
-                }
-                else if (child.GetComponent<MeshRenderer>() != null
-                    && Mathf.Abs(child.localPosition.y - (-0.11f)) < 0.01f
-                    && Mathf.Abs(child.localScale.x - 0.594f) < 0.01f
-                    && Mathf.Abs(child.localScale.y - 0.2f) < 0.01f
-                    && Mathf.Abs(child.localScale.z - 0.594f) < 0.01f)
-                {
-                    child.gameObject.SetActive(false);
-                }
-            }
-
             var courtGo = new GameObject("OfficeCourtyard");
             courtGo.transform.SetParent(transform, false);
             Courtyard = courtGo.AddComponent<OfficeCourtyard>();
@@ -279,14 +260,6 @@ namespace SaaSGame.UI
             OfficeAudioRef = audioGo.AddComponent<OfficeAudio>();
 
             Refresh();
-        }
-
-        public override bool HostExampleAllowed(string path)
-        {
-            return !string.IsNullOrEmpty(path)
-                && (path.Contains("/atolyeoynanisornekprofili/")
-                    || path.Contains("/inceleme/surum-080/")
-                    || path.Contains("/inceleme/surum-0130/qa-"));
         }
 
         public override void NewShift()
@@ -1806,12 +1779,6 @@ namespace SaaSGame.UI
             Refresh();
         }
 
-        public void OpenStyle()
-        {
-            if (!Building) ToggleBuild();
-            ToggleStylePanel(true);
-        }
-
         public void ToggleBuild()
         {
             OfficeHudRef.NotificationsOpened = false;
@@ -1834,7 +1801,7 @@ namespace SaaSGame.UI
         public void ApplyOfficeStyle()
         {
             _lastStyleKey = string.Join("|", Sim.OfficeStyle.OrderBy(k => k.Key).Select(k => $"{k.Key}={k.Value}"));
-            OfficeStyle.Apply(gameObject, Sim.OfficeStyle, StudioSet, Courtyard, SunLight, DeskAccent, RackAccent);
+            OfficeStyle.Apply(gameObject, Sim.OfficeStyle, StudioSet, Courtyard, SunLight);
         }
 
         public void SelectBuildGroup(int i)
@@ -3944,7 +3911,6 @@ namespace SaaSGame.UI
                 ? Crew.AdvanceOffice(Sim, delta, Working, WorkRate(false), WorkingDesk)
                 : new Dictionary<string, object> { ["minutes"] = OfficeClock.Advance(Sim.State, delta, Working, WorkRate(false), WorkingDesk), ["changed"] = false };
             var minutes = (float)tick.GetDouble("minutes", 0.0);
-            StudioSet?.SyncPersonals(Data(), d.GetInt("day", 1), (float)d.GetDouble("minute", 540.0));
             var released = ReleaseReservedDesk();
             CalendarLight();
 
@@ -4032,7 +3998,7 @@ namespace SaaSGame.UI
                 e.y = Mathf.Lerp(-55f, 25f, (t - (float)OfficeClock.Open) / 540f);
                 SunLight.transform.localEulerAngles = e;
             }
-            OfficeStyle.ApplyLighting(gameObject, Sim.OfficeStyle, true, SunLight, DeskAccent, RackAccent, Courtyard);
+            OfficeStyle.ApplyLighting(gameObject, Sim.OfficeStyle, true, SunLight, Courtyard);
         }
 
         public bool EquipmentFault() => Sim.Hosts.Count > 0 ? Sim.Hosts.GetBool("base_fault", false) : Sim.Management.GetString("mode", "") == "fault";
@@ -4060,7 +4026,7 @@ namespace SaaSGame.UI
                     e.y = -28f;
                     SunLight.transform.localEulerAngles = e;
                 }
-                OfficeStyle.ApplyLighting(gameObject, Sim.OfficeStyle, true, SunLight, DeskAccent, RackAccent, Courtyard);
+                OfficeStyle.ApplyLighting(gameObject, Sim.OfficeStyle, true, SunLight, Courtyard);
             }
             if (Sim.Phase <= 9) OfficeClock.Ensure(Sim.State);
             if (!InitializingProfile && PlayingSession && Stage != "title" && Stage != "create") Sim.EnsureLayoutScope();
@@ -4085,10 +4051,7 @@ namespace SaaSGame.UI
                 {
                     foreach (var prop in StarterProps)
                     {
-                        if (prop == null) continue;
-                        var inDesk = DeskGeometry != null && DeskGeometry.Contains(prop);
-                        var inRack = RackGeometry != null && RackGeometry.Contains(prop);
-                        if (!inDesk && !inRack) prop.SetActive(!emptyOffice);
+                        if (prop != null) prop.SetActive(!emptyOffice);
                     }
                 }
                 if (OfficeChair != null) OfficeChair.SetActive(!emptyOffice);
@@ -4124,7 +4087,7 @@ namespace SaaSGame.UI
             if (Courtyard != null) Courtyard.SyncEmptyLot(isEmptyLot);
 
             var unifiedMode = Unified();
-            var showLegacy = !unifiedMode && !isEmptyLot && (Sim.Founder.Count == 0 || Sim.Phase >= 10);
+            var showLegacy = !unifiedMode && !isEmptyLot && Sim.Phase >= 10;
             if (GearScene != null) GearScene.gameObject.SetActive(!unifiedMode && showLegacy);
             if (Annex != null)
             {
@@ -4139,8 +4102,6 @@ namespace SaaSGame.UI
                 if (AnnexChassis != null) AnnexChassis.SetActive(false);
                 if (Airflow != null) Airflow.SetActive(false);
                 if (SignalLamp != null) SignalLamp.SetActive(false);
-                if (DeskGeometry != null) foreach (var go in DeskGeometry) if (go != null) go.SetActive(false);
-                if (RackGeometry != null) foreach (var go in RackGeometry) if (go != null) go.SetActive(false);
                 if (StarterProps != null && isEmptyLot) foreach (var go in StarterProps) if (go != null) go.SetActive(false);
                 if (OfficeChair != null && isEmptyLot) OfficeChair.SetActive(false);
             }
@@ -4151,24 +4112,7 @@ namespace SaaSGame.UI
             {
                 SiteKey = key;
                 StudioSet.Draw(d, Walk, SelectedItem);
-                var desk = items.GetDict("legacy_desk");
-                var rack = items.GetDict("office_rack");
-                if (DeskAccent != null)
-                {
-                    DeskAccent.enabled = !isEmptyLot;
-                    DeskAccent.transform.localPosition = (unifiedMode && desk.Count > 0)
-                        ? StudioSet.Center(desk) + Quaternion.AngleAxis(desk.GetInt("rot", 0) * 90f, Vector3.up) * new Vector3(-0.42f, 1.35f, 0f)
-                        : new Vector3(-2.62f, 1.35f, -1.29f);
-                }
-                if (RackAccent != null)
-                {
-                    RackAccent.enabled = !isEmptyLot;
-                    RackAccent.transform.localPosition = (unifiedMode && rack.Count > 0)
-                        ? StudioSet.Center(rack) + Quaternion.AngleAxis(rack.GetInt("rot", 0) * 90f, Vector3.up) * new Vector3(-0.2f, 1.65f, 0.24f)
-                        : new Vector3(2.1f, 1.65f, -1.65f);
-                }
             }
-            StudioSet.SyncPersonals(d, Sim.Office.GetInt("day", 1), (float)Sim.Office.GetDouble("minute", 540.0));
             StudioSet.Signals(d, Person != null ? Person.transform.position : Vector3.zero);
             if (Building && Stage == "play")
             {

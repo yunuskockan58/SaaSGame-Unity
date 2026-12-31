@@ -898,12 +898,6 @@ namespace SaaSGame.Core.Office
             return (center.X > 3.60f && center.Y < 2.94f) == (point.X > 3.60f && point.Y < 2.94f);
         }
 
-        public static float SeatHeading(Dictionary<string, object> item)
-        {
-            var dir = -_Face(item);
-            return (float)Math.Atan2(dir.X, dir.Y);
-        }
-
         public static Vector3 SeatSpot(Dictionary<string, object> d, Vector3 start, Dictionary<string, object> item, bool annex = false, AStarGrid2D grid = null)
         {
             if (!Scoped(d)) return InteractionSpot(d, start, item, annex);

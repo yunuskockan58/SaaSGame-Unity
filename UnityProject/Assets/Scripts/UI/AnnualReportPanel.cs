@@ -17,8 +17,6 @@ namespace SaaSGame.UI
     public static class AnnualReportPanel
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
-
-        public static readonly Color Scrim = Hex("#1E293B66");
         public static readonly Color CardBg = Hex("#D8E0EAF5");
         public static readonly Color TileBg = MenuStyle071.WorkCard;
         public static readonly Color BadgeBg = Hex("#CBE3D4");

@@ -182,12 +182,6 @@ namespace SaaSGame.Core.Sim
             return new Dictionary<string, object>();
         }
 
-        public static Dictionary<string, object> PendingReport(Dictionary<string, object> s)
-        {
-            var yr = PendingYear(s);
-            return yr <= 0 ? new Dictionary<string, object>() : FindReport(s, yr);
-        }
-
         public static bool DismissCard(Dictionary<string, object> s)
         {
             var d = s.GetDict("annual_report");

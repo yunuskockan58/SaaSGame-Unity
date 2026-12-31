@@ -117,7 +117,6 @@ namespace SaaSGame.Core.Sim
             var b = Book(s);
             return b.Count > 0 && CurrentDay(s) <= b.GetInt("ban_until_day", 0);
         }
-        public static int BanUntilDay(Dictionary<string, object> s) => Book(s).GetInt("ban_until_day", 0);
         public static bool IsDefaulted(Dictionary<string, object> s) => Active(s).GetBool("defaulted", false);
         public static int OverdueBalance(Dictionary<string, object> s) => Active(s).GetInt("overdue", 0);
 

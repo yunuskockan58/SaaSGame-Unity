@@ -36,19 +36,6 @@ namespace SaaSGame.UI
             _ => code,
         };
 
-        public static string CauseText(string code, bool en) => code switch
-        {
-            "unpaid_wages" => en ? "Unpaid wage arrears" : "Ödenmemiş maaş borçları",
-            "overdue_loan" => en ? "Overdue commercial loan" : "Gecikmiş ticari kredi borcu",
-            "calendar_debt" => en ? "Unpaid rent & fixed office bills" : "Ödenmemiş kira ve sabit ofis giderleri",
-            "tax_arrears" => en ? "Unpaid corporate tax arrears" : "Ödenmemiş kurumlar vergisi borcu",
-            "sla_arrears" => en ? "Outstanding SLA credit arrears" : "Bekleyen SLA telafi borçları",
-            "power_arrears" => en ? "Unpaid server room power arrears" : "Ödenmemiş sistem odası enerji borcu",
-            "prepaid_arrears" => en ? "Unpaid prepaid contract refunds" : "Ödenmemiş peşin sözleşme iadesi",
-            "staff_resignations" => en ? "Staff resignations during distress" : "Kriz sürecinde istifa eden çalışanlar",
-            _ => code,
-        };
-
         public static RectTransform Draw(Menu080 sc)
         {
             if (sc == null || sc.Paper == null) return null;

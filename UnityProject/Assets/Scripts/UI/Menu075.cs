@@ -18,12 +18,6 @@ namespace SaaSGame.UI
             base.OnReady();
         }
 
-        public override bool HostExampleAllowed(string path)
-        {
-            return !string.IsNullOrEmpty(path)
-                && (path.Contains("/argeornekprofili/") || path.Contains("/inceleme/surum-075/"));
-        }
-
         public void OpenLab()
         {
             if (Sim.Team.Count == 0) return;

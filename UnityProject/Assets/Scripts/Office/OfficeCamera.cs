@@ -341,17 +341,6 @@ namespace SaaSGame.Office
             return ray.origin + ray.direction * t;
         }
 
-        public void FocusPoint(Camera iso, Vector3 targetPos, Dictionary<string, object> layout = null, bool snap = true)
-        {
-            SyncIfExternal(iso);
-            TargetCenter = ClampTarget(new Vector3(targetPos.x, Origin.y, targetPos.z), layout);
-            if (snap)
-            {
-                Center = TargetCenter;
-                Apply(iso);
-            }
-        }
-
         public void PanView(Camera iso, float rightDelta, float forwardDelta, Dictionary<string, object> layout = null, bool snap = false)
         {
             SyncIfExternal(iso);

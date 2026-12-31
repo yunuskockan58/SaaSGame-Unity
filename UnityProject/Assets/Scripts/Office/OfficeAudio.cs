@@ -126,19 +126,6 @@ namespace SaaSGame.Office
 
         private static float DbToLinear(float db) => Mathf.Pow(10f, db / 20f);
 
-        public static float StepGainLinear(bool soundOn, int volumePct, string floorId = "wood")
-        {
-            if (!soundOn || volumePct <= 0) return 0f;
-            var key = "step_" + NormalizeFloorId(floorId);
-            return Mathf.Clamp01(volumePct / 100f) * DbToLinear(Gains[key]);
-        }
-
-        public static float AmbienceGainLinear(bool soundOn, int volumePct, bool ambienceOn)
-        {
-            if (!soundOn || volumePct <= 0 || !ambienceOn) return 0f;
-            return Mathf.Clamp01(volumePct / 100f) * DbToLinear(Gains["ambience"]);
-        }
-
         public static float SpatialAttenuation(float camDist, bool enclosedOutside = false)
         {
             var d = float.IsFinite(camDist) ? Mathf.Clamp(camDist, 1f, 40f) : 13.5f;
@@ -148,16 +135,12 @@ namespace SaaSGame.Office
         }
 
         public void SetFloorId(string floorId) => _floorId = NormalizeFloorId(floorId);
-        public string GetFloorId() => _floorId;
-        public int GetStepCount() => _stepCount;
 
         public void TickCooldown(float delta)
         {
             if (delta > 0f && float.IsFinite(delta))
                 _stepCooldown = Mathf.Max(0f, _stepCooldown - Mathf.Min(delta, 0.25f));
         }
-
-        public bool CanPlayStep() => _stepCooldown <= 0f;
 
         public bool RegisterStep(float cadence = 1f, string floorId = "")
         {
@@ -178,11 +161,6 @@ namespace SaaSGame.Office
                 }
             }
             return true;
-        }
-
-        public bool AmbienceActive()
-        {
-            return Available && _voices.TryGetValue("ambience", out var v) && v != null && v.isPlaying;
         }
 
         public void SyncPreferences() => SyncPreferencesInternal();

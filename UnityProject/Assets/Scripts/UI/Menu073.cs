@@ -22,12 +22,6 @@ namespace SaaSGame.UI
             base.OnReady();
         }
 
-        public virtual bool HostExampleAllowed(string path)
-        {
-            return !string.IsNullOrEmpty(path)
-                && (path.Contains("/kapasiteornekprofili/") || path.Contains("/inceleme/surum-073/"));
-        }
-
         public override void OpsPage()
         {
             base.OpsPage();

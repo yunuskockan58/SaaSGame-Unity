@@ -8,7 +8,4 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Menu.unity
     guid: ad4804c7c7c54422cabf0d6dd8853900
-  - enabled: 1
-    path: Assets/Scenes/Main.unity
-    guid: 0926e4d3bc29c42ebadbd36719b220a8
   m_configObjects: {}

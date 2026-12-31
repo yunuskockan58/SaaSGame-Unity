@@ -175,19 +175,6 @@ namespace SaaSGame.UI
             }
         }
 
-        public static void SetAudio(bool enabled, int percent)
-        {
-            SoundEnabled = enabled;
-            VolumePercent = Mathf.Clamp(percent, 0, 100);
-            Store();
-        }
-
-        public static void SetAmbience(bool enabled)
-        {
-            OfficeAmbience = enabled;
-            Store();
-        }
-
         public static bool UsesScreen() => !Application.isBatchMode;
 
         public static void Choice(int i)
@@ -205,12 +192,6 @@ namespace SaaSGame.UI
         }
 
         public static bool SupportsHigh(Vector2Int size) => size.x >= 1920 && size.y >= 1080;
-
-        public static Vector2Int FitLow(Vector2Int area)
-        {
-            int w = Mathf.Min(1280, Mathf.Min(Mathf.Max(160, area.x - 22), Mathf.FloorToInt(Mathf.Max(90, area.y - 64) * 16f / 9f)));
-            return new Vector2Int(w, Mathf.FloorToInt(w * 9f / 16f));
-        }
 
         public static void Apply()
         {

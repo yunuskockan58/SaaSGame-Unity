@@ -35,22 +35,15 @@ namespace SaaSGame.UI
         public bool Evening = false;
         public Transform Panel;
         public TextMeshProUGUI VisualLabel;
-        public Material ServerMat;
-        public GameObject FounderGroup;
         public GameObject Person;
         public GameObject FounderMesh;
         public GameObject OfficeChair;
         public List<GameObject> StarterProps = new List<GameObject>();
-        public Light DeskAccent;
-        public Light RackAccent;
         public GameObject Annex;
         public Material AnnexIndicatorMat;
         public GameObject AnnexChassis;
         public Animator FounderAnimator;
         public bool Acting = false;
-        public List<GameObject> Hands = new List<GameObject>();
-        public List<float> FpsSamples = new List<float>();
-        public float CameraBlend = 0f;
         public Light NightLight;
         public string AutoCapture = "";
         public List<Button> LocaleButtons = new List<Button>();
@@ -63,16 +56,10 @@ namespace SaaSGame.UI
         public int PreviewGroup = -1;
         public int PreviewIndex = -1;
         public Transform GearScene;
-        public List<GameObject> DeskGeometry = new List<GameObject>();
-        public List<GameObject> RackGeometry = new List<GameObject>();
 
         // Proxies consumed by Menu071..Menu080 subclasses.
         public string Locale => DisplayText.Locale;
-        public void ChangeLocale(string code) => DisplayText.Change(code);
-        public int DisplayPrefsDesired => DisplayPrefs.Desired;
-        public bool DisplayPrefsNativeFullscreen => DisplayPrefs.NativeFullscreen;
         public bool DisplayPrefsGuideVisible => DisplayPrefs.GuideVisible;
-        public void SetAudioPrefs(bool enabled, int percent) => DisplayPrefs.SetAudio(enabled, percent);
 
         private void Start()
         {
@@ -96,8 +83,7 @@ namespace SaaSGame.UI
         }
 
         public virtual void OnInput()
-        {
-        }
+        { }
 
         public virtual void OnReady()
         {
@@ -113,24 +99,6 @@ namespace SaaSGame.UI
             SyncGearScene();
             MakeUi();
             Refresh();
-            foreach (var arg in DeveloperArgs())
-            {
-                if (arg.StartsWith("--capture="))
-                {
-                    AutoCapture = arg.Substring("--capture=".Length);
-                    StartCoroutine(CaptureRoutine());
-                }
-                else if (arg.StartsWith("--uiqa="))
-                {
-                    StartCoroutine(LocalUiQaRoutine(arg.Substring("--uiqa=".Length)));
-                }
-                else if (arg.StartsWith("--pref-verify="))
-                {
-                    var expected = arg.Substring("--pref-verify=".Length);
-                    Debug.Log($"LANGUAGE_PREF {DisplayText.Locale}");
-                    Application.Quit(DisplayText.Locale == expected ? 0 : 51);
-                }
-            }
         }
 
         public virtual void SetActiveCamera(Camera target)
@@ -150,20 +118,6 @@ namespace SaaSGame.UI
             var col = go.GetComponent<Collider>();
             if (col != null) NodeHelpers.SafeDestroy(col);
             var mat = NodeHelpers.CreateStandardMaterial(color, 0f, 0.32f);
-            mat.hideFlags = HideFlags.HideAndDontSave;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-            return go;
-        }
-
-        protected GameObject MakeBall(Vector3 pos, Vector3 scaleSize, Color color, Transform parent = null)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.transform.SetParent(parent != null ? parent : transform, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = scaleSize;
-            var col = go.GetComponent<Collider>();
-            if (col != null) NodeHelpers.SafeDestroy(col);
-            var mat = NodeHelpers.CreateStandardMaterial(color);
             mat.hideFlags = HideFlags.HideAndDontSave;
             go.GetComponent<Renderer>().sharedMaterial = mat;
             return go;
@@ -197,138 +151,18 @@ namespace SaaSGame.UI
             NightLight.shadows = LightShadows.Soft;
             NightLight.shadowStrength = 0.82f;
 
-            Color[] woodPalette =
-            {
-                MenuStyle071.Hex("#977255"),
-                MenuStyle071.Hex("#8d684b"),
-                MenuStyle071.Hex("#a07958"),
-            };
-            for (var z = 0; z < 10; z++)
-            {
-                for (var x = 0; x < 12; x++)
-                    MakeBox(new Vector3(-3.3f + x * 0.6f, -0.11f, -2.7f + z * 0.6f), new Vector3(0.594f, 0.2f, 0.594f), woodPalette[(x + z * 3 + x * z) % 3]);
-            }
-
-            var facade = new GameObject("OriginalFacade").transform;
-            facade.SetParent(transform, false);
-            MakeBox(new Vector3(0f, 1.35f, -3.06f), new Vector3(7.25f, 2.7f, 0.13f), MenuStyle071.Hex("#456170"), facade);
-            MakeBox(new Vector3(-3.64f, 1.35f, 0f), new Vector3(0.13f, 2.7f, 6.2f), MenuStyle071.Hex("#54686f"), facade);
-            MakeBox(new Vector3(1.0f, 1.69f, -2.97f), new Vector3(3.1f, 1.45f, 0.05f), MenuStyle071.Hex("#1b364f"), facade);
-            for (var n = 0; n < 13; n++)
-            {
-                var lx = -0.35f + n * 0.22f;
-                var y = 1.18f + ((n * n + 2 * n) % 6) * 0.15f;
-                MakeBox(new Vector3(lx, y, -2.925f), new Vector3(0.13f, 0.23f, 0.025f), MenuStyle071.Hex("#426583"), facade);
-                MakeBox(new Vector3(lx + 0.03f, y + 0.025f, -2.9f), new Vector3(0.035f, 0.05f, 0.015f), MenuStyle071.Hex("#ffe4a1"), facade);
-            }
-            foreach (var fx in new[] { -0.58f, 0.98f, 2.57f })
-                MakeBox(new Vector3(fx, 1.69f, -2.9f), new Vector3(0.055f, 1.48f, 0.06f), MenuStyle071.Hex("#27363b"), facade);
-            MakeBox(new Vector3(0.99f, 1.12f, -2.88f), new Vector3(3.2f, 0.08f, 0.12f), MenuStyle071.Hex("#27363b"), facade);
-            MakeBox(new Vector3(0f, 0.12f, -2.99f), new Vector3(7.18f, 0.22f, 0.09f), MenuStyle071.Hex("#304b56"), facade);
-            MakeBox(new Vector3(-3.56f, 0.12f, 0f), new Vector3(0.09f, 0.22f, 6.1f), MenuStyle071.Hex("#394e52"), facade);
-
-            var propsStart = transform.childCount;
-            var deskTop = MakeBox(new Vector3(-1.75f, 0.82f, -1.2f), new Vector3(2.25f, 0.12f, 1.07f), MenuStyle071.Hex("#ba895c"));
-            DeskGeometry.Add(deskTop);
-            foreach (var lx in new[] { -2.7f, -0.8f })
-            {
-                foreach (var lz in new[] { -1.58f, -0.83f })
-                    DeskGeometry.Add(MakeBox(new Vector3(lx, 0.39f, lz), new Vector3(0.075f, 0.78f, 0.075f), MenuStyle071.Hex("#344754")));
-            }
-            DeskGeometry.Add(MakeBox(new Vector3(-1.76f, 0.74f, -1.2f), new Vector3(2.18f, 0.055f, 1.03f), MenuStyle071.Hex("#a37555")));
-            DeskGeometry.Add(MakeBox(new Vector3(-1.75f, 0.788f, -0.665f), new Vector3(2.2f, 0.045f, 0.05f), MenuStyle071.Hex("#d5a475")));
-
-            MakeBox(new Vector3(-1.85f, 1.18f, -1.57f), new Vector3(0.91f, 0.52f, 0.12f), MenuStyle071.Hex("#243340"));
-            MakeBox(new Vector3(-1.85f, 1.19f, -1.495f), new Vector3(0.82f, 0.43f, 0.016f), MenuStyle071.Hex("#548c96"));
-            for (var j = 0; j < 4; j++)
-                MakeBox(new Vector3(-1.93f + (j % 2) * 0.15f, 1.10f + (j / 2) * 0.05f, -1.48f), new Vector3(0.31f, 0.022f, 0.012f), MenuStyle071.Hex("#a8ebd8"));
-            MakeBox(new Vector3(-1.79f, 0.790f, -0.94f), new Vector3(0.55f, 0.025f, 0.22f), MenuStyle071.Hex("#283541"));
-            MakeBox(new Vector3(-2.66f, 1.1f, -1.52f), new Vector3(0.035f, 0.5f, 0.06f), MenuStyle071.Hex("#b8904f"));
-            MakeBox(new Vector3(-2.66f, 1.38f, -1.43f), new Vector3(0.37f, 0.085f, 0.3f), MenuStyle071.Hex("#c79153"));
-            MakeBox(new Vector3(-1.85f, 0.845f, -1.53f), new Vector3(0.35f, 0.07f, 0.23f), MenuStyle071.Hex("#26363d"));
-            MakeBox(new Vector3(-1.85f, 0.99f, -1.54f), new Vector3(0.065f, 0.26f, 0.08f), MenuStyle071.Hex("#26363d"));
-            MakeBox(new Vector3(0.35f, 0.37f, -2.16f), new Vector3(1.50f, 0.74f, 0.42f), MenuStyle071.Hex("#826449"));
-            for (var j = 0; j < 3; j++)
-            {
-                MakeBox(new Vector3(-0.12f + j * 0.48f, 0.41f, -1.939f), new Vector3(0.438f, 0.62f, 0.027f), MenuStyle071.Hex("#a68461"));
-                MakeBox(new Vector3(-0.12f + j * 0.48f, 0.60f, -1.912f), new Vector3(0.15f, 0.038f, 0.05f), MenuStyle071.Hex("#e1ba83"));
-            }
-            Color[] bookCols = { MenuStyle071.Hex("#c87d59"), MenuStyle071.Hex("#699d90"), MenuStyle071.Hex("#c7a46d") };
-            for (var j = 0; j < 6; j++)
-                MakeBox(new Vector3(-0.15f + j * 0.11f, 0.85f, -2.11f), new Vector3(0.072f, 0.24f + (j % 2) * 0.08f, 0.18f), bookCols[j % 3]);
-            MakeBox(new Vector3(-2.30f, 0.92f, -0.89f), new Vector3(0.27f, 0.028f, 0.28f), MenuStyle071.Hex("#e7d8bc"));
-            MakeBox(new Vector3(-2.22f, 0.945f, -0.93f), new Vector3(0.035f, 0.02f, 0.25f), MenuStyle071.Hex("#637c80"));
-            MakeBox(new Vector3(-2.63f, 0.948f, -1.00f), new Vector3(0.16f, 0.13f, 0.13f), MenuStyle071.Hex("#b0cabb"));
-
-            DeskAccent = MakeLamp(new Vector3(-2.62f, 1.35f, -1.29f), MenuStyle071.Hex("#ffb663"), 2.3f);
-            RackAccent = MakeLamp(new Vector3(2.1f, 1.65f, -1.65f), MenuStyle071.Hex("#64bce9"), 2.0f);
-
-            RackGeometry.Add(MakeBox(new Vector3(2.25f, 0.72f, -1.97f), new Vector3(1.0f, 1.44f, 0.85f), MenuStyle071.Hex("#233541")));
-            for (var i = 0; i < 5; i++)
-            {
-                RackGeometry.Add(MakeBox(new Vector3(2.25f, 0.24f + i * 0.23f, -1.526f), new Vector3(0.88f, 0.16f, 0.04f), MenuStyle071.Hex("#3e5764")));
-                for (var n = 0; n < 5; n++)
-                    RackGeometry.Add(MakeBox(new Vector3(2.26f + n * 0.085f, 0.24f + i * 0.23f, -1.5f), new Vector3(0.046f, 0.033f, 0.018f), MenuStyle071.Hex("#132129")));
-                RackGeometry.Add(MakeBox(new Vector3(1.96f, 0.24f + i * 0.23f, -1.497f), new Vector3(0.025f, 0.025f, 0.022f), MenuStyle071.Hex("#8fe0ba")));
-            }
-            RackGeometry.Add(MakeBox(new Vector3(2.24f, 1.47f, -1.97f), new Vector3(1.06f, 0.065f, 0.92f), MenuStyle071.Hex("#687981")));
-            RackGeometry.Add(MakeBox(new Vector3(2.25f, 0.07f, -1.97f), new Vector3(1.06f, 0.12f, 0.92f), MenuStyle071.Hex("#18282e")));
-            foreach (var ix in new[] { 1.75f, 2.75f })
-                RackGeometry.Add(MakeBox(new Vector3(ix, 0.78f, -1.51f), new Vector3(0.048f, 1.31f, 0.046f), MenuStyle071.Hex("#65808a")));
-
-            var led = MakeBox(new Vector3(1.94f, 1.17f, -1.492f), new Vector3(0.13f, 0.05f, 0.026f), MenuStyle071.Hex("#7dedd3"));
-            RackGeometry.Add(led);
-            ServerMat = led.GetComponent<Renderer>().sharedMaterial;
-            if (ServerMat != null)
-            {
-                ServerMat.EnableKeyword("_EMISSION");
-                ServerMat.SetColor("_EmissionColor", MenuStyle071.Hex("#7dedd3"));
-            }
-
-            MakeBox(new Vector3(2.43f, 0.19f, 1.55f), new Vector3(0.73f, 0.38f, 0.73f), MenuStyle071.Hex("#ad6f4e"));
-            MakeBall(new Vector3(2.43f, 0.63f, 1.55f), new Vector3(0.78f, 0.75f, 0.7f), MenuStyle071.Hex("#417564"));
-            MakeBox(new Vector3(-2.35f, 0.008f, 0.36f), new Vector3(1.84f, 0.024f, 1.56f), MenuStyle071.Hex("#426e6e"));
-
-            for (var i = propsStart; i < transform.childCount; i++)
-            {
-                var child = transform.GetChild(i).gameObject;
-                if (child.GetComponent<MeshRenderer>() != null) StarterProps.Add(child);
-            }
+            StarterProps.Add(TitleOffice.Build(transform));
 
             Person = new GameObject("Person");
             Person.transform.SetParent(transform, false);
             Person.transform.localPosition = new Vector3(-1.55f, 0f, 0.3f);
             Person.transform.localEulerAngles = new Vector3(0f, 15f, 0f);
 
-            FounderGroup = new GameObject("FounderGroup");
-            FounderGroup.transform.SetParent(Person.transform, false);
-            foreach (var fx in new[] { -0.14f, 0.14f })
-            {
-                MakeBox(new Vector3(fx, 0.34f, 0f), new Vector3(0.19f, 0.54f, 0.23f), MenuStyle071.Hex("#334b62"), FounderGroup.transform);
-                MakeBox(new Vector3(fx, 0.075f, -0.07f), new Vector3(0.21f, 0.15f, 0.35f), MenuStyle071.Hex("#302f34"), FounderGroup.transform);
-            }
-            MakeBall(new Vector3(0f, 0.84f, 0f), new Vector3(0.60f, 0.70f, 0.43f), MenuStyle071.Hex("#bb7352"), FounderGroup.transform);
-            MakeBall(new Vector3(0f, 1.31f, 0f), new Vector3(0.46f, 0.48f, 0.43f), MenuStyle071.Hex("#dbad85"), FounderGroup.transform);
-            MakeBall(new Vector3(0f, 1.45f, 0.025f), new Vector3(0.49f, 0.28f, 0.44f), MenuStyle071.Hex("#47343a"), FounderGroup.transform);
-            foreach (var ax in new[] { -0.29f, 0.29f })
-                MakeBall(new Vector3(ax, 0.84f, 0.015f), new Vector3(0.19f, 0.47f, 0.20f), MenuStyle071.Hex("#a9634b"), FounderGroup.transform);
-
             OfficeChair = new GameObject("OfficeChair");
             OfficeChair.transform.SetParent(transform, false);
             OfficeChair.transform.localPosition = new Vector3(-1.55f, 0f, 0.47f);
             var chairPrefab = Resources.Load<GameObject>("ekipman/chair_0");
             if (chairPrefab != null) Instantiate(chairPrefab, OfficeChair.transform, false);
-
-            foreach (var hx in new[] { -0.17f, 0.17f })
-            {
-                var hand = new GameObject($"Hand_{hx:F2}");
-                hand.transform.SetParent(FounderGroup.transform, false);
-                hand.transform.localPosition = new Vector3(hx, 0.68f, -0.28f);
-                MakeBall(Vector3.zero, new Vector3(0.155f, 0.155f, 0.18f), MenuStyle071.Hex("#d5a782"), hand.transform);
-                Hands.Add(hand);
-            }
-
-            MakeLamp(new Vector3(0.25f, 2.42f, 0.25f), MenuStyle071.Hex("#f4ddd0"), 1.34f);
 
             var isoGo = new GameObject("IsoCamera");
             isoGo.transform.SetParent(transform, false);
@@ -485,9 +319,6 @@ namespace SaaSGame.UI
 
             if (NightLight != null)
                 NightLight.intensity = Evening && Sim.Phase == 3 ? 0.40f : 1.10f;
-            if (ServerMat != null)
-                ServerMat.SetColor("_EmissionColor", Sim.Phase == 3 ? MenuStyle071.Hex("#ffc473") : MenuStyle071.Hex("#7dedd3"));
-
             var section = Evening ? DisplayText.L("KAPANIŞ / İSTEĞE BAĞLI") : DisplayText.L("GÜNDÜZ / İLK FATURA");
             if (Sim.Phase == 8 || Sim.Phase == 9) section = DisplayText.L("EKİP / İŞ KUYRUĞU");
             if (Sim.Phase >= 10 && Sim.Phase <= 12) section = DisplayText.L("HOSTING / KAPASİTE");
@@ -1128,26 +959,6 @@ namespace SaaSGame.UI
 
         public virtual void OnTick(float delta)
         {
-            if (!string.IsNullOrEmpty(AutoCapture) && delta > 0f)
-                FpsSamples.Add(delta * 1000f);
-
-            if (FounderGroup != null)
-            {
-                var seconds = Time.realtimeSinceStartup;
-                var pose = Working ? new Vector3(-0.34f, -0.16f, -0.75f) : Vector3.zero;
-                FounderGroup.transform.localPosition = Vector3.Lerp(FounderGroup.transform.localPosition, pose, Mathf.Min(delta * 8.0f, 1.0f));
-                var rot = FounderGroup.transform.localEulerAngles;
-                rot.x = Mathf.LerpAngle(rot.x, Working ? 0.12f * Mathf.Rad2Deg : 0f, Mathf.Min(delta * 8.0f, 1.0f));
-                FounderGroup.transform.localEulerAngles = rot;
-                for (var i = 0; i < Hands.Count; i++)
-                {
-                    var hp = Hands[i].transform.localPosition;
-                    hp.y = Working ? (1.02f + 0.035f * Mathf.Sin(seconds * 25.0f + i * 2.0f)) : 0.69f;
-                    hp.z = Working ? -0.33f : -0.24f;
-                    Hands[i].transform.localPosition = hp;
-                }
-            }
-
             if (!Walk || PovCamera == null) return;
             if (Input.GetKey(KeyCode.LeftArrow)) CursorYaw += delta;
             if (Input.GetKey(KeyCode.RightArrow)) CursorYaw -= delta;
@@ -1178,21 +989,6 @@ namespace SaaSGame.UI
             proposed.x = Mathf.Clamp(proposed.x, -3.1f, extra ? 6.36f : 3.05f);
             proposed.z = Mathf.Clamp(proposed.z, extra && proposed.x > 3.7f ? -2.29f : -0.46f, extra && proposed.x > 3.7f ? 1.65f : 2.6f);
             PovCamera.transform.position = proposed;
-        }
-
-        private IEnumerator CaptureRoutine()
-        {
-            yield return new WaitForSeconds(1.0f);
-            UnityEngine.ScreenCapture.CaptureScreenshot(Path.Combine(AutoCapture, "01-gunduz-izometrik.png"));
-            yield return new WaitForSeconds(0.5f);
-            Application.Quit(0);
-        }
-
-        private IEnumerator LocalUiQaRoutine(string path)
-        {
-            yield return new WaitForSeconds(0.45f);
-            Debug.Log($"VISIBLE_UI_QA_OK {Screen.width}x{Screen.height}");
-            Application.Quit(0);
         }
 
         public void GoBaseTab(int tab)
@@ -1352,18 +1148,6 @@ namespace SaaSGame.UI
                 AddAsset(Sim.CoolerTier == 0 ? "cooler_wall" : "cooler_floor", new Vector3(2.82f, Sim.CoolerTier == 0 ? 2.20f : 0f, -2.91f), Sim.CoolerTier == 0 ? 0.34f : 0.95f);
             else if (!active)
                 AddAsset("cooler_wall", new Vector3(2.62f, 2.17f, -2.91f), 0.32f);
-
-            var legacy = Sim.Founder.Count == 0;
-            var newDesk = legacy && AddAsset("desk_0", new Vector3(-1.75f, 0f, -1.20f), 0.785f);
-            foreach (var node in DeskGeometry)
-                if (node != null) node.SetActive(legacy && !newDesk);
-            if (legacy)
-            {
-                AddAsset("pc_0", new Vector3(-2.55f, 0.88f, -1.18f), 0.37f);
-                AddAsset("coffee", new Vector3(0.86f, 0.76f, -2.15f), 0.34f, Mathf.PI);
-            }
-            foreach (var node in RackGeometry)
-                if (node != null) node.SetActive(!hasRack);
         }
 
         public void SetupDisplaySelector(Transform layer)
@@ -1429,7 +1213,6 @@ namespace SaaSGame.UI
             var controller = Resources.Load<RuntimeAnimatorController>("kurucu_03/FounderController");
             if (controller != null) FounderAnimator.runtimeAnimatorController = controller;
             FounderAnimator.Play("Idle");
-            if (FounderGroup != null) FounderGroup.SetActive(false);
         }
 
         public void FounderGrowthSupport()
@@ -1555,11 +1338,6 @@ namespace SaaSGame.UI
                 IsoCamera.transform.localPosition = new Vector3(11.4f, 8.5f, 12.2f);
                 IsoCamera.transform.LookAt(new Vector3(3.45f, 0.55f, -0.24f));
             }
-        }
-
-        public string[] DeveloperArgs()
-        {
-            return Application.isEditor ? Environment.GetCommandLineArgs() : Array.Empty<string>();
         }
     }
 }

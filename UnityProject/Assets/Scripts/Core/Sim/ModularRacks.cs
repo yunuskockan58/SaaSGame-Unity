@@ -773,33 +773,12 @@ namespace SaaSGame.Core.Sim
             return Answer(true, "", rec.Duplicate(false));
         }
 
-        public static Dictionary<string, object> UnassignService(Dictionary<string, object> s, string serviceKey)
-        {
-            if (!IsActive(s)) return Answer(false, "inactive");
-            var assignments = s.GetDict("modular_racks").GetDict("assignments");
-            if (!assignments.ContainsKey(serviceKey)) return Answer(false, "missing_assignment");
-            assignments.Remove(serviceKey);
-            return Answer(true);
-        }
-
         public static bool SetModuleFault(Dictionary<string, object> s, string rackId, string moduleId, bool faulted)
         {
             if (!IsActive(s)) return false;
             var mod = s.GetDict("modular_racks").GetDict("racks").GetDict(rackId).GetDict("modules").GetDict(moduleId);
             if (mod.IsEmpty()) return false;
             mod["fault"] = faulted;
-            return true;
-        }
-
-        public static bool SetModuleOverheat(Dictionary<string, object> s, string rackId, string moduleId, bool hot)
-        {
-            if (!IsActive(s)) return false;
-            var mod = s.GetDict("modular_racks").GetDict("racks").GetDict(rackId).GetDict("modules").GetDict(moduleId);
-            if (mod.IsEmpty()) return false;
-            mod["overheat"] = hot;
-            int temp = mod.GetInt("temp", TempAmbient);
-            if (hot && temp < TempHot) mod["temp"] = TempHot;
-            else if (!hot && temp >= TempHot) mod["temp"] = 2600;
             return true;
         }
 
@@ -938,20 +917,6 @@ namespace SaaSGame.Core.Sim
             double pMult = TechEvolution.PowerMultiplierForGen(mgen);
             double shockMult = (mgen == "gen1" && MacroEconomy.EnergyMultiplier(s) > 1.0) ? 1.35 : 1.0;
             return Math.Max(1, (int)Math.Round(baseP * pMult * shockMult));
-        }
-
-        public static int DailyPowerCost(Dictionary<string, object> s)
-        {
-            if (!IsActive(s)) return 0;
-            int total = 0;
-            foreach (var rObj in s.GetDict("modular_racks").GetDict("racks").Values)
-            {
-                if (rObj is not Dictionary<string, object> rack) continue;
-                foreach (var mObj in rack.GetDict("modules").Values)
-                    if (mObj is Dictionary<string, object> m)
-                        total += ModulePower(s, m, ModuleDef(m.GetString("type", "")));
-            }
-            return total;
         }
 
         public static Dictionary<string, object> NocSummary(Dictionary<string, object> s)

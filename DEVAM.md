@@ -1,24 +1,30 @@
 # Kaldığımız yer (01.01.2027)
 
-12 adımlı denetim planının otomatik doğrulama kısmı tamamlandı. Geriye elle oynama ve Godot ile yan yana karşılaştırma kaldı.
+Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak burası.
 
-## Doğrulama durumu (Windows, Unity 6000.6.10f1)
-- .NET çekirdek testleri: 254/254
-- Unity EditMode: 18/18
-- Unity PlayMode uçtan uca oynanış: geçti
-- Full Smoke Audit: 120 kontrol geçti, çalışma hatası 0, JobTempAlloc sızıntısı 0. Görünen 2 derleyici uyarısı düzeltmeden önceki açılış günlüğünden; Unity yeniden açılınca 0 olması beklenir (henüz görülmedi).
+## Doğrulama durumu (Windows, Unity 6000.6.10f1, temizlikten sonra)
+- .NET çekirdek testleri: 257/257
+- Unity EditMode: 18/18, PlayMode uçtan uca oynanış: geçti
+- Full Smoke Audit: 115 kontrol geçti, çalışma hatası 0. Görünen 2 derleyici uyarısı (UAC0005) bu oturumun açılış günlüğünden; kodda kaynağı yok, Unity yeniden açılınca 0 olması beklenir (henüz görülmedi).
+- Denenmedi: oyunu fareyle elle oynamak.
 
-## Son oturumda düzeltilenler
-- Yönetim ekranında seçili alt sekmenin yazısı okunmuyordu; renkler Godot ile aynı.
-- Türkçe harfler, oklar ve simgeler font dosyasına kalıcı eklendi (`SaaSGame > Bake Font Glyphs`).
-- `CoreHooks` içindeki UAC0005 uyarısının kaynağı kaldırıldı.
-- Birinci şahıs kameraya geçişteki son animatör uyarısı giderildi.
-- Testler menüden çalışıyor: `SaaSGame > QA > Run EditMode / PlayMode Tests`. Sonuç: `Logs/QaTestResults.txt`.
+## Temizlikte kaldırılanlar
+- Kullanılmayan `Main.unity` sahnesi, `Scripts/QA`, TextMesh Pro örnekleri, taşıma için yazılmış tek seferlik araçlar.
+- Eski kodla çizilen masa, bilgisayar, sunucu ve oda modelleri; yerlerini Blender modelleri aldı. Açılış ekranındaki ofis artık `Office/TitleOffice.cs`.
+- Masalardaki kupa, fotoğraf ve not defteri.
+- Hiçbir yerden çağrılmayan yaklaşık 180 kod parçası.
+- Hepsi `47cdf63` kaydında duruyor, gerekirse geri alınabilir.
+
+## Karar bekleyen
+- Eski hikâye bölümleri (9-43 arası aşamalar) hâlâ oyundan ulaşılabiliyor. Bunlar yüzünden görünmeyen eski bir panel çiziliyor ve `Main`, `Menu071`-`Menu080` katman katman duruyor. Kaldırılırsa bu sınıflar birleştirilebilir; eski kayıtlar ve bazı testler etkilenir.
 
 ## Yapılacaklar
-1. Oyunu fareyle elle oyna: yeni şirket, tıklayarak yürüme, tekerlek/trackpad ile zoom, inşa, iş kabul, işe alım, F5/F9, manuel kayıt. Testler gerçek fare tıklamasını denemiyor.
-2. `SaaSGame > QA > Capture Screens` görüntülerini (`Logs/Screens`) çalışan Godot sürümüyle karşılaştır.
-3. Bağımsız uygulama (build) alınacaksa: `Assets/Data` JSON'ları build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
+1. Yukarıdaki karar.
+2. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
+3. Ofis görünümü: geniş pencereler, dolu sunucu dolapları, karakter çeşitliliği.
+4. Büyüme: departmanlar, dinlenme alanı, tuvalet.
+5. Çevre (yol, ağaç, binalar) en sona yakın.
+6. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
 
 ## Görüntü sistemi (dal: art/modern-office)
 - URP 17.6 ve Linear renk kullanılıyor. Ayarlar: `Assets/Settings`; yeniden kurmak için `SaaSGame > Graphics > Apply Graphics Settings`.

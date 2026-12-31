@@ -153,20 +153,15 @@ namespace SaaSGame.Core.Sim
         public Dictionary<string, object> Scenario { get => Dict("scenario"); set => State["scenario"] = value; }
         public Dictionary<string, object> Studio { get => Dict("studio"); set => State["studio"] = value; }
         public Dictionary<string, object> Office { get => Dict("office"); set => State["office"] = value; }
-        public Dictionary<string, object> BankLoansBook { get => Dict("bank_loans"); set => State["bank_loans"] = value; }
         public Dictionary<string, object> ProductStudioBook { get => Dict("product_studio"); set => State["product_studio"] = value; }
         public Dictionary<string, object> VpsHostingBook { get => Dict("vps_hosting"); set => State["vps_hosting"] = value; }
         public Dictionary<string, object> ModularRacksBook { get => Dict("modular_racks"); set => State["modular_racks"] = value; }
         public Dictionary<string, object> PrepaidContractsBook { get => Dict("prepaid_contracts"); set => State["prepaid_contracts"] = value; }
-        public Dictionary<string, object> AnnualFairsBook { get => Dict("annual_fairs"); set => State["annual_fairs"] = value; }
         public Dictionary<string, object> TechEvolutionBook { get => Dict("tech_evolution"); set => State["tech_evolution"] = value; }
-        public List<object> GrowthHistoryList { get => List("growth_history"); set => State["growth_history"] = value; }
-        public Dictionary<string, object> AnnualReportBook { get => Dict("annual_report"); set => State["annual_report"] = value; }
         public Dictionary<string, object> OfficeStyle { get => Dict("office_style"); set => State["office_style"] = value; }
         public Dictionary<string, object> MacroEconomyBook { get => Dict("macro_economy"); set => State["macro_economy"] = value; }
         public Dictionary<string, object> CrisisDirectorBook { get => Dict("crisis_director"); set => State["crisis_director"] = value; }
         public Dictionary<string, object> InsolvencyBook { get => Dict("insolvency"); set => State["insolvency"] = value; }
-        public Dictionary<string, object> CeoPoliciesBook { get => Dict("ceo_policies"); set => State["ceo_policies"] = value; }
         public string GuideMode { get => State.GetString("guide_mode", "expanded"); set => State["guide_mode"] = value; }
         public Dictionary<string, object> MilestonesBook { get => Dict("milestones"); set => State["milestones"] = value; }
         public Dictionary<string, object> CashDays { get => Dict("cash_days"); set => State["cash_days"] = value; }
@@ -189,7 +184,6 @@ namespace SaaSGame.Core.Sim
         public int Time { get => State.GetInt("time", 8); set => State["time"] = value; }
         public int Phase { get => State.GetInt("phase", 0); set => State["phase"] = value; }
         public Dictionary<string, object> BoardLog { get => Dict("board_log"); set => State["board_log"] = value; }
-        public string BoardInvoice { get => State.GetString("board_invoice", ""); set => State["board_invoice"] = value; }
         public int Selected { get => State.GetInt("selected", -1); set => State["selected"] = value; }
         public int Remaining { get => State.GetInt("remaining", 0); set => State["remaining"] = value; }
         public bool Role { get => State.GetBool("role", false); set => State["role"] = value; }

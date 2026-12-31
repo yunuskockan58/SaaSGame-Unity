@@ -36,68 +36,6 @@ namespace SaaSGame.Core
         public static bool operator !=(Int2 a, Int2 b) => !a.Equals(b);
     }
 
-    /// <summary>Engine-agnostic 3D integer vector.</summary>
-    public struct Int3 : IEquatable<Int3>
-    {
-        public int X;
-        public int Y;
-        public int Z;
-
-        public Int3(int x, int y, int z)
-        {
-            X = x;
-            Y = y;
-            Z = z;
-        }
-
-        public static Int3 Zero => new Int3(0, 0, 0);
-        public static Int3 One => new Int3(1, 1, 1);
-
-        public bool Equals(Int3 other) => X == other.X && Y == other.Y && Z == other.Z;
-        public override bool Equals(object obj) => obj is Int3 other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(X, Y, Z);
-        public override string ToString() => $"({X}, {Y}, {Z})";
-
-        public static Int3 operator +(Int3 a, Int3 b) => new Int3(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
-        public static Int3 operator -(Int3 a, Int3 b) => new Int3(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
-        public static bool operator ==(Int3 a, Int3 b) => a.Equals(b);
-        public static bool operator !=(Int3 a, Int3 b) => !a.Equals(b);
-    }
-
-    /// <summary>Engine-agnostic RGBA color.</summary>
-    public readonly struct ColorRgba : IEquatable<ColorRgba>
-    {
-        public readonly float R;
-        public readonly float G;
-        public readonly float B;
-        public readonly float A;
-
-        public ColorRgba(float r, float g, float b, float a = 1f)
-        {
-            R = r;
-            G = g;
-            B = b;
-            A = a;
-        }
-
-        public bool Equals(ColorRgba other) => R == other.R && G == other.G && B == other.B && A == other.A;
-        public override bool Equals(object obj) => obj is ColorRgba other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(R, G, B, A);
-        public override string ToString() => $"({R}, {G}, {B}, {A})";
-    }
-
-    /// <summary>Logging adapter for Core.</summary>
-    public static class LogAdapter
-    {
-        public static Action<string> InfoSink = Console.WriteLine;
-        public static Action<string> WarnSink = msg => Console.Error.WriteLine($"[WARN] {msg}");
-        public static Action<string> ErrorSink = msg => Console.Error.WriteLine($"[ERROR] {msg}");
-
-        public static void Info(string message) => InfoSink?.Invoke(message);
-        public static void Warn(string message) => WarnSink?.Invoke(message);
-        public static void Error(string message) => ErrorSink?.Invoke(message);
-    }
-
     /// <summary>Seedable RNG with deterministic float/int range helpers.</summary>
     public class SeededRandom
     {
@@ -107,11 +45,8 @@ namespace SaaSGame.Core
         {
             _rng = seed == 0 ? new Random() : new Random(seed);
         }
-
-        public void SetSeed(int seed) => _rng = new Random(seed);
         public double Randf() => _rng.NextDouble();
         public double RandfRange(double min, double max) => min + (_rng.NextDouble() * (max - min));
-        public int Randi() => _rng.Next();
         public int RandiRange(int minInclusive, int maxInclusive) => _rng.Next(minInclusive, maxInclusive + 1);
     }
 
@@ -133,11 +68,6 @@ namespace SaaSGame.Core
 
         public static string ReadDataFile(string relativePath)
             => File.ReadAllText(ResolveDataPath(relativePath));
-        public static T LoadFromFile<T>(string path)
-        {
-            var json = ReadDataFile(path);
-            return JsonConvert.DeserializeObject<T>(json);
-        }
 
         public static Dictionary<string, object> ParseDict(string json)
         {
@@ -199,10 +129,6 @@ namespace SaaSGame.Core
             => step == 0.0 ? value : Math.Round(value / step) * step;
         public static int PosMod(int a, int b) => b == 0 ? 0 : ((a % b) + b) % b;
         public static double PosMod(double a, double b) => b == 0 ? 0 : ((a % b) + b) % b;
-        public static int Mini(int a, int b) => Math.Min(a, b);
-        public static int Maxi(int a, int b) => Math.Max(a, b);
-        public static float Minf(float a, float b) => Math.Min(a, b);
-        public static float Maxf(float a, float b) => Math.Max(a, b);
         public static bool IsEqualApprox(double a, double b, double eps = 1e-5) => Math.Abs(a - b) <= eps;
     }
 
@@ -484,9 +410,6 @@ namespace SaaSGame.Core
         public static int GetInt(this Dictionary<string, object> dict, string key, int defaultValue = 0)
             => dict.GetOrDefault(key, defaultValue);
 
-        public static long GetLong(this Dictionary<string, object> dict, string key, long defaultValue = 0)
-            => dict.GetOrDefault(key, defaultValue);
-
         public static double GetDouble(this Dictionary<string, object> dict, string key, double defaultValue = 0.0)
             => dict.GetOrDefault(key, defaultValue);
 
@@ -528,8 +451,6 @@ namespace SaaSGame.Core
             => (obj as Dictionary<string, object>).GetOrDefault(key, defaultValue);
         public static int GetInt(this object obj, string key, int defaultValue = 0)
             => (obj as Dictionary<string, object>).GetInt(key, defaultValue);
-        public static long GetLong(this object obj, string key, long defaultValue = 0)
-            => (obj as Dictionary<string, object>).GetLong(key, defaultValue);
         public static double GetDouble(this object obj, string key, double defaultValue = 0.0)
             => (obj as Dictionary<string, object>).GetDouble(key, defaultValue);
         public static bool GetBool(this object obj, string key, bool defaultValue = false)

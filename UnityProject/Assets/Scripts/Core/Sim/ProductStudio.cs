@@ -139,14 +139,6 @@ namespace SaaSGame.Core.Sim
 
         public static Dictionary<string, object> Catalog() => Cfg().Duplicate(true);
 
-        public static List<string> FeatureIds()
-        {
-            var outList = new List<string>();
-            foreach (var fo in Cfg().GetList("features"))
-                if (fo is Dictionary<string, object> f) outList.Add(f.GetString("id", ""));
-            return outList;
-        }
-
         public static Dictionary<string, object> FeatureDef(string fid)
         {
             foreach (var fo in Cfg().GetList("features"))

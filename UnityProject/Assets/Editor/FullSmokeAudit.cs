@@ -529,25 +529,6 @@ public static class FullSmokeAudit
             SafeStep("Nav('title')", () => menu.Nav("title"));
             Check(menu.Stage == "title", "Stage == title");
 
-            // 15. Check Main.unity scene loads cleanly & verify ResolutionPicker TMP_Dropdown
-            EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", OpenSceneMode.Single);
-            var main = UnityEngine.Object.FindAnyObjectByType<Main>();
-            Check(main != null, "Main.unity has Main component");
-            if (main != null)
-            {
-                SafeStep("Main.OnReady() + ResolutionPicker TMP_Dropdown", () =>
-                {
-                    main.OnReady();
-                    Check(main.ResolutionPicker != null, "Main.ResolutionPicker != null");
-                    if (main.ResolutionPicker != null)
-                    {
-                        Check(main.ResolutionPicker.template != null && main.ResolutionPicker.captionText != null && main.ResolutionPicker.itemText != null,
-                            "Main.ResolutionPicker has template/captionText/itemText",
-                            $"template={main.ResolutionPicker.template != null} caption={main.ResolutionPicker.captionText != null} itemText={main.ResolutionPicker.itemText != null}");
-                    }
-                });
-                Check(main.IsoCamera != null && main.IsoCamera.enabled, "Main IsoCamera enabled");
-            }
         }
         finally
         {

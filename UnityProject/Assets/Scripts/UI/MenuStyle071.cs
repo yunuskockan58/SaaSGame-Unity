@@ -14,9 +14,6 @@ namespace SaaSGame.UI
     public static class MenuStyle071
     {
         public static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
-
-        // Canonical Dengeli Arduvaz tokens (low-glare matte stone-blue & steel-indigo)
-        public static readonly Color Win = Hex("#D8E0EA");
         public static readonly Color Glass = Hex("#E0E7F0EB");
         public static readonly Color GlassSheet = Hex("#D8E0EAF5");
         public static readonly Color GlassSoft = Hex("#E5EBF2");
@@ -27,7 +24,6 @@ namespace SaaSGame.UI
         public static readonly Color Head = Hex("#36537E");
         public static readonly Color HeadLip = Hex("#273E61");
         public static readonly Color OnPrimary = Hex("#F1F5F9");
-        public static readonly Color OnLight = Hex("#1E293B");
         public static readonly Color Emerald = Hex("#14532D");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color Coral = Hex("#881337");
@@ -54,9 +50,7 @@ namespace SaaSGame.UI
         public static readonly Color Gold = Amber;
         public static readonly Color SurfaceColor = GlassSheet;
         public static readonly Color Accent = Head;
-        public static readonly Color PanelColor = GlassSheet;
         public static readonly Color WorkCard = GlassSoft;
-        public static readonly Color Skyline = Head;
 
         // Legacy HUD/management aliases mapped to Dengeli Arduvaz high-contrast values
         public static readonly Color Navy = Hex("#1E293B");
@@ -64,19 +58,12 @@ namespace SaaSGame.UI
         public static readonly Color Blue = Head;
         public static readonly Color Mint = Emerald;
         public static readonly Color Slate = Hex("#475569");
-        public static readonly Color Seam = Border;
-
-        // Internal interactive surface tones
-        public static readonly Color FocusOnDark = Hex("#FDE68A");
-        public static readonly Color FocusOnLight = Hex("#B45309");
         private static readonly Color HoverLight = Hex("#EEF3F8");
         private static readonly Color PressedLight = Hex("#C9D4E2");
         private static readonly Color HoverPri = Hex("#416292");
         private static readonly Color PressedPri = Hex("#2C466C");
         private static readonly Color DisabledBg = Hex("#CBD5E199");
-        private static readonly Color DisabledEdge = Hex("#9EB0C480");
         private static readonly Color DisabledInk = Hex("#64748B");
-        private static readonly Color EdgeStrong = Hex("#7F94AD");
         private static readonly Color CardSelected = Hex("#D3DFEC");
 
         private static readonly Dictionary<string, Texture2D> FadeCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);

@@ -9,7 +9,6 @@ namespace SaaSGame.Core.Sim
         public const int Cost = 420;
         public const int Hours = 2;
         public const int SlaWindow = 3;
-        public static readonly List<string> Experts = new List<string> { "virtual" };
         public static readonly List<int> Overhead = new List<int> { 1, 2, 8 };
 
         public static Dictionary<string, object> Start() => new Dictionary<string, object>

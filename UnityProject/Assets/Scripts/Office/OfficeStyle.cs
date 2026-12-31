@@ -25,8 +25,6 @@ namespace SaaSGame.Office
 
         private static readonly Dictionary<int, Color> BaseColors = new Dictionary<int, Color>();
         private static readonly Dictionary<int, float> BaseEnergies = new Dictionary<int, float>();
-        private static readonly Dictionary<int, Material> BaseMaterials = new Dictionary<int, Material>();
-        private static readonly Dictionary<string, Material> StyledMaterialCache = new Dictionary<string, Material>();
 
         static OfficeStyle()
         {
@@ -37,33 +35,6 @@ namespace SaaSGame.Office
         public static void RegisterCoreHooks()
         {
             ChapterSave.OfficeStyleValid = ValidSave;
-        }
-
-        private static Material GetStyledSharedMaterial(Material source, Color color, float? smoothness = null)
-        {
-            var baseMat = source;
-            if (baseMat == null)
-            {
-                baseMat = NodeHelpers.CreateStandardMaterial(color, 0f, smoothness ?? 0.5f);
-                baseMat.hideFlags = HideFlags.HideAndDontSave;
-                return baseMat;
-            }
-            var smoothVal = smoothness.HasValue ? smoothness.Value : (baseMat.HasProperty("_Smoothness") ? baseMat.GetFloat("_Smoothness") : 0.5f);
-            var key = $"{baseMat.GetEntityId().GetHashCode()}:{ColorUtility.ToHtmlStringRGBA(color)}:{smoothVal:F3}";
-            if (StyledMaterialCache.TryGetValue(key, out var cached) && cached != null)
-                return cached;
-
-            var clone = new Material(baseMat)
-            {
-                name = baseMat.name,
-                color = color,
-                hideFlags = HideFlags.HideAndDontSave,
-            };
-            if (clone.HasProperty("_BaseColor")) clone.SetColor("_BaseColor", color);
-            if (clone.HasProperty("_Glossiness")) clone.SetFloat("_Glossiness", smoothVal);
-            if (clone.HasProperty("_Smoothness")) clone.SetFloat("_Smoothness", smoothVal);
-            StyledMaterialCache[key] = clone;
-            return clone;
         }
 
         public static Dictionary<string, object> Catalog()
@@ -160,19 +131,6 @@ namespace SaaSGame.Office
             return true;
         }
 
-        public static Dictionary<string, object> NormalizeSave(object raw)
-        {
-            if (raw is not Dictionary<string, object> dict || dict.Count == 0 || IsDefault(dict))
-                return new Dictionary<string, object>();
-            var outDict = new Dictionary<string, object>();
-            foreach (var cat in Categories)
-            {
-                if (dict.TryGetValue(cat, out var v) && v is string s && HasOption(cat, s))
-                    outDict[cat] = s;
-            }
-            return IsDefault(outDict) ? new Dictionary<string, object>() : outDict;
-        }
-
         public static bool ValidSave(object raw)
         {
             if (raw is not Dictionary<string, object> dict || dict.Count == 0) return false;
@@ -199,24 +157,9 @@ namespace SaaSGame.Office
             if (sim != null) sim.OfficeStyle = new Dictionary<string, object>();
         }
 
-        public static string DisplayName(Func<string, string, string> tx, string category, string id)
-        {
-            var entry = Option(category, id);
-            if (entry.Count == 0) return id;
-            var tr = entry.GetString("name_tr", id);
-            var en = entry.GetString("name_en", id);
-            return tx != null ? tx(tr, en) : tr;
-        }
-
         private static Color ParseHex(string hex, Color fallback)
         {
             return ColorUtility.TryParseHtmlString(hex, out var c) ? c : fallback;
-        }
-
-        public static Color Swatch(string category, string id)
-        {
-            var entry = Option(category, id);
-            return ParseHex(entry.GetString("swatch", "#ffffff"), Color.white);
         }
 
         public static Color RoomWallColor(Dictionary<string, object> style)
@@ -237,7 +180,7 @@ namespace SaaSGame.Office
 
         public static void Apply(GameObject sceneNode, Dictionary<string, object> style,
             StudioScene studioSet = null, OfficeCourtyard courtyard = null,
-            Light sun = null, Light deskAccent = null, Light rackAccent = null)
+            Light sun = null)
         {
             if (sceneNode == null) return;
             var cur = Current(style);
@@ -248,11 +191,11 @@ namespace SaaSGame.Office
             if (courtyard != null) courtyard.ApplyStyle(floorOpt, wallOpt, lightOpt);
             if (studioSet != null) studioSet.ApplyStyle(floorOpt, wallOpt);
 
-            ApplyLighting(sceneNode, style, false, sun, deskAccent, rackAccent, courtyard);
+            ApplyLighting(sceneNode, style, false, sun, courtyard);
         }
 
         public static void ApplyLighting(GameObject sceneNode, Dictionary<string, object> style,
-            bool updateSunBase = false, Light sun = null, Light deskAccent = null, Light rackAccent = null,
+            bool updateSunBase = false, Light sun = null,
             OfficeCourtyard courtyard = null)
         {
             if (sceneNode == null) return;
@@ -260,8 +203,6 @@ namespace SaaSGame.Office
             var lightOpt = Option("lighting", cur.GetString("lighting", "neutral"));
             var sunTint = ParseHex(lightOpt.GetString("sun_tint", "#ffffff"), Color.white);
             var sunEnergy = (float)lightOpt.GetDouble("sun_energy", 1.0);
-            var accentTint = ParseHex(lightOpt.GetString("accent_tint", "#ffffff"), Color.white);
-            var accentEnergy = (float)lightOpt.GetDouble("accent_energy", 1.0);
 
             if (sun != null)
             {
@@ -275,105 +216,7 @@ namespace SaaSGame.Office
                 sun.intensity = BaseEnergies[id] * sunEnergy;
             }
 
-            foreach (var lamp in new[] { deskAccent, rackAccent })
-            {
-                if (lamp == null) continue;
-                var id = lamp.GetEntityId().GetHashCode();
-                if (!BaseColors.ContainsKey(id))
-                {
-                    BaseColors[id] = lamp.color;
-                    BaseEnergies[id] = lamp.intensity;
-                }
-                lamp.color = BaseColors[id] * accentTint;
-                lamp.intensity = BaseEnergies[id] * accentEnergy;
-            }
-
             if (courtyard != null) courtyard.ApplyLightingStyle(lightOpt);
-        }
-
-        public static void ApplyWingShell(Transform wingShell, Dictionary<string, object> floorOpt, Dictionary<string, object> wallOpt)
-        {
-            if (wingShell == null) return;
-            var preserveWall = wallOpt.GetBool("preserve_original", false);
-            var wallTint = ParseHex(wallOpt.GetString("wing_tint", "#ffffff"), Color.white);
-            var teamColors = floorOpt.GetList("wing_team_colors");
-            var floorRough = (float)floorOpt.GetDouble("courtyard_roughness", 0.88);
-            var smooth = Mathf.Clamp01(1f - floorRough);
-            var isDefaultFloor = floorOpt.GetString("id", "wood") == Defaults().GetString("floor", "wood");
-
-            foreach (Transform wing in wingShell)
-            {
-                var isTeam = wing.name == "TeamWing";
-                foreach (Transform child in wing)
-                {
-                    var renderer = child.GetComponent<MeshRenderer>();
-                    if (renderer == null || renderer.sharedMaterial == null) continue;
-
-                    var id = child.GetEntityId().GetHashCode();
-                    if (!BaseColors.ContainsKey(id)) BaseColors[id] = renderer.sharedMaterial.color;
-                    if (!BaseMaterials.ContainsKey(id)) BaseMaterials[id] = renderer.sharedMaterial;
-                    var baseMat = BaseMaterials[id];
-
-                    if (isTeam && child.name.StartsWith("FloorTile_") && teamColors.Count > 0)
-                    {
-                        var idx = 0;
-                        var parts = child.name.Split('_');
-                        if (parts.Length > 1) int.TryParse(parts[1], out idx);
-                        var targetColor = isDefaultFloor
-                            ? BaseColors[id]
-                            : ParseHex(teamColors[idx % teamColors.Count]?.ToString() ?? "#ffffff", BaseColors[id]);
-                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor, smooth);
-                    }
-                    else
-                    {
-                        var baseC = BaseColors[id];
-                        var lum = 0.2126f * baseC.r + 0.7152f * baseC.g + 0.0722f * baseC.b;
-                        if (lum > 0.62f && child.localPosition.y > 0.05f)
-                        {
-                            var targetColor = preserveWall ? baseC : baseC * wallTint;
-                            renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor);
-                        }
-                    }
-                }
-            }
-        }
-
-        public static void ApplyPlotShell(Transform plotShell, Dictionary<string, object> floorOpt, Dictionary<string, object> wallOpt)
-        {
-            if (plotShell == null) return;
-            var tileColors = floorOpt.GetList("tile_colors");
-            if (tileColors.Count == 0)
-                tileColors = new List<object> { "#566577", "#596a7d", "#546476" };
-            var tileRough = (float)floorOpt.GetDouble("tile_roughness", 0.88);
-            var smooth = Mathf.Clamp01(1f - tileRough);
-            var preserveWall = wallOpt.GetBool("preserve_original", false);
-            var wallColor = (preserveWall || wallOpt.Count == 0)
-                ? ParseHex("#bcc5b6", Color.gray)
-                : ParseHex(wallOpt.GetString("side_color", "#bcc5b6"), Color.gray);
-
-            foreach (Transform plotNode in plotShell)
-            {
-                foreach (Transform child in plotNode)
-                {
-                    var renderer = child.GetComponent<MeshRenderer>();
-                    if (renderer == null || renderer.sharedMaterial == null) continue;
-
-                    var id = child.GetEntityId().GetHashCode();
-                    if (!BaseMaterials.ContainsKey(id)) BaseMaterials[id] = renderer.sharedMaterial;
-                    var baseMat = BaseMaterials[id];
-
-                    if (child.name.StartsWith("PlotTile_"))
-                    {
-                        var ci = Math.Abs(id) % tileColors.Count;
-                        var targetColor = ParseHex(tileColors[ci]?.ToString() ?? "#566577", baseMat.color);
-                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, targetColor, smooth);
-                    }
-                    else if (child.name.StartsWith("PlotWall"))
-                    {
-                        renderer.sharedMaterial = GetStyledSharedMaterial(baseMat, wallColor);
-                    }
-                }
-            }
         }
     }
 }

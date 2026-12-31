@@ -17,16 +17,13 @@ namespace SaaSGame.Office
     public class OfficeCourtyard : MonoBehaviour
     {
         public const float YMeadowTop = -0.340f;
-        public const float YApronTop = -0.300f;
         public const float YCourtyardTop = -0.260f;
         public const float YRoadTop = -0.230f;
         public const float YParkingTop = -0.220f;
         public const float YRoadMarkTop = -0.212f;
         public const float YParkingMarkTop = -0.202f;
         public const float YSidewalkTop = -0.190f;
-        public const float YLawnCurbTop = -0.180f;
         public const float YCurbTop = -0.170f;
-        public const float YLawnGrassTop = -0.160f;
         public const float YPlinthTop = -0.060f;
         public const float YFloorTop = 0.000f;
 
@@ -46,7 +43,6 @@ namespace SaaSGame.Office
         private readonly List<Material> _winWarmA = new List<Material>();
         private readonly List<Material> _winWarmB = new List<Material>();
         private readonly List<Light> _streetLights = new List<Light>();
-        private readonly List<(Light light, float energy)> _hostIndoorLights = new List<(Light, float)>();
         public Light Practical;
         private float _lastT = -1f;
 
@@ -598,20 +594,6 @@ namespace SaaSGame.Office
                 _streetLights.Add(sl);
             }
 
-            _hostIndoorLights.Clear();
-            if (host != null)
-            {
-                foreach (Transform child in host.transform)
-                {
-                    var l = child.GetComponent<Light>();
-                    if (l != null && l.type == LightType.Point && l != Practical && !_streetLights.Contains(l))
-                    {
-                        l.intensity *= 0.22f;
-                        _hostIndoorLights.Add((l, l.intensity));
-                    }
-                }
-            }
-
             RenderLook.SetAmbient(Hex("#e6eaee") * 0.78f);
             SetTime(720f);
             SetView(false, new Vector3(20.6f, 21.2f, 20.6f), new Vector3(0.45f, 0.20f, 2.75f));
@@ -631,10 +613,6 @@ namespace SaaSGame.Office
                 if (BackScreen != null) BackScreen.SetActive(false);
             }
             if (_roots.TryGetValue("office_floor", out var of)) of.SetActive(!EmptyLotMode);
-            foreach (var entry in _hostIndoorLights)
-            {
-                if (entry.light != null) entry.light.intensity = EmptyLotMode ? 0f : entry.energy;
-            }
         }
 
         public void SyncEmptyLot(bool enabled)

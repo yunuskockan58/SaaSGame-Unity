@@ -26,10 +26,5 @@ namespace SaaSGame.Adapters
             var text = ReadText(relativePath);
             return string.IsNullOrEmpty(text) ? default : JsonConvert.DeserializeObject<T>(text);
         }
-
-        public static Dictionary<string, object> LoadDict(string relativePath)
-        {
-            return Load<Dictionary<string, object>>(relativePath) ?? new Dictionary<string, object>();
-        }
     }
 }

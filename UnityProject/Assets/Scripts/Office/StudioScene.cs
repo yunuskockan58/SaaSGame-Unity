@@ -52,7 +52,6 @@ namespace SaaSGame.Office
         [NonSerialized] public Dictionary<string, Dictionary<string, object>> LiveRacks = new Dictionary<string, Dictionary<string, object>>();
         [NonSerialized] public Dictionary<string, string> LiveDisplays = new Dictionary<string, string>();
         [NonSerialized] public Dictionary<string, GameObject> ModularRackMounts = new Dictionary<string, GameObject>();
-        [NonSerialized] public Dictionary<string, GameObject> PersonalNodes = new Dictionary<string, GameObject>();
 
         [NonSerialized] public StudioHardware Hardware = new StudioHardware();
         [NonSerialized] public Dictionary<string, object> Previous = new Dictionary<string, object>();
@@ -64,8 +63,6 @@ namespace SaaSGame.Office
         [NonSerialized] public string GhostKey = "";
         [NonSerialized] public bool HeatmapEnabled;
         [NonSerialized] public Vector3 DoorAt = Vector3.zero;
-        [NonSerialized] public bool OutletOn;
-        [NonSerialized] public bool OutletFault;
 
         [NonSerialized] public Dictionary<string, object> ActiveFloorOpt = new Dictionary<string, object>();
         [NonSerialized] public Dictionary<string, object> ActiveWallOpt = new Dictionary<string, object>();
@@ -78,10 +75,8 @@ namespace SaaSGame.Office
         [NonSerialized] private readonly Dictionary<string, bool> _pcExtDisplayMeta = new Dictionary<string, bool>();
         [NonSerialized] private readonly Dictionary<GameObject, string> _screenModes = new Dictionary<GameObject, string>();
         [NonSerialized] private readonly Dictionary<string, (string mode, int segments)> _rackStates = new Dictionary<string, (string, int)>();
-        [NonSerialized] private readonly Dictionary<string, string> _personalWorkers = new Dictionary<string, string>();
         [NonSerialized] private readonly HashSet<string> _preciseMeshPickItems = new HashSet<string>();
         [NonSerialized] private readonly HashSet<Renderer> _excludePickRenderers = new HashSet<Renderer>();
-        [NonSerialized] private readonly HashSet<Renderer> _personalDisplayRenderers = new HashSet<Renderer>();
         [NonSerialized] private readonly HashSet<Renderer> _shellFloorRenderers = new HashSet<Renderer>();
         [NonSerialized] private readonly Dictionary<Renderer, string> _shellStyleRoles = new Dictionary<Renderer, string>();
         [NonSerialized] private readonly Dictionary<Renderer, string> _shellEdgeByRenderer = new Dictionary<Renderer, string>();
@@ -91,9 +86,6 @@ namespace SaaSGame.Office
 
         [NonSerialized] private float _nextHardwareSampleTime;
         [NonSerialized] private float _nextHeatmapSampleTime;
-        [NonSerialized] private int _personalRevision = -1;
-        [NonSerialized] private string _personalWindow = "";
-        [NonSerialized] private string _personalLayoutSig = "";
         [NonSerialized] private string _currentOwnedDrawId;
         [NonSerialized] private Menu080 _menuHost;
         [NonSerialized] private MaterialPropertyBlock _mpb;
@@ -208,7 +200,6 @@ namespace SaaSGame.Office
             if (parent == null) return;
             NodeHelpers.ClearChildren(parent.transform);
             _excludePickRenderers.RemoveWhere(r => r == null);
-            _personalDisplayRenderers.RemoveWhere(r => r == null);
         }
 
         private GameObject House(string name) => NodeHelpers.CreateNode3D(name, transform);
@@ -310,39 +301,12 @@ namespace SaaSGame.Office
             }
         }
 
-        public string MonitorMode(string deskId)
-        {
-            foreach (var row in DisplayNodes.Values)
-            {
-                if (row.deskId == deskId && row.node != null)
-                {
-                    return _screenModes.TryGetValue(row.node, out var m) ? m : "idle";
-                }
-            }
-            return "idle";
-        }
-
-        public string RackMode(string id)
-        {
-            return _rackStates.TryGetValue(id, out var st) ? st.mode : "off";
-        }
-
         public void Setup(Shift sim, OfficeCourtyard courtyard = null, OfficeCrew crew = null)
         {
             Sim = sim;
             Courtyard = courtyard;
             Crew = crew;
             _menuHost = GetComponentInParent<Menu080>();
-            for (var tier = 0; tier < 3; tier++)
-            {
-                Hardware.Model("pc", tier);
-                Hardware.Model("desk", tier);
-                Hardware.Model("chair", tier);
-            }
-            Hardware.Model("rack", 0);
-            Hardware.Model("ac", 0);
-            Hardware.Model("coffee", 0);
-
             AddFloor();
             Shell = House("Shell");
             Placed = House("Placed");
@@ -1122,9 +1086,8 @@ namespace SaaSGame.Office
         {
             var go = Hardware.InstantiateModel(kind, tier, parent, mode);
             go.transform.localPosition = target;
-            var yaw = angle + (StudioHardware.Imported(kind) ? Mathf.PI : 0f);
-            go.transform.localRotation = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg, Vector3.up);
-            if (StudioHardware.Imported(kind) && !string.IsNullOrEmpty(ownerItemId))
+            go.transform.localRotation = Quaternion.AngleAxis((angle + Mathf.PI) * Mathf.Rad2Deg, Vector3.up);
+            if (!string.IsNullOrEmpty(ownerItemId))
                 _preciseMeshPickItems.Add(ownerItemId);
             return go;
         }
@@ -1139,9 +1102,6 @@ namespace SaaSGame.Office
             if (!string.IsNullOrEmpty(ownerItemId))
                 _preciseMeshPickItems.Add(ownerItemId);
         }
-
-        private bool CloudModel(string kind, int level)
-            => kind == "rack" || kind == "ac";
 
         private void DrawCloud(string kind, int level, Vector3 target, float angle, Transform parent, string ownerItemId = "")
         {
@@ -1184,8 +1144,6 @@ namespace SaaSGame.Office
                 return Equipment("chair", tier, at + off, angle + Mathf.PI, parent, ownerItemId);
             }
             at.y = 0.76f;
-            if (StudioHardware.Mounts.TryGetValue(kind, out var m))
-                at += Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.up) * m;
             return Equipment(kind == "pc" && externalDisplay ? "pc_base" : kind, tier, at, angle, parent, ownerItemId);
         }
 
@@ -1359,11 +1317,7 @@ namespace SaaSGame.Office
                 _rackAlerts.Remove(id);
                 LiveRacks.Remove(id);
                 ModularRackMounts.Remove(id);
-                if (PersonalNodes.TryGetValue(id, out var pn) && pn != null) NodeHelpers.SafeDestroy(pn);
-                PersonalNodes.Remove(id);
-                _personalWorkers.Remove(id);
                 _excludePickRenderers.RemoveWhere(r => r == null);
-                _personalDisplayRenderers.RemoveWhere(r => r == null);
                 Vents.RemoveAll(v => v.id == id);
                 Lamps.RemoveAll(l => l.id == id);
                 OwnedIndicators.RemoveAll(o => o.id == id);
@@ -1435,9 +1389,8 @@ namespace SaaSGame.Office
                 }
                 else if (StudioLayout.WallAttached(e))
                 {
-                    var isCloudAc = CloudModel(kind, e.GetInt("tier", 0));
-                    target.y = isCloudAc ? 1.15f : 1.33f;
-                    target.z = GroundUnity(f.End.X, f.End.Y).z - (isCloudAc ? 0.135f : 0.11f);
+                    target.y = 1.15f;
+                    target.z = GroundUnity(f.End.X, f.End.Y).z - 0.135f;
                     angle = Mathf.PI;
                 }
 
@@ -1447,7 +1400,7 @@ namespace SaaSGame.Office
                     StudioOwnedProps.Draw(this, e, root.transform, target, angle);
                     _currentOwnedDrawId = null;
                 }
-                else if (CloudModel(kind, e.GetInt("tier", 0)))
+                else if (kind == "rack" || kind == "ac")
                 {
                     DrawCloud(kind, e.GetInt("tier", 0), target, angle, modelParent, id);
                 }
@@ -1534,7 +1487,6 @@ namespace SaaSGame.Office
                 }
             }
 
-            SyncCurrentPersonals(d, true);
             SyncModularRacks(d);
         }
 
@@ -1589,66 +1541,6 @@ namespace SaaSGame.Office
                     led.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                     MarkExcludePick(led);
                 }
-            }
-        }
-
-        private void SyncCurrentPersonals(Dictionary<string, object> d, bool force = false)
-        {
-            if (Sim == null) return;
-            var office = Sim.Office;
-            SyncPersonals(d, office.GetInt("day", 1), (float)office.GetDouble("minute", 540.0), force);
-        }
-
-        public void SyncPersonals(Dictionary<string, object> d, int day, float minute, bool force = false)
-        {
-            if (Objects.Count == 0 && PersonalNodes.Count == 0) return;
-            var revision = d.GetList("log").Count;
-            var window = HybridDesk.Window(day, minute);
-            var layoutSig = $"{d.GetDict("items").Count}:{JsonHelper.Stringify(d.GetDict("desk_slots"))}";
-            if (!force && _personalRevision == revision && _personalWindow == window && _personalLayoutSig == layoutSig)
-                return;
-
-            _personalRevision = revision;
-            _personalWindow = window;
-            _personalLayoutSig = layoutSig;
-
-            var items = d.GetDict("items");
-            foreach (var id in new List<string>(PersonalNodes.Keys))
-            {
-                var node = PersonalNodes[id];
-                var valid = node != null
-                    && Objects.TryGetValue(id, out var deskGo) && deskGo != null
-                    && node.transform.parent == deskGo.transform
-                    && items.ContainsKey(id)
-                    && _personalWorkers.TryGetValue(id, out var prevWho)
-                    && HybridDesk.ActiveWorker(d, id, day, minute) == prevWho;
-                if (valid) continue;
-
-                if (node != null) NodeHelpers.SafeDestroy(node);
-                PersonalNodes.Remove(id);
-                _personalWorkers.Remove(id);
-            }
-
-            foreach (var kv in items)
-            {
-                var id = kv.Key;
-                if (PersonalNodes.ContainsKey(id) || !Objects.TryGetValue(id, out var deskGo) || deskGo == null) continue;
-                var desk = items.GetDict(id);
-                if (desk.GetString("kind", "") != "desk") continue;
-                var who = HybridDesk.ActiveWorker(d, id, day, minute);
-                if (string.IsNullOrEmpty(who)) continue;
-
-                var node = new GameObject("PersonalKeepsakes", typeof(MeshFilter), typeof(MeshRenderer));
-                node.transform.SetParent(deskGo.transform, false);
-                node.transform.localPosition = Center(desk) + Vector3.up * 0.76f;
-                node.transform.localRotation = Quaternion.AngleAxis((float)desk.GetDouble("rot", 0.0) * 90f, Vector3.up);
-                node.GetComponent<MeshFilter>().sharedMesh = Hardware.PersonalModel(who);
-                var mr = node.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = StudioHardware.ProceduralMaterial();
-                _personalDisplayRenderers.Add(mr);
-
-                PersonalNodes[id] = node;
-                _personalWorkers[id] = who;
             }
         }
 
@@ -1858,15 +1750,7 @@ namespace SaaSGame.Office
                 if (_screenModes.TryGetValue(row.node, out var curMode) && curMode == mode) continue;
                 _screenModes[row.node] = mode;
 
-                if (StudioHardware.Imported(row.kind))
-                {
-                    Hardware.ApplyScreenMaterial(row.node, row.tier, mode, false);
-                }
-                else
-                {
-                    var mf = row.node.GetComponent<MeshFilter>();
-                    if (mf != null) mf.sharedMesh = Hardware.Model(row.kind, row.tier, mode);
-                }
+                Hardware.ApplyScreenMaterial(row.node, row.tier, mode, false);
             }
 
             var items = d.GetDict("items");
@@ -1920,7 +1804,6 @@ namespace SaaSGame.Office
 
         public void Signals(Dictionary<string, object> d, Vector3 actor, bool immediate = true)
         {
-            SyncCurrentPersonals(d);
             var now = Time.time;
             if (immediate || now >= _nextHardwareSampleTime)
             {
@@ -2335,8 +2218,8 @@ namespace SaaSGame.Office
                     }
                     else
                     {
-                        pos.y = 1.43f;
-                        pos.z = GroundUnity(f.End.X, f.End.Y).z - 0.095f;
+                        pos.y = 1.15f;
+                        pos.z = GroundUnity(f.End.X, f.End.Y).z - 0.135f;
                         angle = Mathf.PI;
                     }
                 }
@@ -2355,7 +2238,7 @@ namespace SaaSGame.Office
                 {
                     StudioOwnedProps.Draw(this, source, modelParent, pos, angle);
                 }
-                else if (CloudModel(kind, level))
+                else if (kind == "rack" || kind == "ac")
                 {
                     DrawCloud(kind, level, pos, angle, modelParent);
                 }
@@ -2375,7 +2258,7 @@ namespace SaaSGame.Office
                     {
                         previewNode = Equipment(kind, level, pos, angle, modelParent);
                     }
-                    if (StudioHardware.Imported(kind)) TintPreview(previewNode, ghostMat);
+                    TintPreview(previewNode, ghostMat);
                 }
 
                 if (kind == "desk")
@@ -2389,14 +2272,14 @@ namespace SaaSGame.Office
                 {
                     var extras = a.GetDict("parts");
                     var pcPrev = DrawMount("pc", a.GetInt("pc_tier", 0), pos, angle, modelParent, extras.ContainsKey("monitor"));
-                    if (StudioHardware.Imported("pc") && !extras.ContainsKey("monitor")) TintPreview(pcPrev, ghostMat);
+                    TintPreview(pcPrev, ghostMat);
                     foreach (var ekv in extras)
                     {
                         if (ekv.Key == "chair") continue;
                         var eTier = 0;
                         if (ekv.Value != null) int.TryParse(ekv.Value.ToString(), out eTier);
                         var extraNode = DrawMount(ekv.Key, eTier, pos, angle, modelParent);
-                        if (StudioHardware.Imported(ekv.Key)) TintPreview(extraNode, ghostMat);
+                        TintPreview(extraNode, ghostMat);
                     }
                 }
 
@@ -2410,7 +2293,7 @@ namespace SaaSGame.Office
                         if (!StudioLayout.MountedKind(pkind) || pkind == "chair" || part.GetString("desk", "") != itemId)
                             continue;
                         var extraNode = DrawMount(pkind, part.GetInt("tier", 0), pos, angle, modelParent, hasDisplay);
-                        if (StudioHardware.Imported(pkind)) TintPreview(extraNode, ghostMat);
+                        TintPreview(extraNode, ghostMat);
                     }
                 }
 
@@ -2638,20 +2521,6 @@ namespace SaaSGame.Office
             }
         }
 
-        public void SitChair(Vector3 at, float heading)
-        {
-            if (Chair == null)
-            {
-                Chair = House("FounderChair");
-                Equipment("chair", 0, Vector3.zero, 0f, Chair.transform);
-                MarkExcludePick(Chair);
-            }
-            var off = Quaternion.AngleAxis(heading * Mathf.Rad2Deg, Vector3.up) * Vector3.back * StudioHardware.ChairSetback;
-            Chair.transform.localPosition = at + off;
-            Chair.transform.localRotation = Quaternion.AngleAxis(heading * Mathf.Rad2Deg, Vector3.up);
-            Chair.SetActive(true);
-        }
-
         public string Pick(Ray ray)
         {
             var hit = PickItem(ray, false);
@@ -2774,7 +2643,6 @@ namespace SaaSGame.Office
                 {
                     if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                     if (_excludePickRenderers.Contains(r)) continue;
-                    if (!withKeepsakes && _personalDisplayRenderers.Contains(r)) continue;
 
                     float dist;
                     if (precise)

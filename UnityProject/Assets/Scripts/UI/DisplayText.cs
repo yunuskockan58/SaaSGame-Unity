@@ -12,7 +12,6 @@ namespace SaaSGame.UI
     /// </summary>
     public static class DisplayText
     {
-        public static string Pref => DisplayPrefs.DefaultPath;
         public static string Locale = "tr";
 
         private static readonly HashSet<string> SupportedPacks = new HashSet<string>(StringComparer.Ordinal) { "en" };

@@ -40,26 +40,6 @@ namespace SaaSGame.UI
             base.OnInput();
         }
 
-        public override bool HostExampleAllowed(string path)
-        {
-            return !string.IsNullOrEmpty(path)
-                && (path.Contains("/serbestornekprofili/") || path.Contains("/inceleme/surum-079/"));
-        }
-
-        public override void CompanyPage()
-        {
-            base.CompanyPage();
-            if (OpenCompany.Eligible(Sim.Phase, Sim.Goal))
-                Btn("FreeCompany", Tx("Şirketi sürdür", "Continue company"), OpenContinuation, 967, 104, 240, 48, true);
-        }
-
-        public override void Hud()
-        {
-            base.Hud();
-            if (OpenCompany.Eligible(Sim.Phase, Sim.Goal))
-                Btn("FreeCompanyHUD", Tx("Şirketi sürdür", "Continue company"), OpenContinuation, 966, 131, 286, 38);
-        }
-
         public void OpenContinuation()
         {
             if (!Sim.OpenCompanyContinuation()) return;

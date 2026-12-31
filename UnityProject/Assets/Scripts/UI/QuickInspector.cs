@@ -306,16 +306,6 @@ namespace SaaSGame.UI
             sc.Refresh();
         }
 
-        public void OpenEquipment(Menu080 sc, string id)
-        {
-            var item = sc.Data().GetDict("items").GetDict(id);
-            if (item.Count == 0 || !EquipmentMaintenance.IsTracked(item.GetString("kind", ""))) return;
-            Clear();
-            EquipId = id;
-            sc.SelectedItem = "";
-            sc.Refresh();
-        }
-
         public void DrawEquipment(Menu080 sc)
         {
             var q = EquipmentMaintenance.Quote(sc.Sim.State, EquipId);

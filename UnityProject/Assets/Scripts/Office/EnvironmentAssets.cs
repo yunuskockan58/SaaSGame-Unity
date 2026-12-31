@@ -112,28 +112,6 @@ namespace SaaSGame.Office
             return extracted;
         }
 
-        public static async Task<Mesh> LoadMeshAsync(string assetName)
-        {
-            if (string.IsNullOrWhiteSpace(assetName)) return null;
-            if (MeshCache.TryGetValue(assetName, out var cached) && cached != null) return cached;
-
-            var go = await AssetLoader.LoadGlbAsync($"{EnvDir}/{assetName}.glb");
-            if (go == null) return null;
-            var extracted = ExtractFirstMesh(go);
-            if (PrefabCache.TryGetValue(assetName, out var prev) && prev != null && prev != go)
-                NodeHelpers.SafeDestroy(prev);
-
-            PrefabCache[assetName] = go;
-            go.SetActive(false);
-            if (Application.isPlaying)
-                UnityEngine.Object.DontDestroyOnLoad(go);
-            else
-                go.hideFlags = HideFlags.HideAndDontSave;
-
-            MeshCache[assetName] = extracted;
-            return extracted;
-        }
-
         private static Mesh ExtractFirstMesh(GameObject root)
         {
             if (root == null) return null;

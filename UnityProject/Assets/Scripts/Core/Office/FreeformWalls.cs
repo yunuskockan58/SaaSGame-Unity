@@ -7,7 +7,6 @@ namespace SaaSGame.Core.Office
     public class FreeformWalls
     {
         public static readonly int MaxCoord = 64;
-        public static readonly List<string> WallKinds = new List<string> { "server", "office" };
         public static readonly List<string> WallTypes = new List<string> { "office_std", "office_half_glass", "office_glass", "insulated_tech" };
         public static List<string> WALL_TYPES => WallTypes;
         public static readonly List<string> DoorTypes = new List<string> { "wood", "glass", "tech_steel" };
@@ -320,42 +319,6 @@ namespace SaaSGame.Core.Office
             }
             outEdges.Sort();
             return outEdges;
-        }
-
-        public static List<string> EdgesAlongLine(string startKey, string endKey)
-        {
-            var a = ParseEdge(startKey);
-            var b = ParseEdge(endKey);
-            if (a.Count == 0)
-            {
-                return new List<string>();
-            }
-            if (b.Count == 0 || a.GetString("orient", "") != b.GetString("orient", ""))
-            {
-                return new List<string> { startKey };
-            }
-            var outEdges = new List<string>();
-            if (a.GetString("orient", "") == "h" && a.GetInt("y") == b.GetInt("y"))
-            {
-                var lo = Math.Min(a.GetInt("x"), b.GetInt("x"));
-                var hi = Math.Max(a.GetInt("x"), b.GetInt("x"));
-                for (var x = lo; x <= hi; x++)
-                {
-                    outEdges.Add(EdgeKey("h", x, a.GetInt("y")));
-                }
-                return outEdges;
-            }
-            if (a.GetString("orient", "") == "v" && a.GetInt("x") == b.GetInt("x"))
-            {
-                var lo = Math.Min(a.GetInt("y"), b.GetInt("y"));
-                var hi = Math.Max(a.GetInt("y"), b.GetInt("y"));
-                for (var y = lo; y <= hi; y++)
-                {
-                    outEdges.Add(EdgeKey("v", a.GetInt("x"), y));
-                }
-                return outEdges;
-            }
-            return new List<string> { startKey };
         }
 
         private static Rect2i _WallsTightBbox(Dictionary<string, object> walls)

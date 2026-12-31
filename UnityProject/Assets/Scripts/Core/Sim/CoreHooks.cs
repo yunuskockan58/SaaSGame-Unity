@@ -349,7 +349,7 @@ namespace SaaSGame.Core.Sim
                     }
                     catch (Exception ex)
                     {
-                        LogAdapter.Warn($"CoreHooks failed invoking {typeName}.{methodName}: {ex.Message}");
+                        throw new InvalidOperationException($"CoreHooks failed invoking {typeName}.{methodName}", ex);
                     }
                 }
                 if (boundCount == targets.Length)
