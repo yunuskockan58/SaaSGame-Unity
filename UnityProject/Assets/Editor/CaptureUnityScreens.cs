@@ -204,7 +204,92 @@ public static class CaptureUnityScreens
         finally
         {
             DisplayText.Change(string.IsNullOrEmpty(prevLocale) ? "tr" : prevLocale);
+            EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
         }
+    }
+
+    /// <summary>A furnished office on the empty lot, for judging light and materials.</summary>
+    [MenuItem("SaaSGame/QA/Capture Showcase")]
+    public static void Showcase()
+    {
+        Directory.CreateDirectory(OutDir);
+        EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
+        var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
+        menu.OnReady();
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.Sim.Cash = 90000;
+
+        const int X = 4, Y = 0, W = 15, H = 9;
+        void Do(Dictionary<string, object> a)
+        {
+            var why = menu.Sim.StudioReason(a);
+            if (why != "" || !menu.Sim.StudioAction(a)) Debug.LogWarning($"[SHOWCASE] {a.GetString("op", "")} {a.GetString("kind", "")}: {why}");
+        }
+        void Wall(string type, string kind, IEnumerable<string> edges)
+        {
+            var list = new List<object>();
+            foreach (var e in edges) list.Add(e);
+            Do(new Dictionary<string, object> { ["op"] = "add_walls", ["edges"] = list, ["kind"] = kind, ["type"] = type });
+        }
+        IEnumerable<string> Row(int x0, int x1, int y)
+        {
+            for (var x = x0; x < x1; x++) yield return FreeformWalls.EdgeBetween(new CoreInt2(x, y - 1), new CoreInt2(x, y));
+        }
+        IEnumerable<string> Column(int y0, int y1, int x)
+        {
+            for (var y = y0; y < y1; y++) yield return FreeformWalls.EdgeBetween(new CoreInt2(x - 1, y), new CoreInt2(x, y));
+        }
+        void Put(string kind, int x, int y, int rot = 0, int tier = 0, int pc = -1)
+        {
+            var a = new Dictionary<string, object> { ["op"] = "put", ["kind"] = kind, ["pos"] = new List<object> { X + x, Y + y }, ["rot"] = rot, ["tier"] = tier, ["freeform"] = true };
+            if (pc >= 0) a["pc_tier"] = pc;
+            Do(a);
+        }
+
+        Wall("office_std", "office", Row(X, X + W, Y));
+        Wall("office_std", "office", Column(Y, Y + H, X));
+        Wall("office_glass", "office", Row(X, X + W, Y + H));
+        Wall("office_glass", "office", Column(Y, Y + H, X + W));
+        Wall("office_glass", "office", Column(Y, Y + 4, X + 11));
+        Wall("office_glass", "office", Row(X + 11, X + W, Y + 4));
+        foreach (var y in new[] { 2, 3, 5, 6 })
+            Do(new Dictionary<string, object> { ["op"] = "set_wall_window", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X - 1, Y + y), new CoreInt2(X, Y + y)), ["window"] = true });
+        Do(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X + 11, Y + 3), new CoreInt2(X + 11, Y + 4)), ["door"] = true, ["door_type"] = "glass" });
+        Do(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X + 7, Y + H - 1), new CoreInt2(X + 7, Y + H)), ["door"] = true, ["door_type"] = "glass" });
+        var cells = new List<object>();
+        for (var x = 0; x < 11; x++)
+            for (var y = 0; y < H; y++) cells.Add(new List<object> { X + x, Y + y });
+        for (var x = 11; x < W; x++)
+            for (var y = 4; y < H; y++) cells.Add(new List<object> { X + x, Y + y });
+        Do(new Dictionary<string, object> { ["op"] = "set_floors", ["floor"] = "wood", ["cells"] = cells });
+        var tech = new List<object>();
+        for (var x = 11; x < W; x++)
+            for (var y = 0; y < 4; y++) tech.Add(new List<object> { X + x, Y + y });
+        Do(new Dictionary<string, object> { ["op"] = "set_floors", ["floor"] = "tech_tile", ["cells"] = tech });
+
+        Put("plant", 0, 0); Put("coffee", 2, 0); Put("snack", 3, 0); Put("project_board", 5, 0);
+        Put("wall_lamp", 8, 0); Put("wall_lamp", 0, 7, 1);
+        Put("desk", 1, 2, 0, 0, 0); Put("desk", 4, 2, 0, 1, 1); Put("desk", 7, 2, 0, 2, 2);
+        Put("desk", 1, 5, 0, 1, 1); Put("desk", 4, 5, 0, 2, 2);
+        Put("floor_lamp", 7, 5); Put("sofa", 9, 7, 2); Put("floor_lamp", 12, 8); Put("plant", 14, 8); Put("plant", 0, 8);
+        Put("meeting", 11, 5);
+        Put("rack", 12, 0, 0, 1); Put("rack", 13, 0, 0, 1); Put("ac", 14, 1, 0, 1);
+
+        menu.Building = false;
+        var at = StudioLayout.Ground(new System.Numerics.Vector2(X + W * 0.5f, Y + H * 0.5f));
+        foreach (var (minute, name) in new[] { (690.0, "20_showcase_day.png"), (1170.0, "21_showcase_evening.png") })
+        {
+            menu.Sim.Office["minute"] = minute;
+            menu.SyncStudio();
+            menu.Refresh();
+            menu.CalendarLight();
+            var iso = menu.IsoCamera;
+            iso.orthographic = true;
+            iso.orthographicSize = 3.7f;
+            iso.transform.position = new Vector3(at.X, 0.4f, at.Z) - iso.transform.forward * 24f;
+            Capture(menu, null, iso, name);
+        }
+        EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
     }
 
     private static Camera FindEnabledCamera(Menu080 menu)
@@ -218,7 +303,7 @@ public static class CaptureUnityScreens
     private static void Capture(Menu080 menu, Canvas canvas, Camera cam, string fileName)
     {
         if (cam == null) return;
-        const int w = 1280, h = 720;
+        int w = canvas != null ? 1280 : 1920, h = canvas != null ? 720 : 1080;
         var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
         var prevTarget = cam.targetTexture;
         var prevActive = RenderTexture.active;

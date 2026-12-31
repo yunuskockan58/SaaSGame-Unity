@@ -48,7 +48,7 @@ namespace SaaSGame.Office
                 baseMat.hideFlags = HideFlags.HideAndDontSave;
                 return baseMat;
             }
-            var smoothVal = smoothness.HasValue ? smoothness.Value : (baseMat.HasProperty("_Glossiness") ? baseMat.GetFloat("_Glossiness") : 0.5f);
+            var smoothVal = smoothness.HasValue ? smoothness.Value : (baseMat.HasProperty("_Smoothness") ? baseMat.GetFloat("_Smoothness") : 0.5f);
             var key = $"{baseMat.GetEntityId().GetHashCode()}:{ColorUtility.ToHtmlStringRGBA(color)}:{smoothVal:F3}";
             if (StyledMaterialCache.TryGetValue(key, out var cached) && cached != null)
                 return cached;

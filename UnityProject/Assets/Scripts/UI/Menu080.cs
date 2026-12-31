@@ -3910,7 +3910,7 @@ namespace SaaSGame.UI
                 else if (StudioSet != null && StudioSet.Chair != null && StudioSet.Chair.activeSelf && Person != null)
                 {
                     var yaw = Person.transform.localEulerAngles.y * Mathf.Deg2Rad;
-                    var backDir = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg, Vector3.up) * Vector3.back;
+                    var backDir = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg, Vector3.up) * Vector3.forward;
                     var seatPos = Person.transform.position - backDir * StudioHardware.ChairSetback;
                     StudioSet.Chair.transform.localPosition = seatPos + backDir * ((1f - slideU) * 0.22f);
                 }
@@ -4016,7 +4016,7 @@ namespace SaaSGame.UI
                 ColorUtility.TryParseHtmlString("#efd2b3", out var c1);
                 ColorUtility.TryParseHtmlString("#91abed", out var c2);
                 SunLight.color = Color.Lerp(c1, c2, dark);
-                SunLight.intensity = Mathf.Lerp(0.34f, 0.13f, dark);
+                SunLight.intensity = Mathf.Lerp(0.42f, 0.16f, dark);
                 var e = SunLight.transform.localEulerAngles;
                 e.y = 25f;
                 SunLight.transform.localEulerAngles = e;
@@ -4024,10 +4024,10 @@ namespace SaaSGame.UI
             else
             {
                 var daylight = Mathf.Sin(Mathf.PI * (t - (float)OfficeClock.Open) / ((float)OfficeClock.Close - (float)OfficeClock.Open));
-                ColorUtility.TryParseHtmlString(t > 940f ? "#f1ddc9" : "#dce4df", out var c1);
-                ColorUtility.TryParseHtmlString(t > 940f ? "#f7f2df" : "#faf0dc", out var c2);
+                ColorUtility.TryParseHtmlString(t > 940f ? "#ffd9b0" : "#fff1de", out var c1);
+                ColorUtility.TryParseHtmlString(t > 940f ? "#ffeccf" : "#fff8ec", out var c2);
                 SunLight.color = Color.Lerp(c1, c2, daylight);
-                SunLight.intensity = Evening ? 0.28f : (0.48f + 0.27f * daylight);
+                SunLight.intensity = Evening ? 0.42f : (0.95f + 0.25f * daylight);
                 var e = SunLight.transform.localEulerAngles;
                 e.y = Mathf.Lerp(-55f, 25f, (t - (float)OfficeClock.Open) / 540f);
                 SunLight.transform.localEulerAngles = e;
@@ -4053,9 +4053,9 @@ namespace SaaSGame.UI
             {
                 if (SunLight != null)
                 {
-                    ColorUtility.TryParseHtmlString("#ffe1c4", out var tc);
+                    ColorUtility.TryParseHtmlString("#fff1de", out var tc);
                     SunLight.color = tc;
-                    SunLight.intensity = 0.75f;
+                    SunLight.intensity = 1.10f;
                     var e = SunLight.transform.localEulerAngles;
                     e.y = -28f;
                     SunLight.transform.localEulerAngles = e;

@@ -142,8 +142,8 @@ public static class BuildFounderAnimator
 
         var mat = NodeHelpers.CreateStandardMaterial(Color.white);
         NodeHelpers.SetStandardTransparency(mat, new Color(0.2f, 0.5f, 0.8f, 0.45f));
-        if (Mathf.RoundToInt(mat.GetFloat("_Mode")) != 3 || mat.renderQueue != (int)RenderQueue.Transparent)
-            throw new InvalidOperationException("[M1 Verify] SetStandardTransparency did not configure Built-in Standard fade mode.");
+        if (!NodeHelpers.IsTransparent(mat) || mat.renderQueue != (int)RenderQueue.Transparent)
+            throw new InvalidOperationException("[M1 Verify] SetStandardTransparency did not configure a transparent URP material.");
         NodeHelpers.SafeDestroy(mat);
         NodeHelpers.SafeDestroy(kurucu);
         NodeHelpers.SafeDestroy(desk);

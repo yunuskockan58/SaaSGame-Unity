@@ -169,6 +169,7 @@ namespace SaaSGame.UI
                 var camGo = new GameObject("CreationCam");
                 camGo.transform.SetParent(sc.transform, false);
                 sc.CreationCam = camGo.AddComponent<Camera>();
+                RenderLook.Grade(sc.CreationCam);
             }
             if (sc.Person != null)
             {

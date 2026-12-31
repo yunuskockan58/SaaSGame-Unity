@@ -329,10 +329,10 @@ namespace SaaSGame.Tests.PlayMode
             foreach (var r in shellGo.GetComponentsInChildren<Renderer>(true))
             {
                 var mat = r != null ? r.sharedMaterial : null;
-                if (mat != null && mat.HasProperty("_Mode") && Mathf.Approximately(mat.GetFloat("_Mode"), 3f) && mat.color.a < 0.95f)
+                if (mat != null && mat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") && mat.color.a < 0.95f)
                     shellGlassCount++;
             }
-            Assert.Greater(shellGlassCount, 0, "Glass walls/windows must use Built-in Standard transparency (_Mode == 3)");
+            Assert.Greater(shellGlassCount, 0, "Glass walls/windows must use URP transparency");
 
             int cashBeforeDesk = sim.Cash;
             SetMember(menu, "Candidate", new Dictionary<string, object>

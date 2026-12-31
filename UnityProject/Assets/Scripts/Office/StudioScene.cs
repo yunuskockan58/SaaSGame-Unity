@@ -70,7 +70,6 @@ namespace SaaSGame.Office
         [NonSerialized] public Dictionary<string, object> ActiveFloorOpt = new Dictionary<string, object>();
         [NonSerialized] public Dictionary<string, object> ActiveWallOpt = new Dictionary<string, object>();
 
-        [NonSerialized] private readonly Dictionary<string, Texture2D> _floorTextures = new Dictionary<string, Texture2D>();
         [NonSerialized] private readonly Dictionary<string, Material> _sharedMaterials = new Dictionary<string, Material>();
         [NonSerialized] private readonly List<(GameObject node, int col, int row)> _baseTiles = new List<(GameObject, int, int)>();
         [NonSerialized] private readonly Dictionary<string, RackAlertState> _rackAlerts = new Dictionary<string, RackAlertState>();
@@ -197,12 +196,6 @@ namespace SaaSGame.Office
 
         private void OnDestroy()
         {
-            foreach (var tex in _floorTextures.Values)
-            {
-                if (tex != null) NodeHelpers.SafeDestroy(tex);
-            }
-            _floorTextures.Clear();
-
             foreach (var mat in _sharedMaterials.Values)
             {
                 if (mat != null) NodeHelpers.SafeDestroy(mat);
@@ -280,26 +273,7 @@ namespace SaaSGame.Office
         public bool AddAsset(string assetName, Vector3 pos, float heightMeters, float yawRad, Transform parent)
         {
             if (string.IsNullOrEmpty(assetName)) return false;
-            var prefab = Resources.Load<GameObject>($"ekipman/{assetName}");
-            if (prefab != null)
-            {
-                var go = UnityEngine.Object.Instantiate(prefab, parent, false);
-                go.name = assetName;
-                go.transform.localPosition = pos;
-                go.transform.localRotation = Quaternion.AngleAxis(yawRad * Mathf.Rad2Deg, Vector3.up);
-                return true;
-            }
-            var mesh = Resources.Load<Mesh>($"ekipman/{assetName}");
-            if (mesh != null)
-            {
-                var go = new GameObject(assetName, typeof(MeshFilter), typeof(MeshRenderer));
-                go.transform.SetParent(parent, false);
-                go.transform.localPosition = pos;
-                go.transform.localRotation = Quaternion.AngleAxis(yawRad * Mathf.Rad2Deg, Vector3.up);
-                go.GetComponent<MeshFilter>().sharedMesh = mesh;
-                go.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(StudioHardware.Silver, 0.25f, 0.55f);
-                return true;
-            }
+            if (Main.PlaceAsset(assetName, pos, heightMeters, yawRad, parent)) return true;
             var fallback = Box(pos + Vector3.up * (heightMeters * 0.5f), new Vector3(0.45f, Mathf.Max(0.05f, heightMeters), 0.45f), StudioHardware.Slate, parent);
             fallback.name = assetName;
             fallback.transform.localRotation = Quaternion.AngleAxis(yawRad * Mathf.Rad2Deg, Vector3.up);
@@ -398,69 +372,11 @@ namespace SaaSGame.Office
             GridLines.SetActive(false);
         }
 
-        private Texture2D FloorTextureFor(string fid)
-        {
-            if (_floorTextures.TryGetValue(fid, out var cached) && cached != null) return cached;
-            const int size = 64;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
-            {
-                name = $"FloorTex_{fid}",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Repeat,
-                hideFlags = HideFlags.HideAndDontSave,
-            };
-            uint seed = (uint)(Math.Abs(fid.GetHashCode()) % 100000 + 137);
-            for (var y = 0; y < size; y++)
-            {
-                for (var x = 0; x < size; x++)
-                {
-                    unchecked { seed = seed * 1664525u + 1013904223u; }
-                    var n = ((seed >> 16) & 0xff) / 255f;
-                    float v;
-                    switch (fid)
-                    {
-                        case "wood":
-                            var plank = (y % 16 == 0) ? 0.92f : 1f;
-                            var grain = Mathf.Sin(x * 0.22f + Mathf.Sin(y * 0.35f) * 1.6f) * 0.045f;
-                            v = Mathf.Clamp((0.94f + grain + (n - 0.5f) * 0.04f) * plank, 0.78f, 1f);
-                            break;
-                        case "tech_tile":
-                        case "concrete":
-                            var seam = (x == 0 || y == 0 || x == size - 1 || y == size - 1) ? 0.88f : 1f;
-                            v = Mathf.Clamp((0.95f + (n - 0.5f) * 0.06f) * seam, 0.80f, 1f);
-                            break;
-                        case "acoustic_carpet":
-                        case "carpet":
-                            var weave = ((x + y) % 2 == 0) ? 0.035f : -0.035f;
-                            v = Mathf.Clamp(0.92f + weave + (n - 0.5f) * 0.07f, 0.78f, 1f);
-                            break;
-                        case "stone_path":
-                        case "stone":
-                            var mottling = Mathf.Sin(x * 0.18f) * Mathf.Cos(y * 0.19f) * 0.05f;
-                            var border = (x <= 1 || y <= 1) ? 0.90f : 1f;
-                            v = Mathf.Clamp((0.93f + mottling + (n - 0.5f) * 0.06f) * border, 0.78f, 1f);
-                            break;
-                        case "marble":
-                            var vein = Mathf.Abs(Mathf.Sin((x * 0.11f + y * 0.14f) + Mathf.Sin(x * 0.08f) * 1.5f));
-                            v = Mathf.Clamp(0.97f + (vein < 0.12f ? -0.09f : 0f) + (n - 0.5f) * 0.025f, 0.82f, 1f);
-                            break;
-                        default:
-                            v = Mathf.Clamp(0.95f + (n - 0.5f) * 0.05f, 0.82f, 1f);
-                            break;
-                    }
-                    tex.SetPixel(x, y, new Color(v, v, v, 1f));
-                }
-            }
-            tex.Apply(true, false);
-            _floorTextures[fid] = tex;
-            return tex;
-        }
-
         private static (float rough, float metal) FloorMaterialParams(string fid)
         {
             switch (fid)
             {
-                case "wood": return (0.62f, 0.02f);
+                case "wood": return (0.58f, 0f);
                 case "tech_tile":
                 case "concrete": return (0.56f, 0.08f);
                 case "acoustic_carpet":
@@ -476,7 +392,7 @@ namespace SaaSGame.Office
         {
             FloorTiledRoot = House("FloorTiledRoot");
             _baseTiles.Clear();
-            var colors = new[] { Hex("#566577"), Hex("#596a7d"), Hex("#546476") };
+            var colors = new[] { Hex("#DDC5A3"), Hex("#DDC5A3"), Hex("#DDC5A3") };
             var b = StudioLayout.Bounds();
             for (var j = 0; j < b.Size.Y; j++)
             {
@@ -484,7 +400,8 @@ namespace SaaSGame.Office
                 {
                     var at = GroundUnity(i + 0.5f, j + 0.5f);
                     at.y = -0.030f;
-                    var tile = Box(at, new Vector3(0.592f, 0.060f, 0.592f), colors[(i * 7 + j * 3 + i * j) % 3], FloorTiledRoot.transform);
+                    var tile = Box(at, new Vector3(0.6f, 0.060f, 0.6f), colors[(i * 7 + j * 3 + i * j) % 3], FloorTiledRoot.transform);
+                    tile.GetComponent<MeshFilter>().sharedMesh = FloorSheets.TileMesh(i, j);
                     MarkExcludePick(tile);
                     _baseTiles.Add((tile, i, j));
                 }
@@ -512,26 +429,25 @@ namespace SaaSGame.Office
                 if (sp == null || sp.Count == 0) continue;
                 var c = FloorTiles.ParseKey(kv.Key);
                 if (c.X == -9999) continue;
-                var alt = ((c.X + c.Y) % 2) != 0;
-                var hex = alt ? sp.GetString("alt_color", sp.GetString("color", "#9E9B92")) : sp.GetString("color", "#9E9B92");
                 var mp = FloorMaterialParams(fid);
                 var pt = GroundUnity(c.X + 0.5f, c.Y + 0.5f);
                 pt.y = 0.004f;
-                var tile = Box(pt, new Vector3(cs - 0.004f, 0.008f, cs - 0.004f), Hex(hex), FloorTilesRoot.transform);
+                var color = Hex(sp.GetString("color", "#9E9B92"));
+                var tile = Box(pt, new Vector3(cs, 0.008f, cs), color, FloorTilesRoot.transform);
                 tile.name = $"FloorTile_{fid}_{c.X}_{c.Y}";
+                tile.GetComponent<MeshFilter>().sharedMesh = FloorSheets.TileMesh(c.X, c.Y);
                 var r = tile.GetComponent<MeshRenderer>();
                 r.shadowCastingMode = ShadowCastingMode.Off;
-                r.sharedMaterial = GetOpaqueMaterial(Hex(hex), mp.metal, Mathf.Clamp01(1f - mp.rough), FloorTextureFor(fid));
+                r.sharedMaterial = GetOpaqueMaterial(color, mp.metal, Mathf.Clamp01(1f - mp.rough), FloorSheets.Texture(fid));
                 MarkExcludePick(tile);
             }
         }
 
-        private Color RoomWallColor() => ActiveWallOpt.Count == 0 ? Hex("#516c78") : Hex(ActiveWallOpt.GetString("room_wall", "#516c78"));
+        private Color RoomWallColor() => ActiveWallOpt.Count == 0 ? Hex("#E9ECEE") : Hex(ActiveWallOpt.GetString("room_wall", "#E9ECEE"));
 
         private Color OfficeRoomWallColor()
         {
-            if (ActiveWallOpt.Count == 0) return Hex("#c4a882");
-            return Color.Lerp(Hex(ActiveWallOpt.GetString("side_color", "#cbb99e")), Hex("#c4a882"), 0.35f);
+            return Hex(ActiveWallOpt.GetString("side_color", "#F1F1EF"));
         }
 
         public void ApplyStyle(Dictionary<string, object> floorOpt, Dictionary<string, object> wallOpt)
@@ -539,17 +455,17 @@ namespace SaaSGame.Office
             ActiveFloorOpt = floorOpt ?? new Dictionary<string, object>();
             ActiveWallOpt = wallOpt ?? new Dictionary<string, object>();
             var tColors = ActiveFloorOpt.GetList("tile_colors");
-            if (tColors.Count == 0) tColors = new List<object> { "#566577", "#596a7d", "#546476" };
+            if (tColors.Count == 0) tColors = new List<object> { "#DDC5A3" };
             var rough = (float)ActiveFloorOpt.GetDouble("tile_roughness", 0.88);
             var smooth = Mathf.Clamp01(1f - rough);
-            var tex = FloorTextureFor(ActiveFloorOpt.GetString("id", "wood"));
+            var tex = FloorSheets.Texture(ActiveFloorOpt.GetString("id", "wood"));
             foreach (var entry in _baseTiles)
             {
                 if (entry.node == null) continue;
                 var r = entry.node.GetComponent<MeshRenderer>();
                 if (r == null) continue;
                 var cIdx = (entry.col * 7 + entry.row * 3 + entry.col * entry.row) % tColors.Count;
-                var col = Hex(tColors[cIdx]?.ToString() ?? "#566577");
+                var col = Hex(tColors[cIdx]?.ToString() ?? "#DDC5A3");
                 r.sharedMaterial = GetOpaqueMaterial(col, 0f, smooth, tex);
             }
             if (Shell != null)
@@ -620,7 +536,7 @@ namespace SaaSGame.Office
             {
                 return new WallPillarSpec
                 {
-                    T = 0.060f, CapT = 0.085f, Body = Hex("#36414C"), Cap = Hex("#36414C"),
+                    T = 0.060f, CapT = 0.085f, Body = Hex("#2B2F35"), Cap = Hex("#2B2F35"),
                     Rough = 0.45f, CapRough = 0.45f, Role = "", CapRole = "office_room_cap", Mullion = true
                 };
             }
@@ -628,7 +544,7 @@ namespace SaaSGame.Office
             {
                 return new WallPillarSpec
                 {
-                    T = 0.085f, CapT = 0.105f, Body = Hex("#5A6E78"), Cap = Hex("#5A6E78"),
+                    T = 0.085f, CapT = 0.105f, Body = Hex("#34383F"), Cap = Hex("#34383F"),
                     Rough = 0.52f, CapRough = 0.52f, Role = "", CapRole = "office_room_cap", Mullion = true
                 };
             }
@@ -636,7 +552,7 @@ namespace SaaSGame.Office
             {
                 return new WallPillarSpec
                 {
-                    T = 0.085f, CapT = 0.105f, Body = Hex("#DDD3C1"), Cap = Hex("#C49354"),
+                    T = 0.085f, CapT = 0.105f, Body = Hex("#F1F1EF"), Cap = Hex("#E3E6E8"),
                     Rough = 0.88f, CapRough = 0.62f, Role = "office_room_wall", CapRole = "office_room_cap", Mullion = false
                 };
             }
@@ -644,13 +560,13 @@ namespace SaaSGame.Office
             {
                 return new WallPillarSpec
                 {
-                    T = 0.085f, CapT = 0.105f, Body = OfficeRoomWallColor(), Cap = Hex("#C49354"),
+                    T = 0.085f, CapT = 0.105f, Body = OfficeRoomWallColor(), Cap = Hex("#E3E6E8"),
                     Rough = 0.86f, CapRough = 0.62f, Role = "office_room_wall", CapRole = "office_room_cap", Mullion = false
                 };
             }
             return new WallPillarSpec
             {
-                T = 0.105f, CapT = 0.125f, Body = RoomWallColor(), Cap = Hex("#2EA4DC"),
+                T = 0.105f, CapT = 0.125f, Body = RoomWallColor(), Cap = Hex("#5B8DC4"),
                 Rough = 0.86f, CapRough = 0.58f, Role = "room_wall", CapRole = "room_wall_cap", Mullion = false
             };
         }
@@ -673,10 +589,10 @@ namespace SaaSGame.Office
         private void AddBaseboard(Transform parent, Vector3 pos, bool horiz, float segLen, float wallT, string kind, string wtype)
         {
             if (segLen < 0.04f || wtype == "office_glass") return;
-            var bc = Hex("#364954");
-            if (wtype == "office_half_glass") bc = Hex("#4A5B64");
-            else if (wtype == "office_std" || kind == "office") bc = Hex("#7D6348");
-            var bb = Box(pos, WallBoxSize(horiz, segLen - 0.004f, 0.055f, wallT + 0.012f), bc, parent);
+            var bc = Hex("#C6CBD1");
+            if (wtype == "office_half_glass") bc = Hex("#34383F");
+            else if (wtype == "office_std" || kind == "office") bc = Hex("#DADDE0");
+            var bb = Box(pos + Vector3.down * 0.005f, WallBoxSize(horiz, segLen, 0.085f, wallT + 0.012f), bc, parent);
             bb.name = "Baseboard";
             var mr = bb.GetComponent<MeshRenderer>();
             mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -696,29 +612,29 @@ namespace SaaSGame.Office
             var t = 0.105f;
             var capT = 0.125f;
             var bodyC = c;
-            var capC = Hex("#2EA4DC");
+            var capC = Hex("#5B8DC4");
             var bodyRough = 0.86f;
             var capRough = 0.58f;
             var bodyRole = "room_wall";
             var capRole = "room_wall_cap";
             if (wallType == "office_std")
             {
-                t = 0.085f; capT = 0.105f; bodyC = Hex("#DDD3C1"); capC = Hex("#C49354");
+                t = 0.085f; capT = 0.105f; bodyC = Hex("#F1F1EF"); capC = Hex("#E3E6E8");
                 bodyRough = 0.88f; capRough = 0.62f; bodyRole = "office_room_wall"; capRole = "office_room_cap";
             }
             else if (wallType == "office_half_glass")
             {
-                t = 0.085f; capT = 0.105f; bodyC = Hex("#D5DCE0"); capC = Hex("#5A6E78");
+                t = 0.085f; capT = 0.105f; bodyC = Hex("#EDEFF0"); capC = Hex("#34383F");
                 bodyRough = 0.80f; capRough = 0.52f; bodyRole = "office_room_wall"; capRole = "office_room_cap";
             }
             else if (wallType == "office_glass")
             {
-                t = 0.060f; capT = 0.085f; bodyC = Hex("#36414C"); capC = Hex("#36414C");
+                t = 0.060f; capT = 0.085f; bodyC = Hex("#2B2F35"); capC = Hex("#2B2F35");
                 bodyRough = 0.45f; capRough = 0.45f; bodyRole = ""; capRole = "office_room_cap";
             }
             else if (kind == "office")
             {
-                t = 0.085f; capT = 0.105f; bodyC = c; capC = Hex("#C49354");
+                t = 0.085f; capT = 0.105f; bodyC = c; capC = Hex("#E3E6E8");
                 bodyRough = 0.86f; capRough = 0.62f; bodyRole = "office_room_wall"; capRole = "office_room_cap";
             }
 
@@ -763,10 +679,10 @@ namespace SaaSGame.Office
                 }
             }
 
-            // 4. Thin window frame + transparent glass pane (Built-in RP Standard _Mode=3)
+            // 4. Thin window frame + transparent glass pane
             var frameD = t + 0.012f;
             const float ft = 0.026f;
-            var frameC = kind == "server" ? Hex("#7E8A94") : Hex("#B8A58E");
+            var frameC = Hex("#34383F");
             var fBot = Box(new Vector3(0f, winBot + ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
             var fTop = Box(new Vector3(0f, winTop - ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
             var innerH = Mathf.Max(0.04f, winH - ft * 2f);
@@ -775,7 +691,7 @@ namespace SaaSGame.Office
             foreach (var fp in new[] { fBot, fTop, fLeft, fRight }) MarkShellMetadata(fp, "", edgeKey, roomId);
 
             var innerW = Mathf.Max(0.04f, winW - ft * 2f);
-            var paneColor = new Color(0.78f, 0.91f, 0.96f, 0.26f);
+            var paneColor = new Color(0.80f, 0.90f, 0.95f, 0.16f);
             var pane = Box(new Vector3(0f, winMidY, 0f), new Vector3(innerW, innerH, 0.018f), paneColor, winNode.transform);
             pane.name = "WindowGlassPane";
             var paneR = pane.GetComponent<MeshRenderer>();
@@ -795,7 +711,7 @@ namespace SaaSGame.Office
 
             if (wallType == "office_glass")
             {
-                var glassColor = new Color(0.66f, 0.80f, 0.85f, 0.34f);
+                var glassColor = new Color(0.78f, 0.88f, 0.93f, 0.17f);
                 var glassPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h - 0.06f, 0.036f), glassColor, Shell.transform);
                 glassPanel.name = "office_room_glass";
                 var gr = glassPanel.GetComponent<MeshRenderer>();
@@ -803,9 +719,9 @@ namespace SaaSGame.Office
                 gr.shadowCastingMode = ShadowCastingMode.Off;
                 MarkShellMetadata(glassPanel, "office_room_glass", edgeKey, roomId, mountedItem);
 
-                var gcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.085f), Hex("#36414C"), Shell.transform);
+                var gcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.085f), Hex("#2B2F35"), Shell.transform);
                 gcap.name = "office_room_cap";
-                gcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#36414C"), 0f, 0.55f);
+                gcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#2B2F35"), 0f, 0.55f);
                 MarkShellMetadata(gcap, "office_room_cap", edgeKey, roomId, mountedItem);
                 return;
             }
@@ -813,13 +729,13 @@ namespace SaaSGame.Office
             if (wallType == "office_half_glass")
             {
                 var lowerH = h * 0.50f;
-                var lower = Box(center + Vector3.up * (lowerH * 0.5f), WallBoxSize(horiz, segLen, lowerH, 0.085f), Hex("#D5DCE0"), Shell.transform);
+                var lower = Box(center + Vector3.up * (lowerH * 0.5f), WallBoxSize(horiz, segLen, lowerH, 0.085f), Hex("#EDEFF0"), Shell.transform);
                 lower.name = "office_room_wall";
-                lower.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#D5DCE0"), 0f, 0.20f);
+                lower.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#EDEFF0"), 0f, 0.20f);
                 MarkShellMetadata(lower, "office_room_wall", edgeKey, roomId, mountedItem);
 
                 var upperH = Mathf.Max(0.06f, h - lowerH - 0.05f);
-                var upperColor = new Color(0.76f, 0.85f, 0.89f, 0.36f);
+                var upperColor = new Color(0.80f, 0.89f, 0.93f, 0.18f);
                 var upper = Box(center + Vector3.up * (lowerH + upperH * 0.5f), WallBoxSize(horiz, segLen, upperH, 0.036f), upperColor, Shell.transform);
                 upper.name = "office_room_glass";
                 var ur = upper.GetComponent<MeshRenderer>();
@@ -827,9 +743,9 @@ namespace SaaSGame.Office
                 ur.shadowCastingMode = ShadowCastingMode.Off;
                 MarkShellMetadata(upper, "office_room_glass", edgeKey, roomId, mountedItem);
 
-                var hcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#5A6E78"), Shell.transform);
+                var hcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#34383F"), Shell.transform);
                 hcap.name = "office_room_cap";
-                hcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#5A6E78"), 0f, 0.48f);
+                hcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#34383F"), 0f, 0.48f);
                 MarkShellMetadata(hcap, "office_room_cap", edgeKey, roomId, mountedItem);
 
                 if (string.IsNullOrEmpty(mountedItem))
@@ -839,14 +755,14 @@ namespace SaaSGame.Office
 
             if (wallType == "office_std")
             {
-                var stdPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.085f), Hex("#DDD3C1"), Shell.transform);
+                var stdPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.085f), Hex("#F1F1EF"), Shell.transform);
                 stdPanel.name = "office_room_wall";
-                stdPanel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#DDD3C1"), 0f, 0.12f);
+                stdPanel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#F1F1EF"), 0f, 0.12f);
                 MarkShellMetadata(stdPanel, "office_room_wall", edgeKey, roomId, mountedItem);
 
-                var scap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#C49354"), Shell.transform);
+                var scap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), Shell.transform);
                 scap.name = "office_room_cap";
-                scap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#C49354"), 0f, 0.38f);
+                scap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#E3E6E8"), 0f, 0.38f);
                 MarkShellMetadata(scap, "office_room_cap", edgeKey, roomId, mountedItem);
 
                 if (string.IsNullOrEmpty(mountedItem))
@@ -865,7 +781,7 @@ namespace SaaSGame.Office
                 if (h > baseH + 0.12f)
                 {
                     var glassH = h - baseH - 0.06f;
-                    var gCol = new Color(0.84f, 0.91f, 0.93f, 0.34f);
+                    var gCol = new Color(0.82f, 0.90f, 0.93f, 0.18f);
                     var glass = Box(center + Vector3.up * (baseH + glassH * 0.5f), WallBoxSize(horiz, segLen, glassH, 0.036f), gCol, Shell.transform);
                     var gr = glass.GetComponent<MeshRenderer>();
                     gr.sharedMaterial = GetTransparentMaterial(gCol, 0f, 0.86f);
@@ -873,9 +789,9 @@ namespace SaaSGame.Office
                     MarkShellMetadata(glass, "", edgeKey, roomId, mountedItem);
                 }
 
-                var cap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#C49354"), Shell.transform);
+                var cap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), Shell.transform);
                 cap.name = "office_room_cap";
-                cap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#C49354"), 0f, 0.38f);
+                cap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#E3E6E8"), 0f, 0.38f);
                 MarkShellMetadata(cap, "office_room_cap", edgeKey, roomId, mountedItem);
 
                 if (string.IsNullOrEmpty(mountedItem))
@@ -888,9 +804,9 @@ namespace SaaSGame.Office
             panel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(c, 0f, 0.14f);
             MarkShellMetadata(panel, "room_wall", edgeKey, roomId, mountedItem);
 
-            var rcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.125f), Hex("#2EA4DC"), Shell.transform);
+            var rcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.125f), Hex("#5B8DC4"), Shell.transform);
             rcap.name = "room_wall_cap";
-            rcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#2EA4DC"), 0f, 0.42f);
+            rcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#5B8DC4"), 0f, 0.42f);
             MarkShellMetadata(rcap, "room_wall_cap", edgeKey, roomId, mountedItem);
 
             if (string.IsNullOrEmpty(mountedItem))
@@ -918,9 +834,9 @@ namespace SaaSGame.Office
             const float lintelH = 0.060f;
             var lintelTop = doorH + lintelH;
             var hasDt = !string.IsNullOrEmpty(dtId) && dspec != null && dspec.Count > 0;
-            var lintelC = hasDt ? Hex(dspec.GetString("color", kind == "office" ? "#C49354" : "#2EA4DC")) : capC;
-            var jambC = kind == "office" ? Hex("#7a583b") : Hex("#4c877f");
-            var slabC = hasDt ? Hex(dspec.GetString("color", "#8B6B4A")) : (kind == "office" ? Hex("#a67c52") : Hex("#467e81"));
+            var lintelC = Hex("#34383F");
+            var jambC = Hex("#34383F");
+            var slabC = hasDt ? Hex(dspec.GetString("color", "#8B6B4A")) : (kind == "office" ? Hex("#D2B184") : Hex("#8E98A3"));
             var isGlassDoor = dtId == "glass";
             if (isGlassDoor) slabC.a = 0.58f;
 
@@ -933,7 +849,7 @@ namespace SaaSGame.Office
             var jambR = Box(new Vector3(doorW * 0.5f - jambW * 0.5f, doorH * 0.5f, 0f), new Vector3(jambW, doorH, jambD), jambC, doorFrame.transform);
             foreach (var fp in new[] { lintel, jambL, jambR }) MarkShellMetadata(fp, "", edgeKey, roomId);
 
-            var sill = Box(new Vector3(0f, 0.012f, 0f), new Vector3(doorW - jambW * 2f, 0.020f, jambD + 0.025f), Hex("#d0ab74"), doorFrame.transform);
+            var sill = Box(new Vector3(0f, 0.012f, 0f), new Vector3(doorW - jambW * 2f, 0.020f, jambD + 0.025f), Hex("#C6CBD1"), doorFrame.transform);
             sill.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             MarkShellMetadata(sill, "", edgeKey, roomId);
 
@@ -981,7 +897,7 @@ namespace SaaSGame.Office
             plateM.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             MarkExcludePick(plateM);
 
-            var leverM = Box(new Vector3(leafW - 0.095f, leafCy + 0.010f, 0f), new Vector3(0.092f, 0.016f, 0.076f), Hex("#E0B878"), curLeaf.transform);
+            var leverM = Box(new Vector3(leafW - 0.095f, leafCy + 0.010f, 0f), new Vector3(0.092f, 0.016f, 0.076f), Hex("#B9BFC6"), curLeaf.transform);
             leverM.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             MarkExcludePick(leverM);
 
@@ -1002,7 +918,7 @@ namespace SaaSGame.Office
             var cs = CellSize();
 
             var floorCenter = GroundUnity(room.Position.X + room.Size.X * 0.5f, room.Position.Y + room.Size.Y * 0.5f);
-            var floorColor = kind == "server" ? Hex("#5E748A") : Hex("#D1C4B2");
+            var floorColor = kind == "server" ? Hex("#DCE1E6") : Hex("#DDC5A3");
             var slab = Box(floorCenter + Vector3.up * 0.010f, new Vector3(room.Size.X * cs - 0.14f, 0.020f, room.Size.Y * cs - 0.14f), floorColor, Shell.transform);
             slab.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             slab.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(floorColor, 0f, 0.12f);
@@ -1030,7 +946,7 @@ namespace SaaSGame.Office
 
             var wallT = kind == "office" ? 0.085f : 0.105f;
             var capT = kind == "office" ? 0.105f : 0.125f;
-            var capC = kind == "office" ? Hex("#C49354") : Hex("#2EA4DC");
+            var capC = kind == "office" ? Hex("#E3E6E8") : Hex("#5B8DC4");
             var bodyRole = kind == "office" ? "office_room_wall" : "room_wall";
             var capRole = kind == "office" ? "office_room_cap" : "room_wall_cap";
             var doorH = full ? 1.82f : 1.32f;
@@ -1082,7 +998,7 @@ namespace SaaSGame.Office
             {
                 var rid = frm.GetString("id", "");
                 var fkind = frm.GetString("kind", "server");
-                var floorColor = fkind == "server" ? Hex("#5E748A") : Hex("#D1C4B2");
+                var floorColor = fkind == "server" ? Hex("#DCE1E6") : Hex("#DDC5A3");
                 var role = fkind == "office" ? "office_room_floor" : "room_floor";
                 var cells = ExtractRoomCells(frm);
                 var cellSet = new HashSet<CoreV2Int>(cells);
@@ -1100,7 +1016,8 @@ namespace SaaSGame.Office
                     var fc = GroundUnity(c.X + 0.5f, c.Y + 0.5f);
                     var slab = Box(fc + Vector3.up * 0.010f, new Vector3(cs, 0.020f, cs), floorColor, Shell.transform);
                     slab.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                    slab.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(floorColor, 0f, 0.12f);
+                    slab.GetComponent<MeshFilter>().sharedMesh = FloorSheets.TileMesh(c.X, c.Y);
+                    slab.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(floorColor, 0f, 0.4f, FloorSheets.Texture(fkind == "server" ? "tech_tile" : "wood"));
                     MarkShellMetadata(slab, role, "", rid, "", true);
                 }
             }
@@ -1157,8 +1074,8 @@ namespace SaaSGame.Office
                 var dtId = hasDt ? FreeformWalls.DoorTypeFor(w) : "";
                 var dspec = hasDt ? FreeformWalls.DoorSpec(dtId) : null;
                 var bodyC = !string.IsNullOrEmpty(effWtype) ? psDoor.Body : color;
-                if (effWtype == "office_glass") bodyC = new Color(0.66f, 0.80f, 0.85f, 0.34f);
-                else if (effWtype == "office_half_glass") bodyC = Hex("#D5DCE0");
+                if (effWtype == "office_glass") bodyC = new Color(0.78f, 0.88f, 0.93f, 0.17f);
+                else if (effWtype == "office_half_glass") bodyC = Hex("#EDEFF0");
 
                 var curLeaf = DrawDoorAssembly(mid, horiz ? 0f : Mathf.PI * 0.5f, cs, wallH, doorH, leafH,
                     psDoor.T, psDoor.CapT, bodyC, psDoor.Cap, psDoor.Role, psDoor.CapRole, kind, dtId, dspec, edgeKey, roomId);
@@ -1197,7 +1114,7 @@ namespace SaaSGame.Office
             at.y = 1.32f;
             if (side.X == 0 && side.Y == 0) return;
             var toWall = new Vector3(side.X, 0f, side.Y);
-            at += toWall * (CellSize() * 0.5f - 0.055f);
+            at += toWall * (CellSize() * 0.5f - 0.044f);
             angle = Mathf.Atan2(-toWall.x, -toWall.z);
         }
 
@@ -1224,7 +1141,7 @@ namespace SaaSGame.Office
         }
 
         private bool CloudModel(string kind, int level)
-            => (kind == "rack" || kind == "ac") && (level > 0 || (Sim != null && Sim.Phase == 8 && Sim.Product));
+            => kind == "rack" || kind == "ac";
 
         private void DrawCloud(string kind, int level, Vector3 target, float angle, Transform parent, string ownerItemId = "")
         {
@@ -1263,7 +1180,7 @@ namespace SaaSGame.Office
             var cs = CellSize();
             if (kind == "chair")
             {
-                var off = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.up) * Vector3.back * (1.15f * cs + StudioHardware.ChairSetback);
+                var off = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.up) * Vector3.forward * (1.15f * cs + StudioHardware.ChairSetback);
                 return Equipment("chair", tier, at + off, angle + Mathf.PI, parent, ownerItemId);
             }
             at.y = 0.76f;
@@ -1501,7 +1418,8 @@ namespace SaaSGame.Office
 
                 if (kind == "coffee")
                 {
-                    Box(target + new Vector3(0f, 0.32f, 0f), new Vector3(0.39f, 0.64f, 0.40f), Hex("#293849"), root.transform);
+                    Box(target + new Vector3(0f, 0.305f, 0f), new Vector3(0.44f, 0.61f, 0.42f), Hex("#EEF0F1"), root.transform);
+                    Box(target + new Vector3(0f, 0.625f, 0f), new Vector3(0.47f, 0.03f, 0.45f), Hex("#D8B488"), root.transform);
                     target.y = 0.64f;
                 }
 
@@ -1551,7 +1469,8 @@ namespace SaaSGame.Office
                 }
                 else
                 {
-                    Equipment(kind, e.GetInt("tier", 0), target, angle, modelParent, id);
+                    var item = Equipment(kind, e.GetInt("tier", 0), target, angle, modelParent, id);
+                    if (kind == "floor_lamp" || kind == "wall_lamp") AreaLamp.Attach(item, kind == "wall_lamp");
                     if (kind == "desk")
                     {
                         var seatTier = StudioLayout.SeatTier(d, id);
@@ -1603,7 +1522,7 @@ namespace SaaSGame.Office
                         Vents.Add((id, strip, basePos));
                     }
 
-                    var lampOff = isWall ? new Vector3(0.09f, 0.31f, 0.06f) : new Vector3(0.24f, 0.74f, 0.145f);
+                    var lampOff = isWall ? new Vector3(0.24f, 0.29f, 0.112f) : new Vector3(0.18f, 0.74f, 0.145f);
                     var lamp = Box(target + rotQ * lampOff, new Vector3(0.046f, 0.028f, 0.030f), Hex("#75dad7"), modelParent);
                     lamp.name = "AcStatusLamp";
                     lamp.transform.localRotation = rotQ;
@@ -2543,7 +2462,7 @@ namespace SaaSGame.Office
                 var railC = (!valid || isRemove) ? Hex("#ff816d")
                     : isWin ? Hex("#9AD6EA")
                     : isDoor ? Hex("#ffe3a8")
-                    : isOffice ? Hex("#C49354") : Hex("#2EA4DC");
+                    : isOffice ? Hex("#E3E6E8") : Hex("#5B8DC4");
                 var rail = Box(mid + Vector3.up * (hPrev - 0.015f), WallBoxSize(horiz, segLen, 0.055f, capTPrev), railC, Overlay.transform);
                 var rmr = rail.GetComponent<MeshRenderer>();
                 rmr.sharedMaterial = GetOpaqueMaterial(railC, 0f, 0.35f);

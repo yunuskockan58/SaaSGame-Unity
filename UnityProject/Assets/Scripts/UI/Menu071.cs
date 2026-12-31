@@ -80,6 +80,7 @@ namespace SaaSGame.UI
             var camGo = new GameObject("StageCamera");
             camGo.transform.SetParent(transform, false);
             StageCam = camGo.AddComponent<Camera>();
+            RenderLook.Grade(StageCam);
             StageCam.orthographic = true;
             StageCam.orthographicSize = 3.05f;
             StageCam.backgroundColor = MenuStyle071.Hex("#b7cbca");
@@ -1069,7 +1070,7 @@ namespace SaaSGame.UI
                 lightGo.transform.localEulerAngles = new Vector3(46f, -36f, 0f);
                 var light = lightGo.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.intensity = 1.6f;
+                light.intensity = 1.1f;
 
                 rt = RenderTexture.GetTemporary(width, height, 16, RenderTextureFormat.ARGB32);
                 cam.targetTexture = rt;

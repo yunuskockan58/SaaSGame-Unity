@@ -58,7 +58,7 @@ namespace SaaSGame.Office
 
         public static bool Imported(string kind)
         {
-            return kind == "chair" || kind == "plant" || kind == "floor_lamp" || kind == "wall_lamp" || kind == "desk" || kind == "pc"
+            return kind == "chair" || kind == "plant" || kind == "coffee" || kind == "floor_lamp" || kind == "wall_lamp" || kind == "desk" || kind == "pc"
                 || Mounts.ContainsKey(kind) || StudioNavigation.SocialKind(kind);
         }
 
@@ -89,28 +89,15 @@ namespace SaaSGame.Office
         public static Material ProceduralMaterial()
         {
             if (_proceduralMat != null) return _proceduralMat;
-            var shader = Shader.Find("Particles/Standard Surface");
-            if (shader != null)
+            // The particle shader is the lit shader that reads vertex colours.
+            _proceduralMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Lit"))
             {
-                var mat = new Material(shader)
-                {
-                    name = "StudioHardwareProcedural",
-                    color = Color.white,
-                    hideFlags = HideFlags.HideAndDontSave,
-                };
-                if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 0f);
-                if (mat.HasProperty("_ColorMode")) mat.SetFloat("_ColorMode", 0f);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.12f);
-                if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.47f);
-                _proceduralMat = mat;
-            }
-            else
-            {
-                var mat = NodeHelpers.CreateStandardMaterial(Slate, 0.12f, 0.47f);
-                mat.name = "StudioHardwareProcedural";
-                mat.hideFlags = HideFlags.HideAndDontSave;
-                _proceduralMat = mat;
-            }
+                name = "StudioHardwareProcedural",
+                color = Color.white,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            _proceduralMat.SetFloat("_Metallic", 0.12f);
+            _proceduralMat.SetFloat("_Smoothness", 0.47f);
             return _proceduralMat;
         }
 
@@ -372,7 +359,7 @@ namespace SaaSGame.Office
             var light = lightGo.GetComponent<Light>();
             light.type = LightType.Directional;
             light.color = Color.white;
-            light.intensity = 1.15f;
+            light.intensity = 0.85f;
 
             var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
             var prevActive = RenderTexture.active;
@@ -459,7 +446,7 @@ namespace SaaSGame.Office
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     RenderSettings.ambientMode = AmbientMode.Flat;
-                    RenderSettings.ambientLight = new Color(0.82f, 0.89f, 0.93f, 1f);
+                    RenderSettings.ambientLight = new Color(0.62f, 0.65f, 0.69f, 1f);
                     cam.targetTexture = rt;
                     RenderTexture.active = rt;
                     cam.Render();
@@ -542,6 +529,8 @@ namespace SaaSGame.Office
             };
             mesh.SetVertices(_verts);
             mesh.SetNormals(_norms);
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
+                for (var i = 0; i < _colors.Count; i++) _colors[i] = _colors[i].linear;
             mesh.SetColors(_colors);
             mesh.SetTriangles(_tris, 0);
             mesh.RecalculateBounds();

@@ -224,20 +224,20 @@ namespace SaaSGame.Tests.EditMode
         }
 
         [Test]
-        public void NodeHelpers_SetStandardTransparency_And_SetGltfTint_WorkInBuiltInRP()
+        public void NodeHelpers_SetStandardTransparency_And_SetGltfTint_WorkInUrp()
         {
             var nodeHelpersType = GameType("SaaSGame.Adapters.NodeHelpers");
             var stdMat = CallStatic(nodeHelpersType, "CreateStandardMaterial", Color.white, 0f, 0.5f) as Material;
-            var tintShader = Shader.Find("glTF/PbrMetallicRoughness") ?? Shader.Find("Standard");
+            var tintShader = Shader.Find("Shader Graphs/glTF-pbrMetallicRoughness");
             var tintMat = new Material(tintShader) { name = "jacket_tint_test" };
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
                 var targetCol = new Color(0.2f, 0.6f, 0.8f, 0.35f);
                 CallStatic(nodeHelpersType, "SetStandardTransparency", stdMat, targetCol);
-                Assert.AreEqual(3f, stdMat.GetFloat("_Mode"), 0.001f);
-                Assert.AreEqual(0, stdMat.GetInt("_ZWrite"));
-                Assert.IsTrue(stdMat.IsKeywordEnabled("_ALPHABLEND_ON"));
+                Assert.AreEqual(1f, stdMat.GetFloat("_Surface"), 0.001f);
+                Assert.AreEqual(0f, stdMat.GetFloat("_ZWrite"), 0.001f);
+                Assert.IsTrue(stdMat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"));
                 Assert.AreEqual((int)RenderQueue.Transparent, stdMat.renderQueue);
                 Assert.AreEqual(targetCol.a, stdMat.color.a, 0.001f);
 

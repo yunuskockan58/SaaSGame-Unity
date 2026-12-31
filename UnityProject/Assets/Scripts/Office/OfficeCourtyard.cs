@@ -229,7 +229,7 @@ namespace SaaSGame.Office
 
         private void BuildNeighborhoodTerrainAndRoads()
         {
-            var grassMat = EnvironmentAssets.PbrMaterial("grass_meadow", 6.5f, Color.white, true, 0.94f, 0.65f);
+            var grassMat = EnvironmentAssets.PbrMaterial("grass_meadow", 6.5f, Color.white, true, 0.94f, 0.20f);
             var paverMat = EnvironmentAssets.PbrMaterial("paver_courtyard", 2.0f, Color.white, true, 0.90f, 0.72f);
             var asphaltMat = EnvironmentAssets.PbrMaterial("asphalt", 3.8f, Color.white, true, 0.90f, 0.68f);
             var sidewalkMat = EnvironmentAssets.PbrMaterial("sidewalk_stone", 2.2f, Hex("#ebe6dc"), true, 0.90f, 0.62f);
@@ -612,7 +612,7 @@ namespace SaaSGame.Office
                 }
             }
 
-            RenderSettings.ambientLight = Hex("#cedcd9") * 0.48f;
+            RenderLook.SetAmbient(Hex("#e6eaee") * 0.78f);
             SetTime(720f);
             SetView(false, new Vector3(20.6f, 21.2f, 20.6f), new Vector3(0.45f, 0.20f, 2.75f));
         }
@@ -691,10 +691,11 @@ namespace SaaSGame.Office
                 : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 8.5f, hour));
             var dusk = Mathf.Clamp01((1f - sun) * 0.65f + night * 0.75f);
 
-            var bg = Color.Lerp(Color.Lerp(Hex("#b4a697"), Hex("#bccfcf"), sun), Hex("#28394e"), night);
+            var bg = Color.Lerp(Color.Lerp(Hex("#b4a697"), Hex("#c9d3da"), sun), Hex("#28394e"), night);
             if (Camera.main != null) Camera.main.backgroundColor = bg;
-            var amb = Color.Lerp(Color.Lerp(Hex("#b0b7c0"), Hex("#c0d4d3"), sun), Hex("#8095ba"), night) * _styleAmbientTint;
-            RenderSettings.ambientLight = amb * Mathf.Lerp(0.42f + 0.06f * sun, 0.30f, night) * _styleAmbientEnergy;
+            var amb = Color.Lerp(Color.Lerp(Hex("#dadde2"), Hex("#e6eaee"), sun), Hex("#8fa2c6"), night) * _styleAmbientTint;
+            RenderLook.SetAmbient(amb * Mathf.Lerp(0.83f + 0.05f * sun, 0.50f, night) * _styleAmbientEnergy);
+            AreaLamp.SetDusk(Mathf.Max(night, 0.6f * (1f - sun)));
 
             if (Practical != null)
             {

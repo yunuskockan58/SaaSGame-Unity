@@ -10,7 +10,7 @@
 			"prestige": 0,
 			"name_tr": "Standart Ahşap Kapı",
 			"name_en": "Wood Door",
-			"color": "#8B6B4A"
+			"color": "#CDAA7C"
 		},
 		"glass": {
 			"cost": 45,
@@ -19,7 +19,7 @@
 			"prestige": 1,
 			"name_tr": "Cam Ofis Kapısı",
 			"name_en": "Glass Door",
-			"color": "#88B9CA"
+			"color": "#C4DCE8"
 		},
 		"tech_steel": {
 			"cost": 60,
@@ -28,7 +28,7 @@
 			"prestige": 0,
 			"name_tr": "Yalıtımlı Çelik Kapı",
 			"name_en": "Insulated Steel Door",
-			"color": "#4E6272"
+			"color": "#7F8994"
 		}
 	},
 	"types": {

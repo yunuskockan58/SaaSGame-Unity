@@ -91,6 +91,7 @@ namespace SaaSGame.UI
                 var go = new GameObject("OpsCamera");
                 go.transform.SetParent(transform, false);
                 OpsCam = go.AddComponent<Camera>();
+                RenderLook.Grade(OpsCam);
                 OpsCam.backgroundColor = MenuStyle071.Hex("#b7cbca");
                 OpsCam.clearFlags = CameraClearFlags.SolidColor;
             }

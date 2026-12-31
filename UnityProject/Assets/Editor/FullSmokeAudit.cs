@@ -178,15 +178,15 @@ public static class FullSmokeAudit
                 Check(unhand71 != null && unhand71.GetBaseDefinition().DeclaringType == typeof(Main), "Menu071.OnUnhandledKeyInput overrides Main.OnUnhandledKeyInput");
             });
 
-            SafeStep("NodeHelpers.SetStandardTransparency configures Built-in RP Standard _Mode == 3", () =>
+            SafeStep("NodeHelpers.SetStandardTransparency configures a transparent URP material", () =>
             {
                 var mat = NodeHelpers.CreateStandardMaterial(Color.white);
                 try
                 {
                     NodeHelpers.SetStandardTransparency(mat, new Color(0.2f, 0.6f, 0.8f, 0.45f));
-                    Check(Mathf.Approximately(mat.GetFloat("_Mode"), 3f), "SetStandardTransparency sets _Mode == 3");
+                    Check(NodeHelpers.IsTransparent(mat), "SetStandardTransparency makes the material transparent");
                     Check(mat.renderQueue == (int)RenderQueue.Transparent, "SetStandardTransparency sets Transparent renderQueue", $"queue={mat.renderQueue}");
-                    Check(mat.IsKeywordEnabled("_ALPHABLEND_ON"), "SetStandardTransparency enables _ALPHABLEND_ON");
+                    Check(mat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), "SetStandardTransparency enables _SURFACE_TYPE_TRANSPARENT");
                 }
                 finally
                 {
@@ -256,8 +256,8 @@ public static class FullSmokeAudit
             Check(menu.PovCamera != null && !menu.PovCamera.enabled, "PovCamera disabled in iso play");
             Check(menu.StudioSet != null && menu.StudioSet.gameObject.activeSelf, "StudioSet active in play");
 
-            // Check courtyard pond water Built-in RP Standard transparency (_Mode == 3)
-            SafeStep("Courtyard pond water has Standard _Mode == 3 transparency", () =>
+            // Check courtyard pond water URP transparency
+            SafeStep("Courtyard pond water has URP transparency", () =>
             {
                 Check(menu.Courtyard != null, "Courtyard exists");
                 int transparentWaterMats = 0;
@@ -266,15 +266,14 @@ public static class FullSmokeAudit
                     foreach (var r in menu.Courtyard.GetComponentsInChildren<Renderer>(true))
                     {
                         var mat = r != null ? r.sharedMaterial : null;
-                        if (mat != null && mat.shader != null && mat.shader.name == "Standard"
-                            && mat.HasProperty("_Mode") && Mathf.Approximately(mat.GetFloat("_Mode"), 3f)
+                        if (NodeHelpers.IsTransparent(mat)
                             && mat.color.a < 0.95f)
                         {
                             transparentWaterMats++;
                         }
                     }
                 }
-                Check(transparentWaterMats > 0, "Courtyard has Built-in Standard transparent pond/water material (_Mode == 3)", $"count={transparentWaterMats}");
+                Check(transparentWaterMats > 0, "Courtyard has URP transparent pond/water material", $"count={transparentWaterMats}");
             });
 
             // 7. Advance simulation clock via OnTick
@@ -376,7 +375,7 @@ public static class FullSmokeAudit
                     menu.Quick.Close(menu);
                 }
 
-                // Heatmap transparency (_Mode == 3)
+                // Heatmap transparency
                 menu.ToggleHeatmap();
                 menu.StudioSet.SyncHeatmap(menu.Data(), true);
                 int heatmapTransparent = 0;
@@ -385,11 +384,11 @@ public static class FullSmokeAudit
                     foreach (var r in menu.StudioSet.HeatmapNode.GetComponentsInChildren<Renderer>(true))
                     {
                         var mat = r != null ? r.sharedMaterial : null;
-                        if (mat != null && mat.HasProperty("_Mode") && Mathf.Approximately(mat.GetFloat("_Mode"), 3f))
+                        if (NodeHelpers.IsTransparent(mat))
                             heatmapTransparent++;
                     }
                 }
-                Check(heatmapTransparent > 0, "Heatmap overlay uses Built-in Standard transparency (_Mode == 3)", $"count={heatmapTransparent}");
+                Check(heatmapTransparent > 0, "Heatmap overlay uses URP transparency", $"count={heatmapTransparent}");
                 menu.ToggleHeatmap();
             });
 
@@ -470,11 +469,11 @@ public static class FullSmokeAudit
                     foreach (var r in menu.StudioSet.Shell.GetComponentsInChildren<Renderer>(true))
                     {
                         var mat = r != null ? r.sharedMaterial : null;
-                        if (mat != null && mat.HasProperty("_Mode") && Mathf.Approximately(mat.GetFloat("_Mode"), 3f) && mat.color.a < 0.95f)
+                        if (NodeHelpers.IsTransparent(mat) && mat.color.a < 0.95f)
                             glassShellCount++;
                     }
                 }
-                Check(glassShellCount > 0, "Glass walls/windows in StudioSet.Shell use Built-in Standard transparency (_Mode == 3)", $"count={glassShellCount}");
+                Check(glassShellCount > 0, "Glass walls/windows in StudioSet.Shell use URP transparency", $"count={glassShellCount}");
 
                 var cashBeforeFloor = menu.Sim.Cash;
                 menu.Candidate = new Dictionary<string, object>
@@ -553,6 +552,7 @@ public static class FullSmokeAudit
         finally
         {
             Application.logMessageReceived -= OnLog;
+            EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
 
             if (_logs.Count > 0)
             {

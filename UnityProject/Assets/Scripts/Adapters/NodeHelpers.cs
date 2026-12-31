@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace SaaSGame.Adapters
 {
-    /// <summary>Helper wrappers for creating Unity GameObjects, Built-in RP materials, primitives, and safe cleanup.</summary>
+    /// <summary>Helper wrappers for creating Unity GameObjects, URP materials, primitives, and safe cleanup.</summary>
     public static class NodeHelpers
     {
         private static readonly int BaseColorFactorId = Shader.PropertyToID("baseColorFactor");
@@ -24,7 +24,7 @@ namespace SaaSGame.Adapters
 
         public static Material CreateStandardMaterial(Color albedo, float metallic = 0f, float smoothness = 0.5f)
         {
-            var shader = Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
             var mat = new Material(shader) { color = albedo };
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
@@ -55,17 +55,25 @@ namespace SaaSGame.Adapters
         public static void SetStandardTransparency(Material mat, Color color)
         {
             if (mat == null) return;
-            if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 3f);
-            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
             mat.DisableKeyword("_ALPHATEST_ON");
-            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.renderQueue = (int)RenderQueue.Transparent;
             mat.color = color;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        }
+
+        public static bool IsTransparent(Material mat)
+        {
+            return mat != null && mat.HasProperty("_Surface") && mat.GetFloat("_Surface") > 0.5f && mat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT");
         }
 
         public static void SetGltfTint(Renderer renderer, Color color, string materialNamePrefix = null)

@@ -75,7 +75,8 @@ def screen(x0,x1,y0,y1,zf,m,seg=1,span=None):
         vs+=[(x,y0,zf(x)),(x,y1,zf(x))]; uv+=[(u,0),(u,1)]
     for i in range(seg): k=2*i; fs.append((k,k+1,k+3,k+2))
     return poly(vs,fs,m,uv)
-def save(name):
+def save(name,k=1,turn=False):
+    """turn: front ends up at -z, the side the game treats as the front of placed items."""
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]; bpy.ops.object.convert(target='MESH')
@@ -84,6 +85,7 @@ def save(name):
         if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
         else: o.data.uv_layers[0].name='UVMap'
     bpy.ops.object.join(); o=bpy.context.object; o.name=name; o.data.name=name
+    if turn or k!=1: o.data.transform(Matrix.Rotation(math.pi if turn else 0,4,'Z')@Matrix.Scale(k,4))
     bpy.ops.object.shade_auto_smooth(angle=math.radians(35)); bpy.ops.object.convert(target='MESH')
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,name+'.glb'),use_selection=True,export_format='GLB',export_yup=True,export_apply=True,export_animations=False)
     tri=sum(len(p.vertices)-2 for p in o.data.polygons); xs=[v.co for v in o.data.vertices]
@@ -152,7 +154,7 @@ def arm(xs,y,z):
     for x in xs: tube([(0,y,z+.075),(x*.5,y,z+.085),(x,y,z+.045)],.011,'Graphite')
 arm((-.235,.235),.285,.09)
 # viewer's left (+x) shows code, right (-x) the second code view: both share ScreenFace
-monitor(.236,.300,.455,.275,.095,'ScreenFace',.007,-9); monitor(-.236,.300,.455,.275,.095,'ScreenFace',.007,9)
+monitor(.236,.300,.455,.275,.095,'ScreenFace',.007,11); monitor(-.236,.300,.455,.275,.095,'ScreenFace',.007,-11)
 box((-.475,.12,.06),(.115,.24,.26),'Matte black',.012)
 for i in range(6): box((-.475,.19-i*.022,-.0715),(.080,.008,.004),'Vent dark',.001)
 box((-.475,.035,-.0715),(.010,.010,.004),'Status blue',.001)
@@ -304,7 +306,7 @@ def coffee():
     cyl((0,.315,.075),.032,.04,'Aluminium'); tube([(0,.305,.075),(0,.300,.19)],.010,'Graphite'); box((0,.064,.09),(.22,.010,.15),'Aluminium',.003)
     cyl((0,.115,.075),.036,.085,'Ceramic',v=24,bev=.004,r2=.042); cyl((0,.156,.075),.036,.003,'Coffee',v=24,bev=0); tube([(.040,.140,.075),(.064,.130,.075),(.060,.095,.075),(.037,.090,.075)],.006,'Ceramic',6)
     for i in range(3): cyl((-.08+i*.08,.478,-.08),.034,.06,'Ceramic',v=20,r2=.038)
-    save('coffee')
+    save('coffee',.76,True)
 coffee()
 
 # ---------- remaining equipment ----------
@@ -329,7 +331,7 @@ def snack():
     for x,z,c in((-.04,.0,'Leaf light'),(.045,.02,'Lamp glow'),(.0,.07,'Leaf')):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=14,ring_count=8,radius=.038); s=bpy.context.object; s.matrix_world=Matrix.Translation(G((x,.915,z))); finish(s,'Leaf light' if c=='Lamp glow' else c)
     box((-.18,1.375,-.12),(.10,.055,.12),'Calm blue',.006); box((.02,1.373,-.12),(.13,.050,.12),'Paper',.006); box((.18,1.373,-.12),(.09,.050,.12),'Light grey',.006)
-    save('snack')
+    save('snack',1,True)
 snack()
 def board():
     for x in(-.50,.50): box((x,.86,0),(.03,1.62,.03),'Graphite',.005); box((x,.05,0),(.035,.035,.36),'Graphite',.008); [cyl((x,.02,z),.02,.03,'Rubber','x',14) for z in(-.15,.15)]
@@ -341,7 +343,7 @@ def board():
         for k in range(n): box((-.36+i*.24+(.02 if k%2 else -.02),1.47-k*.15,.0165),(.13,.095,.004),('Calm blue','Leaf light','Light grey','Light oak')[(i+k)%4],.001)
     box((0,.665,.04),(.50,.014,.06),'Aluminium',.004)
     for i in range(3): cyl((-.10+i*.09,.68,.045),.008,.07,('Calm blue','Graphite','Leaf')[i],'x',10)
-    save('project_board')
+    save('project_board',1,True)
 board()
 def kiosk():
     slab(rrect(.62,.42,.04),0,.03,'Graphite',.006); box((0,.50,-.05),(.09,.95,.05),'Graphite',.010); box((0,1.22,0),(.92,.56,.030),'Matte black',.010)
@@ -350,7 +352,7 @@ def kiosk():
     for i in range(4): box((.20,1.40-i*.085,z),(.36-(i%2)*.07,.030,.002),('Status blue','Light grey','Leaf light','Light grey')[i],0)
     for i in range(3): box((-.36+i*.13,1.42,z),(.10,.045,.002),('Light grey','Leaf light','Light grey')[i],0)
     box((0,.80,.10),(.60,.025,.26),'Light oak',.006); box((0,.822,.12),(.32,.012,.11),'Aluminium',.004); box((0,.829,.115),(.29,.004,.075),'Graphite',.001)
-    save('ops_kiosk')
+    save('ops_kiosk',1,True)
 kiosk()
 
 # ---------- area lamps (replace desk lamp and headset) ----------

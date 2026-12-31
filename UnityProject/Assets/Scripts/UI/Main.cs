@@ -177,15 +177,15 @@ namespace SaaSGame.UI
             var light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = tint;
-            light.intensity = intensity;
+            light.intensity = intensity * 0.3f; // values were tuned for the old, softer falloff
             light.range = 6f;
             return light;
         }
 
         public void MakeRoom()
         {
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = MenuStyle071.Hex("#cedcd9") * 0.65f;
+            RenderLook.Setup(transform);
+            RenderLook.SetAmbient(MenuStyle071.Hex("#e6eaee") * 0.78f);
 
             var dirGo = new GameObject("NightLight");
             dirGo.transform.SetParent(transform, false);
@@ -193,8 +193,9 @@ namespace SaaSGame.UI
             NightLight = dirGo.AddComponent<Light>();
             NightLight.type = LightType.Directional;
             NightLight.color = MenuStyle071.Hex("#fff6e8");
-            NightLight.intensity = 1.05f;
+            NightLight.intensity = 1.15f;
             NightLight.shadows = LightShadows.Soft;
+            NightLight.shadowStrength = 0.82f;
 
             Color[] woodPalette =
             {
@@ -332,6 +333,7 @@ namespace SaaSGame.UI
             var isoGo = new GameObject("IsoCamera");
             isoGo.transform.SetParent(transform, false);
             IsoCamera = isoGo.AddComponent<Camera>();
+            RenderLook.Grade(IsoCamera);
             IsoCamera.orthographic = true;
             IsoCamera.orthographicSize = 5.0f;
             IsoCamera.backgroundColor = MenuStyle071.Hex("#b7cbca");
@@ -344,6 +346,7 @@ namespace SaaSGame.UI
             var povGo = new GameObject("PovCamera");
             povGo.transform.SetParent(transform, false);
             PovCamera = povGo.AddComponent<Camera>();
+            RenderLook.Grade(PovCamera);
             PovCamera.orthographic = false;
             PovCamera.fieldOfView = DisplayPrefs.Fov;
             PovCamera.transform.localPosition = new Vector3(-0.78f, 1.57f, 1.76f);
@@ -481,7 +484,7 @@ namespace SaaSGame.UI
                     : DisplayText.L("V • İzometrik görünüm / birinci şahıs");
 
             if (NightLight != null)
-                NightLight.intensity = Evening && Sim.Phase == 3 ? 0.34f : 0.75f;
+                NightLight.intensity = Evening && Sim.Phase == 3 ? 0.40f : 1.10f;
             if (ServerMat != null)
                 ServerMat.SetColor("_EmissionColor", Sim.Phase == 3 ? MenuStyle071.Hex("#ffc473") : MenuStyle071.Hex("#7dedd3"));
 
@@ -1284,10 +1287,13 @@ namespace SaaSGame.UI
         }
 
         public bool AddAsset(string id, Vector3 target, float height, float angle = 0f, Transform parent = null)
+            => PlaceAsset(id, target, height, angle, parent != null ? parent : GearScene);
+
+        /// <summary>Puts an equipment model on the target point, centred and scaled to the given height.</summary>
+        public static bool PlaceAsset(string id, Vector3 target, float height, float angle, Transform host)
         {
             var prefab = Resources.Load<GameObject>($"ekipman/{id}");
             if (prefab == null) return false;
-            var host = parent != null ? parent : GearScene;
             if (host == null) return false;
             var item = Instantiate(prefab, host, false);
             item.transform.localPosition = Vector3.zero;
@@ -1354,7 +1360,7 @@ namespace SaaSGame.UI
             if (legacy)
             {
                 AddAsset("pc_0", new Vector3(-2.55f, 0.88f, -1.18f), 0.37f);
-                AddAsset("coffee", new Vector3(0.86f, 0.76f, -2.15f), 0.34f);
+                AddAsset("coffee", new Vector3(0.86f, 0.76f, -2.15f), 0.34f, Mathf.PI);
             }
             foreach (var node in RackGeometry)
                 if (node != null) node.SetActive(!hasRack);
