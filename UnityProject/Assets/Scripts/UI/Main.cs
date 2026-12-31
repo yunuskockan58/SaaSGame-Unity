@@ -80,7 +80,12 @@ namespace SaaSGame.UI
         private void Update()
         {
             OnTick(Time.deltaTime);
+            OnInput();
             OnUnhandledKeyInput();
+        }
+
+        public virtual void OnInput()
+        {
         }
 
         public virtual void OnReady()

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using SaaSGame.Core;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
@@ -422,6 +423,14 @@ namespace SaaSGame.Office
             if (dirty) Apply(iso);
         }
 
+        public void ZoomStepBy(Camera iso, float delta, Dictionary<string, object> layout = null)
+        {
+            if (iso == null) return;
+            ApplyZoom(iso, delta, layout, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            CurrentSize = TargetSize;
+            Apply(iso);
+        }
+
         public bool Handle(Camera iso, Dictionary<string, object> layout = null)
         {
             if (iso == null || !iso.enabled)
@@ -433,6 +442,7 @@ namespace SaaSGame.Office
             }
 
             var handled = false;
+            var overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (Input.GetKeyDown(KeyCode.Q)) { RotateView(iso, KeyRotTap); handled = true; }
             if (Input.GetKeyDown(KeyCode.E)) { RotateView(iso, -KeyRotTap); handled = true; }
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.C)) { ResetHome(iso, false); handled = true; }
@@ -443,15 +453,14 @@ namespace SaaSGame.Office
             var mouseDelta = mousePos - _lastMousePos;
             _lastMousePos = mousePos;
 
-            if (Input.GetMouseButtonDown(2)) { Dragging = true; handled = true; }
+            if (!overUi && Input.GetMouseButtonDown(2)) { Dragging = true; handled = true; }
             if (Input.GetMouseButtonUp(2)) { Dragging = false; handled = true; }
 
             if (Input.GetMouseButtonDown(1))
             {
-                RightDown = true;
+                RightDown = !overUi;
                 RightDragged = false;
                 RightStart = mousePos;
-                handled = true;
             }
             if (Input.GetMouseButtonUp(1))
             {
@@ -461,11 +470,17 @@ namespace SaaSGame.Office
                 if (wasDragged) handled = true;
             }
 
-            var scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.001f)
+            if (!overUi)
             {
-                ApplyZoom(iso, scroll > 0f ? -Mathf.Abs(scroll) : Mathf.Abs(scroll), layout, mousePos);
-                handled = true;
+                var scroll = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(scroll) <= 0.0001f)
+                    scroll = Input.GetAxis("Mouse ScrollWheel") * 10f;
+                if (Mathf.Abs(scroll) > 0.0001f)
+                {
+                    var dir = -Mathf.Clamp(scroll * 1.5f, -3f, 3f);
+                    ApplyZoom(iso, dir, layout, mousePos);
+                    handled = true;
+                }
             }
 
             if (Dragging && mouseDelta.sqrMagnitude > 0.001f)

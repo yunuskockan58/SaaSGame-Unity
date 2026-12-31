@@ -161,7 +161,86 @@ public static class FullSmokeAudit
                 menu.Refresh();
             });
 
-            // 13. Pause & Settings & Slots & Return to Title
+            // 13. Real Movement, Zoom, POV Move, and Build Placement tests on empty_lot
+            SafeStep("EmptyLot movement, zoom, POV & build", () =>
+            {
+                menu.Nav("title");
+                menu.BeginOffice(profile, "garage", true);
+
+                // Verify founder spawns inside walkable EmptyLotSpace
+                var startPos = menu.Person.transform.position;
+                var walkTarget = startPos + new Vector3(2.4f, 0f, 1.8f);
+                var walked = menu.WalkToPoint(walkTarget, true);
+                Check(walked && menu.Route.Count > 0, "EmptyLot WalkToPoint produces route", $"route={menu.Route.Count}");
+                for (int i = 0; i < 45; i++) menu.OnTick(0.1f);
+                var movedDist = Vector3.Distance(startPos, menu.Person.transform.position);
+                Check(movedDist > 0.5f, "EmptyLot founder actually moved > 0.5m", $"dist={movedDist:F2}m from={startPos} to={menu.Person.transform.position}");
+
+                // Trackpad/Wheel Zoom in & out
+                var z0 = menu.IsoCamera.orthographicSize;
+                menu.Orbit.ZoomStepBy(menu.IsoCamera, -2f, menu.Data());
+                var zIn = menu.IsoCamera.orthographicSize;
+                menu.Orbit.ZoomStepBy(menu.IsoCamera, 4f, menu.Data());
+                var zOut = menu.IsoCamera.orthographicSize;
+                Check(zIn < z0 && zOut > zIn, "OfficeCamera zoom in & zoom out work", $"z0={z0:F2} zIn={zIn:F2} zOut={zOut:F2}");
+
+                // POV camera movement
+                menu.ToggleStudioCam();
+                var povStart = menu.PovCamera.transform.position;
+                menu.MoveView(povStart + new Vector3(1.2f, 0f, 0f));
+                var povMoved = Vector3.Distance(povStart, menu.PovCamera.transform.position);
+                Check(povMoved > 0.2f, "POV MoveView actually moves camera", $"dist={povMoved:F2}m");
+                menu.ToggleStudioCam();
+
+                // Build Mode: lay floor_paint and place station on empty_lot
+                menu.Building = true;
+                menu.Sim.Office["speed"] = 1;
+                var cashBefore = menu.Sim.Cash;
+                var floorCell = StudioLayout.Cell(new System.Numerics.Vector3(menu.Person.transform.position.x + 3.0f, 0f, menu.Person.transform.position.z + 3.0f));
+                menu.Candidate = new Dictionary<string, object>
+                {
+                    ["op"] = "set_floors",
+                    ["floor"] = menu.FloorType,
+                    ["cells"] = new List<object>
+                    {
+                        new List<object> { floorCell.X, floorCell.Y },
+                        new List<object> { floorCell.X + 1, floorCell.Y },
+                    },
+                };
+                menu.Pinned = true;
+                menu.ConfirmLayout();
+                Check(menu.Sim.Cash < cashBefore, "Build set_floors spent cash", $"before={cashBefore} after={menu.Sim.Cash}");
+
+                var cashBeforeDesk = menu.Sim.Cash;
+                menu.Candidate = new Dictionary<string, object>
+                {
+                    ["op"] = "put",
+                    ["kind"] = "desk",
+                    ["pos"] = new List<object> { floorCell.X, floorCell.Y },
+                    ["rot"] = 0,
+                    ["pc_tier"] = 0,
+                };
+                menu.Pinned = true;
+                menu.ConfirmLayout();
+                var placedItems = menu.Data().GetDict("items").Count;
+                Check(placedItems >= 1 && menu.Sim.Cash < cashBeforeDesk, "Build put station placed item & spent cash", $"items={placedItems} cashBefore={cashBeforeDesk} cashAfter={menu.Sim.Cash}");
+                menu.Building = false;
+            });
+
+            // 13b. Real Movement test on garage
+            SafeStep("Garage WalkToPoint moves founder", () =>
+            {
+                menu.Nav("title");
+                menu.BeginOffice(profile, "garage", false);
+                var gStart = menu.Person.transform.position;
+                var gWalked = menu.WalkToPoint(gStart + new Vector3(1.5f, 0f, 1.5f), true);
+                Check(gWalked && menu.Route.Count > 0, "Garage WalkToPoint produces route", $"route={menu.Route.Count}");
+                for (int i = 0; i < 40; i++) menu.OnTick(0.1f);
+                var gDist = Vector3.Distance(gStart, menu.Person.transform.position);
+                Check(gDist > 0.5f, "Garage founder actually moved > 0.5m", $"dist={gDist:F2}m from={gStart} to={menu.Person.transform.position}");
+            });
+
+            // 14. Pause & Settings & Slots & Return to Title
             SafeStep("Nav('pause')", () => menu.Nav("pause"));
             Check(menu.Stage == "pause", "Stage == pause");
             SafeStep("Nav('settings')", () => menu.Nav("settings"));

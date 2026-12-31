@@ -262,7 +262,23 @@ namespace SaaSGame.UI
         public override void OnUnhandledKeyInput()
         {
             if (Stage != "play") return;
-            base.OnUnhandledKeyInput();
+            if (Input.GetKeyDown(KeyCode.Escape) && Screen.fullScreen)
+            {
+                SetDisplayChoice(1);
+                return;
+            }
+            if (!Working)
+            {
+                if (Input.GetKeyDown(KeyCode.F5))
+                {
+                    SaveInfo = ChapterSave.SaveFrom(Sim.State) ? "Vardiya kaydedildi." : DisplayText.L("Kayıt yazılamadı; önceki kayıt korundu.");
+                    Refresh();
+                }
+                else if (Input.GetKeyDown(KeyCode.F9))
+                {
+                    LoadChapter();
+                }
+            }
         }
 
         public override void OnTick(float delta)

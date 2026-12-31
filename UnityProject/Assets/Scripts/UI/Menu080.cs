@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using SaaSGame.Adapters;
@@ -287,7 +288,7 @@ namespace SaaSGame.UI
                 {
                     if (emptyLot && scenarioId == "garage")
                     {
-                        var r = StudioLayout.Bounds();
+                        var r = StudioLayout.EMPTY_LOT_RECT;
                         var c = StudioLayout.Ground(new System.Numerics.Vector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
                         Person.transform.position = new Vector3(c.X, 0f, c.Z);
                     }
@@ -478,9 +479,9 @@ namespace SaaSGame.UI
             }
             if (d.GetBool("empty_lot", false))
             {
-                var r = StudioLayout.Bounds();
+                var r = StudioLayout.EMPTY_LOT_RECT;
                 var c = StudioLayout.Ground(new System.Numerics.Vector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
-                Orbit.ConfigureIso(IsoCamera, new Vector3(c.X, 0.0f, c.Z), Building ? 10.5f : 9.8f, 45f, 36f);
+                Orbit.ConfigureIso(IsoCamera, new Vector3(c.X, 0.0f, c.Z), Building ? 14.5f : 12.5f, 45f, 36f);
                 SetActiveCamera(IsoCamera);
                 if (Courtyard != null && Courtyard.BackScreen != null)
                     Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
@@ -733,8 +734,249 @@ namespace SaaSGame.UI
                 if (Input.GetKeyDown(KeyCode.V)) { ToggleStudioCam(); return; }
                 if (Input.GetKeyDown(KeyCode.H)) { ToggleHeatmap(); return; }
                 if (Input.GetKeyDown(KeyCode.Return) && Building && Candidate.Count > 0) { ConfirmLayout(); return; }
+
+                var overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!Building && !Walk && !overUi)
+                {
+                    if (Input.GetMouseButtonUp(1))
+                    {
+                        var hit = PlaneHit(Input.mousePosition);
+                        if (IsFinite(hit)) WalkToPoint(hit, true);
+                    }
+                    else if (Input.GetMouseButtonDown(0))
+                    {
+                        var hit = PlaneHit(Input.mousePosition);
+                        if (IsFinite(hit))
+                        {
+                            var picked = PickItemAt(hit);
+                            if (!string.IsNullOrEmpty(picked))
+                            {
+                                SelectedItem = picked;
+                                Refresh();
+                            }
+                            else
+                            {
+                                WalkToPoint(hit, true);
+                            }
+                        }
+                    }
+                }
+                else if (Building && !Walk)
+                {
+                    HandleBuildPointer(overUi);
+                }
             }
             base.OnInput();
+        }
+
+        private string PickItemAt(Vector3 worldHit)
+        {
+            var cell = StudioLayout.Cell(ToSys(worldHit));
+            var items = Data().GetDict("items");
+            foreach (var kv in items)
+            {
+                if (kv.Value is not Dictionary<string, object> item) continue;
+                var fp = StudioLayout.Footprint(item);
+                if (fp.Contains(cell)) return kv.Key;
+            }
+            return "";
+        }
+
+        private bool _floorDragActive;
+        private bool _boxRoomDragActive;
+
+        private void HandleBuildPointer(bool overUi)
+        {
+            if (overUi) return;
+            var hit = PlaneHit(Input.mousePosition);
+            if (!IsFinite(hit)) return;
+            var d = Data();
+            var cell = StudioLayout.Cell(ToSys(hit));
+            var oList = StudioLayout.C.GetList("origin");
+            var origin = new System.Numerics.Vector2((float)Convert.ToDouble(oList[0]), (float)Convert.ToDouble(oList[1]));
+            var cs = (float)StudioLayout.C.GetDouble("cell", 0.6);
+
+            if (Tool == "select")
+            {
+                if (Input.GetMouseButtonDown(0))
+                {
+                    SelectedItem = PickItemAt(hit);
+                    Refresh();
+                }
+                return;
+            }
+
+            if (Tool == "bulldoze")
+            {
+                if (Input.GetMouseButtonDown(0))
+                {
+                    var picked = PickItemAt(hit);
+                    if (!string.IsNullOrEmpty(picked))
+                    {
+                        Candidate = new Dictionary<string, object> { ["op"] = "remove", ["id"] = picked };
+                        Pinned = true;
+                        ConfirmLayout();
+                        return;
+                    }
+                    var edge = FreeformWalls.NearestEdge(ToSys(hit), origin, cs);
+                    if (!string.IsNullOrEmpty(edge) && d.GetDict("walls").ContainsKey(edge))
+                    {
+                        Candidate = new Dictionary<string, object> { ["op"] = "remove_wall", ["edge"] = edge };
+                        Pinned = true;
+                        ConfirmLayout();
+                        return;
+                    }
+                    if (!string.IsNullOrEmpty(FloorTiles.FloorAt(d, cell)))
+                    {
+                        Candidate = new Dictionary<string, object>
+                        {
+                            ["op"] = "remove_floors",
+                            ["cells"] = new List<object> { new List<object> { cell.X, cell.Y } },
+                        };
+                        Pinned = true;
+                        ConfirmLayout();
+                    }
+                }
+                return;
+            }
+
+            if (Tool == "floor_paint")
+            {
+                if (Input.GetMouseButtonDown(0))
+                {
+                    FloorStart = new Vector2Int(cell.X, cell.Y);
+                    _floorDragActive = true;
+                }
+                if (_floorDragActive && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
+                {
+                    var cells = FloorTiles.RectCells(new CoreV2Int(FloorStart.x, FloorStart.y), cell);
+                    var rawCells = new List<object>(cells.Count);
+                    foreach (var c in cells) rawCells.Add(new List<object> { c.X, c.Y });
+                    Candidate = new Dictionary<string, object>
+                    {
+                        ["op"] = "set_floors",
+                        ["floor"] = FloorType,
+                        ["cells"] = rawCells,
+                    };
+                    StudioSet?.Preview(d, Candidate, PlacementReason() == "", true);
+                    if (Input.GetMouseButtonUp(0))
+                    {
+                        _floorDragActive = false;
+                        FloorStart = new Vector2Int(-1, -1);
+                        Pinned = true;
+                        ConfirmLayout();
+                    }
+                }
+                return;
+            }
+
+            if (Tool == "box_room")
+            {
+                if (Input.GetMouseButtonDown(0))
+                {
+                    FirstCorner = new Vector2Int(cell.X, cell.Y);
+                    _boxRoomDragActive = true;
+                }
+                if (_boxRoomDragActive && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
+                {
+                    var x0 = Math.Min(FirstCorner.x, cell.X);
+                    var y0 = Math.Min(FirstCorner.y, cell.Y);
+                    var x1 = Math.Max(FirstCorner.x, cell.X);
+                    var y1 = Math.Max(FirstCorner.y, cell.Y);
+                    var edges = new List<object>();
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        edges.Add(FreeformWalls.EdgeKey("h", x, y0));
+                        edges.Add(FreeformWalls.EdgeKey("h", x, y1 + 1));
+                    }
+                    for (int y = y0; y <= y1; y++)
+                    {
+                        edges.Add(FreeformWalls.EdgeKey("v", x0, y));
+                        edges.Add(FreeformWalls.EdgeKey("v", x1 + 1, y));
+                    }
+                    Candidate = new Dictionary<string, object>
+                    {
+                        ["op"] = "add_walls",
+                        ["type"] = FreeWallType,
+                        ["kind"] = FreeWallKind,
+                        ["edges"] = edges,
+                    };
+                    StudioSet?.Preview(d, Candidate, PlacementReason() == "", true);
+                    if (Input.GetMouseButtonUp(0))
+                    {
+                        _boxRoomDragActive = false;
+                        FirstCorner = new Vector2Int(-1, -1);
+                        Pinned = true;
+                        ConfirmLayout();
+                    }
+                }
+                return;
+            }
+
+            if (Tool == "free_wall" || Tool == "free_door" || Tool == "free_window")
+            {
+                var edge = FreeformWalls.NearestEdge(ToSys(hit), origin, cs);
+                if (string.IsNullOrEmpty(edge)) return;
+                if (Tool == "free_wall")
+                {
+                    Candidate = new Dictionary<string, object>
+                    {
+                        ["op"] = "add_wall",
+                        ["edge"] = edge,
+                        ["type"] = FreeWallType,
+                        ["kind"] = FreeWallKind,
+                    };
+                }
+                else if (Tool == "free_door")
+                {
+                    Candidate = new Dictionary<string, object>
+                    {
+                        ["op"] = "set_wall_door",
+                        ["edge"] = edge,
+                        ["door"] = true,
+                        ["door_type"] = FreeDoorType,
+                    };
+                }
+                else
+                {
+                    Candidate = new Dictionary<string, object>
+                    {
+                        ["op"] = "set_wall_window",
+                        ["edge"] = edge,
+                        ["window"] = true,
+                    };
+                }
+                StudioSet?.Preview(d, Candidate, PlacementReason() == "", true);
+                if (Input.GetMouseButtonDown(0))
+                {
+                    Pinned = true;
+                    ConfirmLayout();
+                }
+                return;
+            }
+
+            // Single-item / station placement
+            if (Tool == "station" || Tool == "desk" || Tool == "pc" || Tool == "lamp"
+                || Tool == "rack" || Tool == "ac" || Tool == "coffee" || Tool == "plant"
+                || Tool == "sofa" || Tool == "meeting")
+            {
+                var putCand = new Dictionary<string, object>
+                {
+                    ["op"] = "put",
+                    ["kind"] = Tool == "station" ? "desk" : Tool,
+                    ["pos"] = new List<object> { cell.X, cell.Y },
+                    ["rot"] = RotationSlot,
+                };
+                if (Tool == "station") putCand["pc_tier"] = 0;
+                if (Tier > 0) putCand["tier"] = Tier;
+                Candidate = putCand;
+                StudioSet?.Preview(d, Candidate, PlacementReason() == "", true);
+                if (Input.GetMouseButtonDown(0))
+                {
+                    Pinned = true;
+                    ConfirmLayout();
+                }
+            }
         }
 
         public void ToggleStudioCam()
@@ -1815,7 +2057,7 @@ namespace SaaSGame.UI
                 2 => new[] { ("rack", Tx("Rack $420", "Rack $420")), ("ac", Tx("Klima $260", "AC $260")), ("coffee", Tx("Kahve $120", "Coffee $120")), ("plant", Tx("Bitki $45", "Plant $45")), ("sofa", Tx("Kanepe $180", "Sofa $180")) },
                 3 => new[] { ("select", Tx("Seç", "Select")), ("move", Tx("Taşı", "Move")), ("style", Tx("Stil", "Style")) },
                 4 => new[] { ("bulldoze", Tx("Sil", "Bulldoze")), ("undo", Tx("Geri Al", "Undo")) },
-                _ => new[] { ("room", Tx("Oda Çiz", "Draw Room")), ("wall", Tx("Duvar", "Wall")), ("door", Tx("Kapı", "Door")), ("window", Tx("Pencere", "Window")), ("floor", Tx("Zemin", "Floor")) },
+                _ => new[] { ("box_room", Tx("Oda Çiz", "Draw Room")), ("free_wall", Tx("Duvar", "Wall")), ("free_door", Tx("Kapı", "Door")), ("free_window", Tx("Pencere", "Window")), ("floor_paint", Tx("Zemin", "Floor")) },
             };
 
             int tx = 14;

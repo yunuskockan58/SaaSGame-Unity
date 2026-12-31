@@ -250,7 +250,7 @@ namespace SaaSGame.Office
             // Empty-lot ground
             var outerMeadowMat = NodeHelpers.CreateStandardMaterial(Hex("#6F8E5B"), 0f, 0.04f);
             PbrBox(new Vector3(8f, -0.032f - 0.12f, 9f), new Vector3(240f, 0.24f, 240f), outerMeadowMat, "empty_lot_ground", ShadowCastingMode.Off);
-            var elRect = StudioLayout.Bounds();
+            var elRect = StudioLayout.EMPTY_LOT_RECT;
             var elMin = StudioLayout.Ground(new System.Numerics.Vector2(elRect.Position.X, elRect.Position.Y));
             var elMax = StudioLayout.Ground(new System.Numerics.Vector2(elRect.End.X, elRect.End.Y));
             var elCx = (elMin.X + elMax.X) * 0.5f;
