@@ -1348,12 +1348,12 @@ namespace SaaSGame.UI
                 AddAsset("cooler_wall", new Vector3(2.62f, 2.17f, -2.91f), 0.32f);
 
             var legacy = Sim.Founder.Count == 0;
-            var newDesk = legacy && AddAsset("desk", new Vector3(-1.75f, 0f, -1.20f), 0.785f);
+            var newDesk = legacy && AddAsset("desk_0", new Vector3(-1.75f, 0f, -1.20f), 0.785f);
             foreach (var node in DeskGeometry)
                 if (node != null) node.SetActive(legacy && !newDesk);
             if (legacy)
             {
-                AddAsset("pc", new Vector3(-2.55f, 0.88f, -1.18f), 0.37f);
+                AddAsset("pc_0", new Vector3(-2.55f, 0.88f, -1.18f), 0.37f);
                 AddAsset("coffee", new Vector3(0.86f, 0.76f, -2.15f), 0.34f);
             }
             foreach (var node in RackGeometry)

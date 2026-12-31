@@ -1024,7 +1024,8 @@ namespace SaaSGame.UI
                 return cached;
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 return null;
-            var prefab = Resources.Load<GameObject>($"ekipman/{id}");
+            var model = id == "desk" || id == "pc" ? id + "_0" : id;
+            var prefab = Resources.Load<GameObject>($"ekipman/{model}");
             if (prefab == null) return null;
 
             const int width = 280;

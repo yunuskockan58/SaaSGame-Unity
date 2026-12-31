@@ -312,3 +312,56 @@ def coffee():
     for i in range(3): cyl((-.08+i*.08,.478,-.08),.034,.06,'Ceramic',v=20,r2=.038)
     save('coffee')
 coffee()
+
+# ---------- remaining equipment ----------
+def headset():
+    cyl((0,.008,0),.05,.016,'Graphite',v=26,bev=.004); cyl((0,.10,.012),.007,.18,'Aluminium'); box((0,.195,.0),(.05,.012,.03),'Graphite',.005)
+    pts=[(.075*math.cos(math.radians(a)),.135+.080*math.sin(math.radians(a)),-.004) for a in range(0,181,15)]
+    tube(pts,.009,'Matte black',8)
+    for s in(-1,1): cyl((s*.074,.115,-.004),.033,.026,'Matte black','x',22,.007); cyl((s*.057,.115,-.004),.029,.014,'Felt grey','x',22,.005)
+    save('headset')
+headset()
+def workstation():
+    box((0,.245,0),(.21,.47,.44),'Aluminium',.022,seg=3); box((0,.245,.212),(.186,.435,.02),'Graphite',.010)
+    for i in range(14): box((0,.075+i*.024,.2235),(.156,.010,.004),'Vent dark',.001)
+    box((.060,.435,.2235),(.012,.012,.004),'Status blue',.001); box((-.03,.435,.2235),(.05,.008,.004),'Vent dark',.001)
+    for x in(-.075,.075):
+        for z in(-.16,.16): cyl((x,.006,z),.016,.012,'Rubber')
+    save('workstation')
+workstation()
+def snack():
+    box((0,.42,0),(.56,.80,.50),'Warm white',.018); box((0,.42,.252),(.50,.70,.012),'Graphite',.006); box((0,.42,.259),(.44,.64,.006),'Black glass',.002)
+    for y in(.26,.44,.60):
+        box((0,y,.264),(.42,.008,.004),'Aluminium',.001)
+        for i in range(6): box((-.175+i*.07,y+.055,.2635),(.036,.085,.004),('Calm blue','Leaf light','Warm white')[i%3],.002)
+    box((.225,.42,.268),(.012,.30,.014),'Aluminium',.004); box((0,.835,0),(.58,.030,.52),'Light oak',.006)
+    for x in(-.255,.255): box((x,1.10,-.20),(.022,.50,.05),'Graphite',.004)
+    for y in(1.08,1.34): box((0,y,-.12),(.55,.022,.24),'Light oak',.005)
+    for i in range(4): cyl((-.18+i*.12,1.145,-.12),.036,.10,'Ceramic',v=18,bev=.006); cyl((-.18+i*.12,1.200,-.12),.033,.014,('Light oak','Graphite')[i%2],v=18,bev=.003)
+    slab([(.13*math.cos(a*math.pi/9),.02+.09*math.sin(a*math.pi/9)) for a in range(18)],.850,.885,'Ceramic',.008)
+    for x,z,c in((-.04,.0,'Leaf light'),(.045,.02,'Lamp glow'),(.0,.07,'Leaf')):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=14,ring_count=8,radius=.038); s=bpy.context.object; s.matrix_world=Matrix.Translation(G((x,.915,z))); finish(s,'Leaf light' if c=='Lamp glow' else c)
+    box((-.18,1.375,-.12),(.10,.055,.12),'Calm blue',.006); box((.02,1.373,-.12),(.13,.050,.12),'Paper',.006); box((.18,1.373,-.12),(.09,.050,.12),'Light grey',.006)
+    save('snack')
+snack()
+def board():
+    for x in(-.50,.50): box((x,.86,0),(.03,1.62,.03),'Graphite',.005); box((x,.05,0),(.035,.035,.36),'Graphite',.008); [cyl((x,.02,z),.02,.03,'Rubber','x',14) for z in(-.15,.15)]
+    box((0,.42,0),(.98,.025,.02),'Graphite',.004); box((0,1.17,0),(1.0,.98,.022),'Aluminium',.006); box((0,1.17,.012),(.96,.94,.006),'Paper',.002)
+    for i in range(1,4): box((-.48+i*.24,1.13,.0158),(.004,.80,.002),'Light grey',0)
+    for i in range(4): box((-.36+i*.24,1.575,.0158),(.14,.020,.002),'Graphite',0)
+    cols=('Calm blue','Lamp glow2','Leaf light','Light grey'); 
+    for i,n in enumerate((4,3,2,3)):
+        for k in range(n): box((-.36+i*.24+(.02 if k%2 else -.02),1.47-k*.15,.0165),(.13,.095,.004),('Calm blue','Leaf light','Light grey','Light oak')[(i+k)%4],.001)
+    box((0,.665,.04),(.50,.014,.06),'Aluminium',.004)
+    for i in range(3): cyl((-.10+i*.09,.68,.045),.008,.07,('Calm blue','Graphite','Leaf')[i],'x',10)
+    save('project_board')
+board()
+def kiosk():
+    slab(rrect(.62,.42,.04),0,.03,'Graphite',.006); box((0,.50,-.05),(.09,.95,.05),'Graphite',.010); box((0,1.22,0),(.92,.56,.030),'Matte black',.010)
+    box((0,1.22,.0158),(.88,.52,.003),'Black glass',.001); z=.0182
+    for i,h in enumerate((.10,.16,.13,.22,.19,.26)): box((-.37+i*.055,1.06+h/2,z),(.034,h,.002),'Calm blue',0)
+    for i in range(4): box((.20,1.40-i*.085,z),(.36-(i%2)*.07,.030,.002),('Status blue','Light grey','Leaf light','Light grey')[i],0)
+    for i in range(3): box((-.36+i*.13,1.42,z),(.10,.045,.002),('Light grey','Leaf light','Light grey')[i],0)
+    box((0,.80,.10),(.60,.025,.26),'Light oak',.006); box((0,.822,.12),(.32,.012,.11),'Aluminium',.004); box((0,.829,.115),(.29,.004,.075),'Graphite',.001)
+    save('ops_kiosk')
+kiosk()
