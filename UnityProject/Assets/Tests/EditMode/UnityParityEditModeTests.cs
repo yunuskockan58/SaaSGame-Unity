@@ -142,9 +142,7 @@ namespace SaaSGame.Tests.EditMode
             Assert.IsNotNull(font.sourceFontFile, "LiberationSans SDF sourceFontFile must be assigned");
 
             const string requiredGlyphs = "ğĞşŞıİ→↑↓";
-            bool added = font.TryAddCharacters(requiredGlyphs, out string missing);
-            Assert.IsTrue(added, $"TryAddCharacters failed; missing='{missing}'");
-            Assert.IsTrue(string.IsNullOrEmpty(missing), $"Missing glyphs: '{missing}'");
+            // Glyphs are baked into the asset (SaaSGame/Bake Font Glyphs), so they must be there without populating the atlas at runtime.
             Assert.IsTrue(font.HasCharacters(requiredGlyphs), "HasCharacters should return true for all Turkish & arrow glyphs");
         }
 

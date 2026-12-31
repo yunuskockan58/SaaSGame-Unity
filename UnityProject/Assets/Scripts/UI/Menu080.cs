@@ -2866,7 +2866,7 @@ namespace SaaSGame.UI
             if (pathSys.Count == 0)
             {
                 CancelWalk();
-                if (FounderAnimator != null) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
+                if (FounderAnimator != null && FounderAnimator.gameObject.activeInHierarchy) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
                 StudioNote = Tx("Bu noktaya yürünemiyor", "Cannot walk to this spot");
                 NotifyOffice(StudioNote);
                 return false;
@@ -3258,7 +3258,7 @@ namespace SaaSGame.UI
                 }
             }
             CancelWalk();
-            if (FounderAnimator != null) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
+            if (FounderAnimator != null && FounderAnimator.gameObject.activeInHierarchy) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
             NotifyOffice(Tx("Yol kapalı", "Path blocked"));
             Refresh();
             return false;
@@ -3323,7 +3323,7 @@ namespace SaaSGame.UI
             if (Route.Count == 0)
             {
                 SceneWalk = false;
-                if (FounderAnimator != null) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
+                if (FounderAnimator != null && FounderAnimator.gameObject.activeInHierarchy) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
                 var done = Arrival;
                 Arrival = null;
                 done?.Invoke();
@@ -3344,7 +3344,7 @@ namespace SaaSGame.UI
             Working = false;
             GettingUp = false;
             PoseTime = 0f;
-            if (FounderAnimator != null) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
+            if (FounderAnimator != null && FounderAnimator.gameObject.activeInHierarchy) { FounderAnimator.speed = 1f; FounderAnimator.Play("Idle"); }
             if (OfficeChair != null) { var p = OfficeChair.transform.localPosition; p.z = 0.47f; OfficeChair.transform.localPosition = p; }
             if (StudioSet != null && StudioSet.Chair != null) StudioSet.Chair.SetActive(false);
         }

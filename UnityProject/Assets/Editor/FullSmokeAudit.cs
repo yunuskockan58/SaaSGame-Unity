@@ -157,10 +157,7 @@ public static class FullSmokeAudit
                     Check(font.atlasPopulationMode == AtlasPopulationMode.Dynamic, "LiberationSans SDF Dynamic mode", $"mode={font.atlasPopulationMode}");
                     Check(font.sourceFontFile != null, "LiberationSans SDF sourceFontFile != null");
                     const string glyphs = "ğĞşŞıİ→↑↓";
-                    bool added = font.TryAddCharacters(glyphs, out string missing);
-                    Check(added && string.IsNullOrEmpty(missing) && font.HasCharacters(glyphs),
-                        "LiberationSans SDF populates Turkish & arrow glyphs (ğĞşŞıİ→↑↓)",
-                        $"added={added} missing='{missing}'");
+                    Check(font.HasCharacters(glyphs), "LiberationSans SDF contains baked Turkish & arrow glyphs (ğĞşŞıİ→↑↓)");
                 }
             });
 

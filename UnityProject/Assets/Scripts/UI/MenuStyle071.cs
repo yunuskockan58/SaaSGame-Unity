@@ -378,6 +378,24 @@ namespace SaaSGame.UI
             Place(quote.rectTransform, 46f, 25f, w - 52f, 19f);
         }
 
+        /// <summary>
+        /// Flat, borderless tab fill. The Button tint multiplies Image.color, so the fill has to live in the ColorBlock;
+        /// assigning Image.color as well would darken it twice and hide the label.
+        /// </summary>
+        public static void FlatFill(Button b, Color normal, Color hover, Color pressed)
+        {
+            if (b == null) return;
+            var img = b.GetComponent<Image>();
+            if (img != null) img.color = Color.white;
+            var cb = b.colors;
+            cb.normalColor = normal;
+            cb.highlightedColor = hover;
+            cb.pressedColor = pressed;
+            cb.selectedColor = normal;
+            b.colors = cb;
+            ApplyBoxBorder(b.gameObject, Color.clear, false);
+        }
+
         public static void ApplyButtonColors(
             Button b,
             Color normal,

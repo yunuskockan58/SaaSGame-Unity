@@ -336,27 +336,20 @@ namespace SaaSGame.Core.Sim
                     ("SaaSGame.UI.FounderSetup", "BindSaveValidator"),
                 };
                 int boundCount = 0;
-                var assemblies = AppDomain.CurrentDomain.GetAssemblies();
                 foreach (var (typeName, methodName) in targets)
                 {
-                    for (int i = 0; i < assemblies.Length; i++)
+                    // Game scripts live in the predefined assembly, which Core cannot reference at compile time.
+                    var type = Type.GetType($"{typeName}, Assembly-CSharp", false);
+                    var method = type?.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
+                    if (method == null) continue;
+                    try
                     {
-                        var type = assemblies[i].GetType(typeName, false);
-                        if (type == null) continue;
-                        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
-                        if (method != null)
-                        {
-                            try
-                            {
-                                method.Invoke(null, null);
-                                boundCount++;
-                            }
-                            catch (Exception ex)
-                            {
-                                LogAdapter.Warn($"CoreHooks failed invoking {typeName}.{methodName}: {ex.Message}");
-                            }
-                        }
-                        break;
+                        method.Invoke(null, null);
+                        boundCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        LogAdapter.Warn($"CoreHooks failed invoking {typeName}.{methodName}: {ex.Message}");
                     }
                 }
                 if (boundCount == targets.Length)

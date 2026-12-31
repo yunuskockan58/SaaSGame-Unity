@@ -463,8 +463,7 @@ namespace SaaSGame.UI
                 var caption = $"{DeptShort[i].Num} {(en ? DeptShort[i].En : DeptShort[i].Tr)}";
                 var isAct = i == active;
                 var b = sc.Btn(Departments[i].Id, caption, () => OpenDepartment(sc, idx), 204 + 166 * i, 0, 162, 47, isAct, side);
-                var img = b.GetComponent<Image>();
-                if (img != null) img.color = isAct ? MenuStyle071.Hex("#273E61") : Color.clear;
+                MenuStyle071.FlatFill(b, isAct ? MenuStyle071.Hex("#273E61") : Color.clear, MenuStyle071.Hex("#436494"), MenuStyle071.Hex("#223654"));
                 var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
                 if (lbl != null)
                 {
@@ -529,8 +528,7 @@ namespace SaaSGame.UI
                 var isAct = selected == tab.Route;
                 var tabCount = counts.TryGetValue(tab.Route, out var tc) ? tc : 0;
                 var b = sc.Btn(tab.BtnId, LocalizedOr(tab.Label, tab.EnFallback), () => OpenRoute(sc, tab.Route), i * (tabW + 4), 0, tabW, 33, isAct, strip);
-                var img = b.GetComponent<Image>();
-                if (img != null) img.color = isAct ? ObsCard : Color.clear;
+                MenuStyle071.FlatFill(b, isAct ? ObsCard : Color.clear, MenuStyle071.Hex("#E5EBF2B0"), MenuStyle071.Hex("#DCE4EE"));
                 var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
                 if (lbl != null)
                 {
@@ -577,8 +575,7 @@ namespace SaaSGame.UI
                 {
                     var si = subItems[i];
                     var sb = sc.Btn("SubView_" + si.Route, si.Label, () => OpenRoute(sc, si.Route), 3 + i * (btnW + 2), 2, btnW, 24, si.Active, sw);
-                    var img = sb.GetComponent<Image>();
-                    if (img != null) img.color = si.Active ? ObsHead : Color.clear;
+                    MenuStyle071.FlatFill(sb, si.Active ? ObsHead : Color.clear, si.Active ? MenuStyle071.Hex("#436494") : MenuStyle071.Hex("#E5EBF2B0"), MenuStyle071.Hex("#DCE4EE"));
                     var lbl = sb.GetComponentInChildren<TextMeshProUGUI>();
                     if (lbl != null)
                     {
