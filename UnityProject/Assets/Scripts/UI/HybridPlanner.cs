@@ -17,7 +17,7 @@ namespace SaaSGame.UI
     public class HybridPlanner
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
-        public static readonly Color Teal = Hex("#36537E");
+        public static readonly Color Teal = Hex("#2F6FD0");
 
         public string DeskId = "";
         public string PersonId = "";

@@ -209,11 +209,11 @@ namespace SaaSGame.UI
             var q = sc.Sim.HrPreview(id);
             var e = Employee(sc, id);
 
-            var bg = UiHelpers.CreatePanel("HrScrim", sc.Paper, Hex("#1E293B66"));
+            var bg = UiHelpers.CreatePanel("HrScrim", sc.Paper, Hex("#1F243066"));
             bg.GetComponent<Image>().raycastTarget = true;
             MenuStyle071.Place(bg, 0, 0, 1280, 720);
 
-            var card = MenuStyle071.Surface(sc.Paper, 300, 150, 680, 420, Hex("#D8E0EAF5"));
+            var card = MenuStyle071.Surface(sc.Paper, 300, 150, 680, 420, Hex("#FAFBFCF7"));
             card.name = "HrReview";
 
             string title = promote ? sc.Tx("Terfi değerlendirmesi", "Promotion review") : sc.Tx("İşten ayrılış", "Dismissal review");

@@ -4187,13 +4187,13 @@ namespace SaaSGame.UI
         {
             if (b == null) return;
             var normal = selected ? (accentRed ? MenuStyle071.Hex("#B91C1C") : MenuStyle071.Head) : MenuStyle071.GlassSoft;
-            var hover = selected ? (accentRed ? MenuStyle071.Hex("#DC2626") : MenuStyle071.Hex("#416292")) : MenuStyle071.Hex("#EEF3F8");
-            var pressed = selected ? (accentRed ? MenuStyle071.Hex("#991B1B") : MenuStyle071.Hex("#2C466C")) : MenuStyle071.Hex("#C9D4E2");
+            var hover = selected ? (accentRed ? MenuStyle071.Hex("#DC2626") : MenuStyle071.Hex("#3D7FE0")) : MenuStyle071.Hex("#E8ECF3");
+            var pressed = selected ? (accentRed ? MenuStyle071.Hex("#991B1B") : MenuStyle071.Hex("#24549F")) : MenuStyle071.Hex("#DCE2EC");
             var border = selected ? (accentRed ? MenuStyle071.Hex("#7F1D1D") : MenuStyle071.HeadLip) : MenuStyle071.Border;
             var ink = selected ? MenuStyle071.OnPrimary : MenuStyle071.Ink;
             var tmp = b.GetComponentInChildren<TextMeshProUGUI>();
             var fsize = tmp != null ? Mathf.RoundToInt(tmp.fontSize) : 13;
-            MenuStyle071.ApplyButtonColors(b, normal, hover, pressed, MenuStyle071.Hex("#CBD5E199"), border, ink, MenuStyle071.Hex("#64748B"), fsize, true);
+            MenuStyle071.ApplyButtonColors(b, normal, hover, pressed, MenuStyle071.Hex("#E1E5EC99"), border, ink, MenuStyle071.Hex("#64748B"), fsize, true);
         }
 
         private void DrawBuildBar()

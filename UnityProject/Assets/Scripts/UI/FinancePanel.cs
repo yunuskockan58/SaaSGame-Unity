@@ -423,7 +423,7 @@ namespace SaaSGame.UI
                 return;
 
             var day = FinanceSummary.Day(s, true);
-            var panel = MenuStyle071.Surface(sc.Paper, 353, sc.Sim.Phase == 4 ? 489 : 529, 884, 45, Hex("#D8E0EAF5"));
+            var panel = MenuStyle071.Surface(sc.Paper, 353, sc.Sim.Phase == 4 ? 489 : 529, 884, 45, Hex("#FAFBFCF7"));
             panel.name = "DayPulse";
             panel.GetComponent<Image>().raycastTarget = false;
 

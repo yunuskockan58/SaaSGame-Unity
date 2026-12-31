@@ -17,8 +17,8 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#36537E");
-        public static readonly Color Inactive = Hex("#BDCAD8");
+        public static readonly Color Sea = Hex("#2F6FD0");
+        public static readonly Color Inactive = Hex("#E1E5EC");
         public static readonly Color PanelBg = MenuStyle071.WorkCard;
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string t, float x, float y, float w, float h, int sz, Color c)

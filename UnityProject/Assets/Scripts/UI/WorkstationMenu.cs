@@ -18,14 +18,14 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color ObsGlass = Hex("#E0E7F0EB");
-        public static readonly Color ObsBtn = Hex("#E5EBF2");
-        public static readonly Color ObsBtnHover = Hex("#EEF3F8");
-        public static readonly Color ObsHairline = Hex("#9EB0C4");
-        public static readonly Color ObsText = Hex("#1E293B");
-        public static readonly Color ObsMuted = Hex("#475569");
+        public static readonly Color ObsGlass = Hex("#FFFFFFF2");
+        public static readonly Color ObsBtn = Hex("#F1F3F7");
+        public static readonly Color ObsBtnHover = Hex("#E8ECF3");
+        public static readonly Color ObsHairline = Hex("#D3D9E3");
+        public static readonly Color ObsText = Hex("#1F2430");
+        public static readonly Color ObsMuted = Hex("#5B6475");
         public static readonly Color ObsEmerald = Hex("#14532D");
-        public static readonly Color ObsActiveBg = Hex("#36537E");
+        public static readonly Color ObsActiveBg = Hex("#2F6FD0");
         public static readonly Color ObsActiveInk = Hex("#F1F5F9");
         public static readonly string[] Names = { "Starter", "Office", "Enterprise", "Custom" };
 
@@ -40,10 +40,10 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 b,
                 selected ? ObsActiveBg : ObsBtn,
-                selected ? Hex("#416292") : ObsBtnHover,
-                selected ? Hex("#2C466C") : Hex("#C9D4E2"),
-                Hex("#CBD5E199"),
-                selected ? Hex("#273E61") : ObsHairline,
+                selected ? Hex("#3D7FE0") : ObsBtnHover,
+                selected ? Hex("#24549F") : Hex("#DCE2EC"),
+                Hex("#E1E5EC99"),
+                selected ? Hex("#2A5FB5") : ObsHairline,
                 selected ? ObsActiveInk : ObsText,
                 Hex("#64748B"),
                 px,
@@ -167,7 +167,7 @@ namespace SaaSGame.UI
             StyleObsButton(upgBtn, false, 13);
 
             // Template name input
-            var entryBox = UiHelpers.CreatePanel("TemplateName", bar, Hex("#CDD7E3"));
+            var entryBox = UiHelpers.CreatePanel("TemplateName", bar, Hex("#E9ECF2"));
             MenuStyle071.ApplyBoxBorder(entryBox.gameObject, ObsHairline, false);
             MenuStyle071.Place(entryBox, 12, 9, 257, 40);
             var area = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();

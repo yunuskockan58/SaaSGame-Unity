@@ -150,7 +150,7 @@ namespace SaaSGame.UI
 
             if (hasActive)
             {
-                var box = MenuStyle071.Surface(card, 16, 256, 834, 116, active.GetInt("overdue", 0) == 0 ? Hex("#E5EBF2") : Hex("#EBD2D2"));
+                var box = MenuStyle071.Surface(card, 16, 256, 834, 116, active.GetInt("overdue", 0) == 0 ? Hex("#F1F3F7") : Hex("#EBD2D2"));
                 box.name = "LoanActiveCard";
                 string aname = active.GetString(en ? "name_en" : "name_tr", "");
                 Line(sc, box, "LoanActiveTitle", string.Format(sc.Tx("Aktif: {0}", "Active: {0}"), aname), 14, 8, 430, 26, 17, MenuStyle071.Ink);

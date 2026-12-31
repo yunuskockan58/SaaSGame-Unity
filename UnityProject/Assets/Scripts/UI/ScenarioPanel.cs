@@ -16,8 +16,8 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#36537E");
-        public static readonly Color PanelBg = Hex("#D8E0EAF5");
+        public static readonly Color Sea = Hex("#2F6FD0");
+        public static readonly Color PanelBg = Hex("#FAFBFCF7");
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string t, float x, float y, float w, float h, int px, Color c)
             => sc.ManagementMenu.BoardLine(sc, p, id, t, x, y, w, h, px, c);
@@ -68,7 +68,7 @@ namespace SaaSGame.UI
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
-                var tile = MenuStyle071.Surface(p, 18, y + i * 49, 479, 42, row.Met ? Hex("#CBE3D4") : Hex("#CDD7E3"));
+                var tile = MenuStyle071.Surface(p, 18, y + i * 49, 479, 42, row.Met ? Hex("#CBE3D4") : Hex("#E9ECF2"));
                 Color ink = row.Met ? Hex("#14532D") : Hex("#78350F");
                 Line(sc, tile, $"{tag}Goal{i}", (row.Met ? "√  " : "○  ") + row.Label, 12, 5, 263, 31, 16, MenuStyle071.Ink);
                 var val = Line(sc, tile, $"{tag}Value{i}", row.Value, 277, 5, 188, 31, 17, ink);
@@ -198,7 +198,7 @@ namespace SaaSGame.UI
             var r = d.GetDict("result");
             string id = d.GetString("id", "garage");
 
-            var overlay = UiHelpers.CreatePanel("ScenarioResult", sc.Paper, Hex("#1E293B66"));
+            var overlay = UiHelpers.CreatePanel("ScenarioResult", sc.Paper, Hex("#1F243066"));
             overlay.GetComponent<Image>().raycastTarget = true;
             MenuStyle071.Place(overlay, 0, 0, 1280, 720);
 

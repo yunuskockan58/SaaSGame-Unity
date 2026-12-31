@@ -104,6 +104,7 @@ namespace SaaSGame.UI
             Paper = new GameObject("Paper", typeof(RectTransform)).GetComponent<RectTransform>();
             Paper.SetParent(View, false);
             Paper.sizeDelta = new Vector2(1280f, 720f);
+            Paper.gameObject.AddComponent<UiDensity>();
             ScaleUi();
 
             Refresh();

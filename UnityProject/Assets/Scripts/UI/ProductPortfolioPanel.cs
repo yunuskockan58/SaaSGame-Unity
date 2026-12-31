@@ -17,7 +17,7 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#36537E");
+        public static readonly Color Sea = Hex("#2F6FD0");
         public static readonly Color Card = MenuStyle071.WorkCard;
 
         public static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string value, float x, float y, float w, float h, int sz, Color tint)
@@ -249,17 +249,17 @@ namespace SaaSGame.UI
             var r = ProductPortfolio.Pending(sc.Sim.State);
             if (r == null || r.Count == 0) return;
 
-            var guard = UiHelpers.CreatePanel("ProductLaunchOverlay", sc.Paper, Hex("#1E293B66"));
+            var guard = UiHelpers.CreatePanel("ProductLaunchOverlay", sc.Paper, Hex("#1F243066"));
             guard.GetComponent<Image>().raycastTarget = true;
             MenuStyle071.Place(guard, 0, 0, 1280, 720);
 
-            var card = MenuStyle071.Surface(guard, 245, 106, 790, 505, Hex("#D8E0EAF5"));
+            var card = MenuStyle071.Surface(guard, 245, 106, 790, 505, Hex("#FAFBFCF7"));
             card.name = "ProductLaunchCard";
 
             Line(sc, card, "ProductLaunchKicker", string.Format(sc.Tx("ÜRÜN LANSMANI   /   Gün {0}", "PRODUCT LAUNCH   /   Day {0}"), r.GetInt("day", 1)), 28, 20, 700, 30, 16, Sea);
             Line(sc, card, "ProductLaunchTitle", $"{NameOf(sc, r.GetString("product", ""))}    {r.GetString("version", "")}", 27, 60, 720, 51, 33, MenuStyle071.Ink);
 
-            var score = MenuStyle071.Surface(card, 27, 122, 736, 61, Hex("#CDD7E3"));
+            var score = MenuStyle071.Surface(card, 27, 122, 736, 61, Hex("#E9ECF2"));
             Line(sc, score, "ProductLaunchScore", string.Format(sc.Tx("Lansman puanı   {0} / 100", "Launch score   {0} / 100"), r.GetInt("score", 0)), 16, 8, 695, 43, 23, MenuStyle071.Lime);
 
             Line(sc, card, "ProductReviewsTitle", sc.Tx("Müşterilerin ilk izlenimleri", "First impressions from customers"), 27, 197, 735, 32, 20, MenuStyle071.Ink);

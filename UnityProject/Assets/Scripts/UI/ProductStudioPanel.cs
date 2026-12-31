@@ -298,7 +298,7 @@ namespace SaaSGame.UI
             root.SetParent(parent, false);
             MenuStyle071.Place(root, x, y, w, h);
 
-            var bg = UiHelpers.CreatePanel("Background", root, Hex("#BDCAD8"));
+            var bg = UiHelpers.CreatePanel("Background", root, Hex("#E1E5EC"));
             bg.anchorMin = new Vector2(0f, 0.35f);
             bg.anchorMax = new Vector2(1f, 0.65f);
             bg.offsetMin = Vector2.zero;
@@ -311,7 +311,7 @@ namespace SaaSGame.UI
             fillArea.offsetMin = Vector2.zero;
             fillArea.offsetMax = Vector2.zero;
 
-            var fill = UiHelpers.CreatePanel("Fill", fillArea, Hex("#36537E"));
+            var fill = UiHelpers.CreatePanel("Fill", fillArea, Hex("#2F6FD0"));
             fill.anchorMin = Vector2.zero;
             fill.anchorMax = Vector2.one;
             fill.offsetMin = Vector2.zero;
@@ -325,7 +325,7 @@ namespace SaaSGame.UI
             handleArea.offsetMax = new Vector2(-6f, 0f);
 
             var handle = UiHelpers.CreatePanel("Handle", handleArea, Hex("#F1F5F9"));
-            MenuStyle071.ApplyBoxBorder(handle.gameObject, Hex("#36537E"), false);
+            MenuStyle071.ApplyBoxBorder(handle.gameObject, Hex("#2F6FD0"), false);
             handle.sizeDelta = new Vector2(14f, 0f);
 
             var slider = root.gameObject.AddComponent<Slider>();
@@ -410,12 +410,12 @@ namespace SaaSGame.UI
                 }
                 var tile = MenuStyle071.Surface(fcard, 14 + col * 209, 34 + row * 63, 200, 60, selected ? Hex("#CBE3D4") : CardInner);
                 tile.name = "StudioFeatTile_" + fid;
-                MenuStyle071.ApplyBoxBorder(tile.gameObject, selected ? Hex("#96C2A7") : Hex("#B6C4D4"), false);
+                MenuStyle071.ApplyBoxBorder(tile.gameObject, selected ? Hex("#96C2A7") : Hex("#DDE2EA"), false);
 
                 string capFid = fid;
                 var togBtn = UiHelpers.CreateButton("StudioFeat_" + fid, tile, (selected ? "● " : "○ ") + sc.Tx(f.GetString("name_tr", fid), f.GetString("name_en", fid)), () => ToggleFeature(!selected, sc, capFid));
                 MenuStyle071.Place(togBtn.GetComponent<RectTransform>(), 4, 1, 192, 24);
-                MenuStyle071.ApplyButtonColors(togBtn, Color.clear, Hex("#1E293B14"), Hex("#1E293B24"), Color.clear, Color.clear, selected ? MenuStyle071.Lime : MenuStyle071.Ink, MenuStyle071.Muted, 13, false);
+                MenuStyle071.ApplyButtonColors(togBtn, Color.clear, Hex("#1F243014"), Hex("#1F243024"), Color.clear, Color.clear, selected ? MenuStyle071.Lime : MenuStyle071.Ink, MenuStyle071.Muted, 13, false);
                 var tlbl = togBtn.GetComponentInChildren<TextMeshProUGUI>();
                 if (tlbl != null) tlbl.alignment = TextAlignmentOptions.Left;
 

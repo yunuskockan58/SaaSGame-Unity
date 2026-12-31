@@ -24,22 +24,22 @@ namespace SaaSGame.UI
     /// </summary>
     public class OfficeManagement
     {
-        public static readonly Color ObsScrim = MenuStyle071.Hex("#1E293B66");
-        public static readonly Color ObsSheet = MenuStyle071.Hex("#D8E0EAF5");
-        public static readonly Color ObsHeader = MenuStyle071.Hex("#CDD7E3");
-        public static readonly Color ObsCard = MenuStyle071.Hex("#E5EBF2");
-        public static readonly Color ObsInset = MenuStyle071.Hex("#CDD7E3");
-        public static readonly Color ObsHairline = MenuStyle071.Hex("#B6C4D4");
-        public static readonly Color ObsHairlineStrong = MenuStyle071.Hex("#8D9FB3");
-        public static readonly Color ObsHead = MenuStyle071.Hex("#36537E");
-        public static readonly Color ObsHeadLip = MenuStyle071.Hex("#273E61");
+        public static readonly Color ObsScrim = MenuStyle071.Hex("#1F243066");
+        public static readonly Color ObsSheet = MenuStyle071.Hex("#FAFBFCF7");
+        public static readonly Color ObsHeader = MenuStyle071.Hex("#E9ECF2");
+        public static readonly Color ObsCard = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color ObsInset = MenuStyle071.Hex("#E9ECF2");
+        public static readonly Color ObsHairline = MenuStyle071.Hex("#DDE2EA");
+        public static readonly Color ObsHairlineStrong = MenuStyle071.Hex("#D3D9E3");
+        public static readonly Color ObsHead = MenuStyle071.Hex("#2F6FD0");
+        public static readonly Color ObsHeadLip = MenuStyle071.Hex("#2A5FB5");
         public static readonly Color ObsOnHead = MenuStyle071.Hex("#F1F5F9");
-        public static readonly Color ObsText = MenuStyle071.Hex("#1E293B");
-        public static readonly Color ObsMuted = MenuStyle071.Hex("#475569");
+        public static readonly Color ObsText = MenuStyle071.Hex("#1F2430");
+        public static readonly Color ObsMuted = MenuStyle071.Hex("#5B6475");
         public static readonly Color ObsSubtle = MenuStyle071.Hex("#5B6B80");
         public static readonly Color ObsEmerald = MenuStyle071.Hex("#14532D");
         public static readonly Color ObsAmber = MenuStyle071.Hex("#78350F");
-        public static readonly Color ObsIce = MenuStyle071.Hex("#36537E");
+        public static readonly Color ObsIce = MenuStyle071.Hex("#2F6FD0");
         public static readonly Color Sea = ObsIce;
         public static readonly Color Card = ObsCard;
 
@@ -462,11 +462,11 @@ namespace SaaSGame.UI
                 var caption = $"{DeptShort[i].Num} {(en ? DeptShort[i].En : DeptShort[i].Tr)}";
                 var isAct = i == active;
                 var b = sc.Btn(Departments[i].Id, caption, () => OpenDepartment(sc, idx), 204 + 166 * i, 0, 162, 47, isAct, side);
-                MenuStyle071.FlatFill(b, isAct ? MenuStyle071.Hex("#273E61") : Color.clear, MenuStyle071.Hex("#436494"), MenuStyle071.Hex("#223654"));
+                MenuStyle071.FlatFill(b, isAct ? MenuStyle071.Hex("#2A5FB5") : Color.clear, MenuStyle071.Hex("#436494"), MenuStyle071.Hex("#223654"));
                 var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
                 if (lbl != null)
                 {
-                    lbl.color = isAct ? ObsOnHead : MenuStyle071.Hex("#CBD5E1");
+                    lbl.color = isAct ? ObsOnHead : MenuStyle071.Hex("#E1E5EC");
                     lbl.fontSize = 13;
                 }
                 if (isAct)
@@ -480,7 +480,7 @@ namespace SaaSGame.UI
             if (s.Phase > 8)
             {
                 var info = sc.BridgeStageCopy();
-                var clk = BoardLine(sc, side, "ClockSummary", info.title, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#CBD5E1"));
+                var clk = BoardLine(sc, side, "ClockSummary", info.title, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#E1E5EC"));
                 clk.alignment = TextAlignmentOptions.Right;
             }
             else
@@ -493,7 +493,7 @@ namespace SaaSGame.UI
                     : new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" };
                 var dow = dows[((today - 1) % 7 + 7) % 7];
                 var clkTxt = string.Format(sc.Tx("Gün {0} · {1} {2:D2}:{3:D2}", "Day {0} · {1} {2:D2}:{3:D2}"), today, dow, t / 60, t % 60);
-                var clk = BoardLine(sc, side, "ClockSummary", clkTxt, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#CBD5E1"));
+                var clk = BoardLine(sc, side, "ClockSummary", clkTxt, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#E1E5EC"));
                 clk.alignment = TextAlignmentOptions.Right;
             }
 
@@ -527,7 +527,7 @@ namespace SaaSGame.UI
                 var isAct = selected == tab.Route;
                 var tabCount = counts.TryGetValue(tab.Route, out var tc) ? tc : 0;
                 var b = sc.Btn(tab.BtnId, LocalizedOr(tab.Label, tab.EnFallback), () => OpenRoute(sc, tab.Route), i * (tabW + 4), 0, tabW, 33, isAct, strip);
-                MenuStyle071.FlatFill(b, isAct ? ObsCard : Color.clear, MenuStyle071.Hex("#E5EBF2B0"), MenuStyle071.Hex("#DCE4EE"));
+                MenuStyle071.FlatFill(b, isAct ? ObsCard : Color.clear, MenuStyle071.Hex("#F1F3F7B0"), MenuStyle071.Hex("#E6EAF1"));
                 var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
                 if (lbl != null)
                 {
@@ -574,7 +574,7 @@ namespace SaaSGame.UI
                 {
                     var si = subItems[i];
                     var sb = sc.Btn("SubView_" + si.Route, si.Label, () => OpenRoute(sc, si.Route), 3 + i * (btnW + 2), 2, btnW, 24, si.Active, sw);
-                    MenuStyle071.FlatFill(sb, si.Active ? ObsHead : Color.clear, si.Active ? MenuStyle071.Hex("#436494") : MenuStyle071.Hex("#E5EBF2B0"), MenuStyle071.Hex("#DCE4EE"));
+                    MenuStyle071.FlatFill(sb, si.Active ? ObsHead : Color.clear, si.Active ? MenuStyle071.Hex("#436494") : MenuStyle071.Hex("#F1F3F7B0"), MenuStyle071.Hex("#E6EAF1"));
                     var lbl = sb.GetComponentInChildren<TextMeshProUGUI>();
                     if (lbl != null)
                     {
@@ -911,7 +911,7 @@ namespace SaaSGame.UI
                 var color = points >= i * 3 ? MenuStyle071.Lime : MenuStyle071.Muted;
                 BoardLine(sc, panel, $"Milestone{i}", $"{stages[i].ver}  ·  {stages[i].rank}", px, 9, 270, 30, 18, color);
                 BoardLine(sc, panel, $"Benefit{i}", stages[i].benefit, px, 40, 270, 27, 15, MenuStyle071.Ink);
-                var track = UiHelpers.CreatePanel($"Track{i}", panel, MenuStyle071.Hex("#BDCAD8"));
+                var track = UiHelpers.CreatePanel($"Track{i}", panel, MenuStyle071.Hex("#E1E5EC"));
                 track.GetComponent<Image>().raycastTarget = false;
                 MenuStyle071.Place(track, px, 77, 270, 3);
                 var fraction = i == 0 ? 1f : Mathf.Clamp01((points - (i - 1) * 3) / 3f);
@@ -1379,7 +1379,7 @@ namespace SaaSGame.UI
                     var nx = 13 + 168 * n;
                     var metric = sc.Put($"{needLabels[n]} {(lowGood ? "↓" : "↑")}  {value}", nx, 36, 164, 24, 16, MenuStyle071.Ink, card);
                     metric.name = $"CrewNeeds{i}_{key}";
-                    var track = UiHelpers.CreatePanel($"CrewNeedsTrack{i}_{key}", card, MenuStyle071.Hex("#BDCAD8"));
+                    var track = UiHelpers.CreatePanel($"CrewNeedsTrack{i}_{key}", card, MenuStyle071.Hex("#E1E5EC"));
                     track.GetComponent<Image>().raycastTarget = false;
                     MenuStyle071.Place(track, nx, 63, 151, 3);
                     var fill = UiHelpers.CreatePanel($"CrewNeedsFill{i}_{key}", track, lowGood ? ObsAmber : Sea);

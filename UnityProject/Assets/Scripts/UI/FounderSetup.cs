@@ -86,8 +86,8 @@ namespace SaaSGame.UI
         {
             sc.Put(title, 30, Mathf.RoundToInt(y), 460, 25, 15, MenuStyle071.Muted, parent);
 
-            var box = UiHelpers.CreatePanel(id, parent, Hex("#E5EBF2"));
-            MenuStyle071.ApplyBoxBorder(box.gameObject, Hex("#9EB0C4"), false);
+            var box = UiHelpers.CreatePanel(id, parent, Hex("#F1F3F7"));
+            MenuStyle071.ApplyBoxBorder(box.gameObject, Hex("#D3D9E3"), false);
             MenuStyle071.Place(box, 30, y + 28, 466, 45);
 
             var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
@@ -100,7 +100,7 @@ namespace SaaSGame.UI
             var textGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             textGo.transform.SetParent(textArea, false);
             textGo.fontSize = 19;
-            textGo.color = Hex("#1E293B");
+            textGo.color = Hex("#1F2430");
             textGo.alignment = TextAlignmentOptions.MidlineLeft;
             textGo.rectTransform.anchorMin = Vector2.zero;
             textGo.rectTransform.anchorMax = Vector2.one;
@@ -111,14 +111,14 @@ namespace SaaSGame.UI
             input.textViewport = textArea;
             input.textComponent = textGo;
             input.characterLimit = 24;
-            input.caretColor = Hex("#1E293B");
-            input.selectionColor = Hex("#36537E33");
+            input.caretColor = Hex("#1F2430");
+            input.selectionColor = Hex("#2F6FD033");
             return input;
         }
 
         private static TMP_Dropdown CreateDropdown(Transform parent, string id, string[] options, float x, float y, float w, float h)
         {
-            var dd = UiHelpers.CreateDropdown(parent, id, options, MenuStyle071.GlassSoft, MenuStyle071.Border, Hex("#1E293B"), 14);
+            var dd = UiHelpers.CreateDropdown(parent, id, options, MenuStyle071.GlassSoft, MenuStyle071.Border, Hex("#1F2430"), 14);
             MenuStyle071.ApplyBoxBorder(dd.gameObject, MenuStyle071.Border, true);
             MenuStyle071.Place(dd.GetComponent<RectTransform>(), x, y, w, h);
             dd.SetValueWithoutNotify(0);
@@ -128,7 +128,7 @@ namespace SaaSGame.UI
 
         private static string DrawChoices(Menu080 sc, TextMeshProUGUI info)
         {
-            var panel = MenuStyle071.Surface(sc.Paper, 784, 34, 470, 652, Hex("#D8E0EAF5"));
+            var panel = MenuStyle071.Surface(sc.Paper, 784, 34, 470, 652, Hex("#FAFBFCF7"));
             sc.Put(DisplayText.L("Başlangıç"), 22, 14, 430, 47, 26, MenuStyle071.Ink, panel);
 
             const string id = "garage";
@@ -142,22 +142,22 @@ namespace SaaSGame.UI
             });
             var cardRt = cardBtn.GetComponent<RectTransform>();
             MenuStyle071.Place(cardRt, 17, 76, 436, 210);
-            MenuStyle071.ApplyButtonColors(cardBtn, Hex("#CBE3D4"), Hex("#EEF3F8"), Hex("#CBE3D4"), MenuStyle071.GlassSoft, Hex("#36537E"), Hex("#1E293B"), MenuStyle071.Muted, 14, false);
+            MenuStyle071.ApplyButtonColors(cardBtn, Hex("#CBE3D4"), Hex("#E8ECF3"), Hex("#CBE3D4"), MenuStyle071.GlassSoft, Hex("#2F6FD0"), Hex("#1F2430"), MenuStyle071.Muted, 14, false);
 
-            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioName0", title, 15, 12, 292, 31, 22, Hex("#1E293B"));
+            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioName0", title, 15, 12, 292, 31, 22, Hex("#1F2430"));
             var price = sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioCash0", $"${config.GetInt("cash", 5000)}", 304, 12, 115, 31, 21, Hex("#14532D"));
             if (price != null) price.alignment = TextAlignmentOptions.Right;
             sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
             for (int j = 0; j < GarageCopy.Length; j++)
             {
-                sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1E293B") : Hex("#475569"));
+                sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#5B6475"));
             }
 
-            var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#E5EBF2"));
+            var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#F1F3F7"));
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipTitle", sc.Tx("Tek Tip Alan Gideri · 4 Bölme Türü", "Uniform Area Rent · 4 Partition Types"), 16, 12, 404, 26, 16, Hex("#14532D"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine0", sc.Tx("• Kapalı her 1 m² = $2 / ay kira", "• Every enclosed 1 m² = $2 / month rent"), 16, 46, 404, 24, 14, Hex("#1E293B"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#475569"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#475569"));
+            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine0", sc.Tx("• Kapalı her 1 m² = $2 / ay kira", "• Every enclosed 1 m² = $2 / month rent"), 16, 46, 404, 24, 14, Hex("#1F2430"));
+            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#5B6475"));
+            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#5B6475"));
             return id;
         }
 
@@ -183,7 +183,7 @@ namespace SaaSGame.UI
             }
             if (sc.FounderAnimator != null) sc.FounderAnimator.Play("Idle");
 
-            var panel = MenuStyle071.Surface(sc.Paper, 26, 34, 526, 652, Hex("#D8E0EAF5"));
+            var panel = MenuStyle071.Surface(sc.Paper, 26, 34, 526, 652, Hex("#FAFBFCF7"));
             sc.Put(sc.Tx("YENİ ŞİRKET", "NEW COMPANY"), 30, 22, 460, 29, 16, MenuStyle071.Lime, panel);
             sc.Put(sc.Tx("Kurucunu oluştur", "Create your founder"), 30, 59, 470, 54, 34, MenuStyle071.Ink, panel);
 
@@ -207,7 +207,7 @@ namespace SaaSGame.UI
                 {
                     if (swatchButtons[k] == null) continue;
                     bool sel = k == selectedColor;
-                    MenuStyle071.ApplyBoxBorder(swatchButtons[k].gameObject, sel ? Hex("#36537E") : Hex("#9EB0C4"), false);
+                    MenuStyle071.ApplyBoxBorder(swatchButtons[k].gameObject, sel ? Hex("#2F6FD0") : Hex("#D3D9E3"), false);
                 }
             }
             for (int i = 0; i < Colors.Length; i++)

@@ -16,8 +16,8 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Backdrop = Hex("#1E293B80");
-        public static readonly Color PanelBg = Hex("#D8E0EAF5");
+        public static readonly Color Backdrop = Hex("#1F243080");
+        public static readonly Color PanelBg = Hex("#FAFBFCF7");
         public static readonly Color CardBg = Hex("#1b333d");
         public static readonly Color Red = Hex("#ff9f87");
         public static readonly Color Amber = Hex("#f4c46b");

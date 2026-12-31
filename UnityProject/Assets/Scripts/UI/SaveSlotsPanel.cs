@@ -38,7 +38,7 @@ namespace SaaSGame.UI
             string notice = "")
         {
             if (sc == null || sc.Paper == null) return;
-            var panel = MenuStyle071.Surface(sc.Paper, 106, 36, 1068, 648, Hex("#D8E0EAF5"));
+            var panel = MenuStyle071.Surface(sc.Paper, 106, 36, 1068, 648, Hex("#FAFBFCF7"));
             panel.name = "SaveSlotsPanel";
             Line(sc, panel, sc.Tx("ŞİRKET ARŞİVİ", "COMPANY ARCHIVE"), 28, 18, 700, 25, 15, MenuStyle071.Gold);
             Line(sc, panel, sc.Tx("Kayıt yuvaları", "Save slots"), 28, 45, 735, 45, 32, MenuStyle071.Ink);
@@ -53,7 +53,7 @@ namespace SaaSGame.UI
                 int slot = (i + 1) % 4;
                 var data = (rows != null && i < rows.Count && rows[i] != null) ? rows[i] : new Dictionary<string, object>();
                 string state = data.GetString("status", "empty");
-                var card = MenuStyle071.Surface(panel, 24, 127 + i * 111, 1020, 100, slot != 0 ? Hex("#E5EBF2") : Hex("#DCE4EE"));
+                var card = MenuStyle071.Surface(panel, 24, 127 + i * 111, 1020, 100, slot != 0 ? Hex("#F1F3F7") : Hex("#E6EAF1"));
                 card.name = $"Slot{slot}Card";
 
                 string slotLabel = slot != 0 ? string.Format(sc.Tx("Yuva {0}", "Slot {0}"), slot) : sc.Tx("Hızlı kayıt · F5 / F9", "Quick save · F5 / F9");

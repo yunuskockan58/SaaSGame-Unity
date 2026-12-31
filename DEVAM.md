@@ -20,8 +20,14 @@ Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak buras
 - `Menu072`-`Menu079`, görünmeyen eski panel ve bölüm testleri silindi. Zincir artık `Main` → `Menu071` → `Menu080`.
 - Eski kayıtlar açılmayabilir (oyun yayınlanmadı, önemsenmiyor).
 
+## Arayüz (1. adım yapıldı)
+- Renkler: beyaz paneller, grafit yazı, sakin mavi vurgu (`UI/MenuStyle071.cs` ve ekranlardaki sabit renkler).
+- Boyut: `UI/UiDensity.cs` her bloğu bağlı olduğu ekran kenarına doğru 0,82 oranında küçültür. Oran `UiDensity.Scale`.
+- Sırada (2. adım): yönetim ekranını yandan açılan panele çevirmek, üst bilgileri tek şeritte toplamak, araç çubuğunu ikonlu yapmak, küçük gri yazıları okunaklılaştırmak.
+- Denenmedi: 720p ve daha küçük ekranda okunabilirlik, fareyle tıklama.
+
 ## Yapılacaklar
-1. Arayüzün yenilenmesi.
+1. Arayüzün 2. adımı.
 2. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
 3. Ofis görünümü: geniş pencereler, dolu sunucu dolapları, karakter çeşitliliği.
 4. Büyüme: departmanlar, dinlenme alanı, tuvalet.

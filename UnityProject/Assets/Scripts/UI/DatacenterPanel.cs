@@ -109,7 +109,7 @@ namespace SaaSGame.UI
             b.interactable = canBurst;
             SubscriberPanel.Line(sc, burst, "DatacenterBurstRule", Reason(d), 14, 177, 406, 27, 15, !b.interactable ? MenuStyle071.Gold : MenuStyle071.Muted);
 
-            var build = MenuStyle071.Surface(p, 26, 425, 889, 95, Hex("#E5EBF2"));
+            var build = MenuStyle071.Surface(p, 26, 425, 889, 95, Hex("#F1F3F7"));
             var air = WorkstationConditions.Exposure(sc.Sim.State);
             string office = Summary(air);
             var affected = air.GetDict("affected");
@@ -150,7 +150,7 @@ namespace SaaSGame.UI
             var d = CloudDatacenter.EquipmentReading(sc.Sim.Studio, CloudDatacenter.Snapshot(sc.Sim.State), e);
             bool isRack = e.GetString("kind", "") == "rack";
 
-            var card = MenuStyle071.Surface(sc.Paper, 853, 206, 404, isRack ? 306 : 259, Hex("#D8E0EAF5"));
+            var card = MenuStyle071.Surface(sc.Paper, 853, 206, 404, isRack ? 306 : 259, Hex("#FAFBFCF7"));
             card.name = "PhysicalCloudInspector";
             if (sc.OfficeHudRef != null) sc.OfficeHudRef.CloudInspector = card;
 

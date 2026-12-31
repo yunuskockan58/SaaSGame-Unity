@@ -18,7 +18,7 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#36537E");
+        public static readonly Color Sea = Hex("#2F6FD0");
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color Danger = Hex("#881337");
         public static readonly string[] Strategies = { "accessible", "balanced", "premium" };
@@ -280,7 +280,7 @@ namespace SaaSGame.UI
             Line(sc, row, $"SaaSPlan{i}", $"{PlanLabel(sc, r.GetString("plan", "starter"))}  ·  {string.Format(sc.Tx("${0}/gün", "${0}/day"), r.GetInt("daily_fee", 0))}", 11, 32, 215, 27, 15, MenuStyle071.Muted);
 
             int val = Mathf.Clamp(r.GetInt("satisfaction", 0), 0, 100);
-            var track = UiHelpers.CreatePanel($"SaaSBar{i}", row, Hex("#BDCAD8"));
+            var track = UiHelpers.CreatePanel($"SaaSBar{i}", row, Hex("#E1E5EC"));
             track.GetComponent<Image>().raycastTarget = false;
             MenuStyle071.Place(track, 248, 42, 108, 8);
             var fill = UiHelpers.CreatePanel("Fill", track, risk ? Danger : Sea);

@@ -323,9 +323,14 @@ public static class CaptureUnityScreens
             canvas.planeDistance = 0.5f;
         }
 
+        // UI is drawn on top of the game without post processing; capture it that way too.
+        var look = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        var post = look != null && look.renderPostProcessing;
+        if (canvas != null && look != null) look.renderPostProcessing = false;
         cam.targetTexture = rt;
         Canvas.ForceUpdateCanvases();
         menu?.ScaleUi();
+        if (menu != null && menu.Paper != null) menu.Paper.GetComponent<UiDensity>()?.Apply();
         Canvas.ForceUpdateCanvases();
         cam.Render();
         RenderTexture.active = rt;
@@ -343,6 +348,7 @@ public static class CaptureUnityScreens
             canvas.worldCamera = prevWorldCam;
             canvas.planeDistance = prevPlane;
         }
+        if (look != null) look.renderPostProcessing = post;
         cam.targetTexture = prevTarget;
         RenderTexture.active = prevActive;
         UnityEngine.Object.DestroyImmediate(tex);

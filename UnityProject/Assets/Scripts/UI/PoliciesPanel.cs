@@ -17,7 +17,7 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#36537E");
+        public static readonly Color Sea = Hex("#2F6FD0");
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly string[] Keys = { "auto_night_cover", "auto_burst", "auto_accept_leads", "auto_support_routing", "auto_maintenance" };
         public static readonly string[] Ids = { "PolicyNight", "PolicyBurst", "PolicyAccept", "PolicySupportRoute", "PolicyMaintenance" };
@@ -190,7 +190,7 @@ namespace SaaSGame.UI
 
         public static void Journal(Menu080 sc, Transform p, List<object> entries)
         {
-            var panel = MenuStyle071.Surface(p, 561, 106, 355, 450, Hex("#D8E0EAF5"));
+            var panel = MenuStyle071.Surface(p, 561, 106, 355, 450, Hex("#FAFBFCF7"));
             Line(panel, "JournalTitle", DisplayText.L("Otomasyon günlüğü"), 14, 9, 328, 33, 20);
             Line(panel, "JournalSub", sc.Tx("Son kararlar · En yeni önce", "Recent decisions · Newest first"), 14, 42, 330, 24, 14, MenuStyle071.Muted);
 
@@ -208,8 +208,8 @@ namespace SaaSGame.UI
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[entries.Count - 1 - i] as Dictionary<string, object> ?? new Dictionary<string, object>();
-                var card = UiHelpers.CreatePanel($"PolicyEntry{i}", rows, Hex("#E5EBF2"));
-                MenuStyle071.ApplyBoxBorder(card.gameObject, Hex("#B6C4D4"), false);
+                var card = UiHelpers.CreatePanel($"PolicyEntry{i}", rows, Hex("#F1F3F7"));
+                MenuStyle071.ApplyBoxBorder(card.gameObject, Hex("#DDE2EA"), false);
                 var le = card.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = 75f;
                 le.minHeight = 75f;

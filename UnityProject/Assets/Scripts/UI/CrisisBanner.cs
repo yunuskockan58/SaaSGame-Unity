@@ -17,21 +17,21 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Glass = Hex("#E0E7F0EB");
-        public static readonly Color GlassSheet = Hex("#D8E0EAF5");
-        public static readonly Color GlassSoft = Hex("#E5EBF2");
-        public static readonly Color Border = Hex("#B6C4D4");
-        public static readonly Color Hairline = Hex("#9EB0C4");
-        public static readonly Color Lip = Hex("#8D9FB3");
-        public static readonly Color Head = Hex("#36537E");
-        public static readonly Color HeadLip = Hex("#273E61");
+        public static readonly Color Glass = Hex("#FFFFFFF2");
+        public static readonly Color GlassSheet = Hex("#FAFBFCF7");
+        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color Border = Hex("#DDE2EA");
+        public static readonly Color Hairline = Hex("#D3D9E3");
+        public static readonly Color Lip = Hex("#D3D9E3");
+        public static readonly Color Head = Hex("#2F6FD0");
+        public static readonly Color HeadLip = Hex("#2A5FB5");
         public static readonly Color OnPrimary = Hex("#F1F5F9");
-        public static readonly Color TextPri = Hex("#1E293B");
-        public static readonly Color TextSec = Hex("#475569");
+        public static readonly Color TextPri = Hex("#1F2430");
+        public static readonly Color TextSec = Hex("#5B6475");
         public static readonly Color Emerald = Hex("#14532D");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color Coral = Hex("#881337");
-        public static readonly Color Ice = Hex("#36537E");
+        public static readonly Color Ice = Hex("#2F6FD0");
         public static readonly Color ErrBg = Hex("#EBD2D2");
         public static readonly Color ErrEdge = Hex("#D1A1A1");
 
@@ -51,7 +51,7 @@ namespace SaaSGame.UI
                 isCoral ? ErrBg : Hex("#E8DEC1"),
                 isCoral ? Hex("#F3DFDF") : Hex("#EFE6CB"),
                 isCoral ? Hex("#E3C2C2") : Hex("#DDD0AA"),
-                Hex("#CBD5E199"),
+                Hex("#E1E5EC99"),
                 isCoral ? ErrEdge : Hex("#CBB985"),
                 TextPri,
                 TextSec,
@@ -157,9 +157,9 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 b,
                 hasActive ? Head : GlassSoft,
-                hasActive ? Hex("#416292") : Hex("#EEF3F8"),
-                hasActive ? Hex("#2C466C") : Hex("#C9D4E2"),
-                Hex("#CBD5E199"),
+                hasActive ? Hex("#3D7FE0") : Hex("#E8ECF3"),
+                hasActive ? Hex("#24549F") : Hex("#DCE2EC"),
+                Hex("#E1E5EC99"),
                 hasActive ? HeadLip : Border,
                 hasActive ? OnPrimary : TextPri,
                 TextSec,
@@ -177,14 +177,14 @@ namespace SaaSGame.UI
             var crisis = CrisisDirector.Snapshot(sc.Sim.State);
             bool en = sc.Locale == "en";
 
-            var guard = UiHelpers.CreatePanel("CrisisOverlay", sc.Paper, Hex("#1E293B66"));
+            var guard = UiHelpers.CreatePanel("CrisisOverlay", sc.Paper, Hex("#1F243066"));
             guard.GetComponent<Image>().raycastTarget = true;
             MenuStyle071.Place(guard, 0, 0, 1280, 720);
 
             var card = UiHelpers.CreatePanel("CrisisDrawerCard", guard, GlassSheet);
             MenuStyle071.ApplyBoxBorder(card.gameObject, Hairline, true);
             var shadow = card.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = Hex("#1E293B38");
+            shadow.effectColor = Hex("#1F243038");
             shadow.effectDistance = new Vector2(0f, -5f);
             MenuStyle071.Place(card, 195, 86, 890, 548);
 
@@ -192,7 +192,7 @@ namespace SaaSGame.UI
             var closeBtn = sc.Btn("CrisisDrawerClose", sc.Tx("Kapat", "Close"), () => sc.ToggleCrisisDrawer(), 724, 14, 140, 36, false, card);
             var closeTmp = closeBtn.GetComponentInChildren<TextMeshProUGUI>();
             if (closeTmp != null) closeTmp.alignment = TextAlignmentOptions.Center;
-            MenuStyle071.ApplyButtonColors(closeBtn, GlassSoft, Hex("#EEF3F8"), Hex("#C9D4E2"), Hex("#CBD5E199"), Border, TextPri, TextSec, 13, true);
+            MenuStyle071.ApplyButtonColors(closeBtn, GlassSoft, Hex("#E8ECF3"), Hex("#DCE2EC"), Hex("#E1E5EC99"), Border, TextPri, TextSec, 13, true);
 
             // Macro Climate Section
             var mBox = UiHelpers.CreatePanel("MacroBox", card, GlassSoft);
@@ -257,11 +257,11 @@ namespace SaaSGame.UI
                     b.interactable = enabled;
                     if (chosen)
                     {
-                        MenuStyle071.ApplyButtonColors(b, Head, Head, Head, Hex("#36537ECC"), HeadLip, OnPrimary, OnPrimary, 14, true);
+                        MenuStyle071.ApplyButtonColors(b, Head, Head, Head, Hex("#2F6FD0CC"), HeadLip, OnPrimary, OnPrimary, 14, true);
                     }
                     else
                     {
-                        MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#EEF3F8"), Hex("#C9D4E2"), Hex("#CBD5E199"), Border, TextPri, TextSec, 14, true);
+                        MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#E8ECF3"), Hex("#DCE2EC"), Hex("#E1E5EC99"), Border, TextPri, TextSec, 14, true);
                     }
                     sc.Put(odesc, 38, 305 + i * 82, 814, 28, 13, TextSec, card);
                 }

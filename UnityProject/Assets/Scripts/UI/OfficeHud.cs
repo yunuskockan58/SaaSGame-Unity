@@ -22,23 +22,23 @@ namespace SaaSGame.UI
     /// </summary>
     public class OfficeHud
     {
-        public static readonly Color Glass = MenuStyle071.Hex("#E0E7F0EB");
-        public static readonly Color GlassSheet = MenuStyle071.Hex("#D8E0EAF5");
-        public static readonly Color GlassSoft = MenuStyle071.Hex("#E5EBF2");
-        public static readonly Color WorkInset = MenuStyle071.Hex("#CDD7E3");
-        public static readonly Color Border = MenuStyle071.Hex("#B6C4D4");
-        public static readonly Color Hairline = MenuStyle071.Hex("#9EB0C4");
-        public static readonly Color Lip = MenuStyle071.Hex("#8D9FB3");
-        public static readonly Color Head = MenuStyle071.Hex("#36537E");
-        public static readonly Color HeadLip = MenuStyle071.Hex("#273E61");
+        public static readonly Color Glass = MenuStyle071.Hex("#FFFFFFF2");
+        public static readonly Color GlassSheet = MenuStyle071.Hex("#FAFBFCF7");
+        public static readonly Color GlassSoft = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color WorkInset = MenuStyle071.Hex("#E9ECF2");
+        public static readonly Color Border = MenuStyle071.Hex("#DDE2EA");
+        public static readonly Color Hairline = MenuStyle071.Hex("#D3D9E3");
+        public static readonly Color Lip = MenuStyle071.Hex("#D3D9E3");
+        public static readonly Color Head = MenuStyle071.Hex("#2F6FD0");
+        public static readonly Color HeadLip = MenuStyle071.Hex("#2A5FB5");
         public static readonly Color OnPrimary = MenuStyle071.Hex("#F1F5F9");
-        public static readonly Color TextPri = MenuStyle071.Hex("#1E293B");
-        public static readonly Color TextSec = MenuStyle071.Hex("#475569");
+        public static readonly Color TextPri = MenuStyle071.Hex("#1F2430");
+        public static readonly Color TextSec = MenuStyle071.Hex("#5B6475");
         public static readonly Color Emerald = MenuStyle071.Hex("#14532D");
         public static readonly Color Amber = MenuStyle071.Hex("#78350F");
         public static readonly Color Coral = MenuStyle071.Hex("#881337");
-        public static readonly Color Ice = MenuStyle071.Hex("#36537E");
-        public static readonly Color DarkInk = MenuStyle071.Hex("#1E293B");
+        public static readonly Color Ice = MenuStyle071.Hex("#2F6FD0");
+        public static readonly Color DarkInk = MenuStyle071.Hex("#1F2430");
         public static readonly Color OkBg = MenuStyle071.Hex("#CBE3D4");
         public static readonly Color OkEdge = MenuStyle071.Hex("#96C2A7");
         public static readonly Color OkInk = MenuStyle071.Hex("#14532D");
@@ -49,8 +49,8 @@ namespace SaaSGame.UI
         public static readonly Color ErrEdge = MenuStyle071.Hex("#D1A1A1");
         public static readonly Color ErrInk = MenuStyle071.Hex("#881337");
         public static readonly Color Danger = MenuStyle071.Hex("#9F2A3B");
-        public static readonly Color Track = MenuStyle071.Hex("#BDCAD8");
-        public static readonly Color Fill = MenuStyle071.Hex("#3D6092");
+        public static readonly Color Track = MenuStyle071.Hex("#E1E5EC");
+        public static readonly Color Fill = MenuStyle071.Hex("#2F6FD0");
 
         private static readonly Regex MarkerD = new Regex("%d", RegexOptions.Compiled);
 
@@ -205,8 +205,8 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(
                     btn,
                     activeSpd ? Head : Color.clear,
-                    activeSpd ? MenuStyle071.Hex("#416292") : MenuStyle071.Hex("#1E293B14"),
-                    activeSpd ? MenuStyle071.Hex("#2C466C") : MenuStyle071.Hex("#1E293B24"),
+                    activeSpd ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#1F243014"),
+                    activeSpd ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#1F243024"),
                     activeSpd ? MenuStyle071.Hex("#94A3B880") : Color.clear,
                     activeSpd ? HeadLip : Color.clear,
                     activeSpd ? OnPrimary : TextSec,
@@ -287,8 +287,8 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(
                     b,
                     activeBtn ? Head : Color.clear,
-                    activeBtn ? MenuStyle071.Hex("#416292") : MenuStyle071.Hex("#1E293B14"),
-                    activeBtn ? MenuStyle071.Hex("#2C466C") : MenuStyle071.Hex("#1E293B24"),
+                    activeBtn ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#1F243014"),
+                    activeBtn ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#1F243024"),
                     Color.clear,
                     activeBtn ? HeadLip : Color.clear,
                     activeBtn ? OnPrimary : TextPri,
@@ -592,10 +592,10 @@ namespace SaaSGame.UI
             var pinBtn = sc.Btn("PinJobPopup", JobPopupPinned ? sc.Tx("Bırak", "Unpin") : sc.Tx("Sabitle", "Pin"), () => ToggleJobPin(sc), (int)(panel.sizeDelta.x - 100), 5, 62, 24, JobPopupPinned, header);
             MenuStyle071.ApplyButtonColors(
                 pinBtn,
-                JobPopupPinned ? MenuStyle071.Hex("#4E6F9E") : MenuStyle071.Hex("#273E61"),
+                JobPopupPinned ? MenuStyle071.Hex("#4E6F9E") : MenuStyle071.Hex("#2A5FB5"),
                 MenuStyle071.Hex("#5476A8"),
-                JobPopupPinned ? MenuStyle071.Hex("#4E6F9E") : MenuStyle071.Hex("#273E61"),
-                MenuStyle071.Hex("#273E61"),
+                JobPopupPinned ? MenuStyle071.Hex("#4E6F9E") : MenuStyle071.Hex("#2A5FB5"),
+                MenuStyle071.Hex("#2A5FB5"),
                 JobPopupPinned ? MenuStyle071.Hex("#688AB8") : MenuStyle071.Hex("#1D2F4A"),
                 OnPrimary,
                 OnPrimary,
@@ -605,10 +605,10 @@ namespace SaaSGame.UI
             var closeBtn = sc.Btn("CloseJobPopup", "×", () => CloseJobPopup(sc), (int)(panel.sizeDelta.x - 32), 5, 24, 24, false, header);
             MenuStyle071.ApplyButtonColors(
                 closeBtn,
-                MenuStyle071.Hex("#273E61"),
+                MenuStyle071.Hex("#2A5FB5"),
                 Danger,
-                MenuStyle071.Hex("#273E61"),
-                MenuStyle071.Hex("#273E61"),
+                MenuStyle071.Hex("#2A5FB5"),
+                MenuStyle071.Hex("#2A5FB5"),
                 MenuStyle071.Hex("#1D2F4A"),
                 OnPrimary,
                 OnPrimary,
@@ -644,7 +644,7 @@ namespace SaaSGame.UI
                     ErrBg,
                     MenuStyle071.Hex("#F3DFDF"),
                     ErrBg,
-                    MenuStyle071.Hex("#CBD5E199"),
+                    MenuStyle071.Hex("#E1E5EC99"),
                     ErrEdge,
                     ErrInk,
                     TextSec,
@@ -656,9 +656,9 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(
                     b,
                     Head,
-                    MenuStyle071.Hex("#416292"),
+                    MenuStyle071.Hex("#3D7FE0"),
                     Head,
-                    MenuStyle071.Hex("#CBD5E199"),
+                    MenuStyle071.Hex("#E1E5EC99"),
                     HeadLip,
                     OnPrimary,
                     TextSec,
@@ -670,9 +670,9 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(
                     b,
                     GlassSoft,
-                    MenuStyle071.Hex("#EEF3F8"),
+                    MenuStyle071.Hex("#E8ECF3"),
                     GlassSoft,
-                    MenuStyle071.Hex("#CBD5E199"),
+                    MenuStyle071.Hex("#E1E5EC99"),
                     Border,
                     TextPri,
                     TextSec,
@@ -691,7 +691,7 @@ namespace SaaSGame.UI
             }
             var pill = GlassPanel(sc.Paper, 360, 12, 412, 36, Glass, Lip, "ActiveJobPill");
             var hit = sc.Btn("ActiveJobPillBtn", "", () => ToggleJobPopup(sc), 0, 0, 412, 36, false, pill);
-            MenuStyle071.ApplyButtonColors(hit, Color.clear, MenuStyle071.Hex("#1E293B10"), MenuStyle071.Hex("#1E293B1C"), Color.clear, Color.clear, TextPri, TextSec, 12, false);
+            MenuStyle071.ApplyButtonColors(hit, Color.clear, MenuStyle071.Hex("#1F243010"), MenuStyle071.Hex("#1F24301C"), Color.clear, Color.clear, TextPri, TextSec, 12, false);
 
             var dotRt = UiHelpers.CreatePanel("ActiveJobDot", pill, Fill);
             dotRt.GetComponent<Image>().raycastTarget = false;
@@ -985,7 +985,7 @@ namespace SaaSGame.UI
                 var action = waiting ? "morning" : (liveMorning ? "saas_morning" : "team");
                 var label = waiting ? sc.Tx("Onayla ve sürdür", "Acknowledge & resume") : sc.Tx("Ekibe dön", "Start team shift");
                 var btn = sc.Btn(waiting ? "Morning" : "TeamDay", label, () => sc.OfficeAction(action), width - 251, 17, 231, 42, true, card);
-                MenuStyle071.ApplyButtonColors(btn, Head, MenuStyle071.Hex("#416292"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
+                MenuStyle071.ApplyButtonColors(btn, Head, MenuStyle071.Hex("#3D7FE0"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
             }
             else
             {
@@ -1139,9 +1139,9 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 b,
                 GlassSoft,
-                MenuStyle071.Hex("#EEF3F8"),
-                MenuStyle071.Hex("#C9D4E2"),
-                MenuStyle071.Hex("#CBD5E199"),
+                MenuStyle071.Hex("#E8ECF3"),
+                MenuStyle071.Hex("#DCE2EC"),
+                MenuStyle071.Hex("#E1E5EC99"),
                 Border,
                 TextPri,
                 TextSec,
@@ -1188,7 +1188,7 @@ namespace SaaSGame.UI
 
             var destination = sc.ManagementMenu.MilestoneDestination(sc, route);
             var b = sc.Btn("GuideAction", destination + "   ›", () => sc.ManagementMenu.OpenMilestoneRoute(sc, route), 12, height - 42, width - 24, 32, true, card);
-            MenuStyle071.ApplyButtonColors(b, Head, MenuStyle071.Hex("#416292"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
+            MenuStyle071.ApplyButtonColors(b, Head, MenuStyle071.Hex("#3D7FE0"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
             return height;
         }
 
@@ -1231,7 +1231,7 @@ namespace SaaSGame.UI
 
             var route = g.GetString("route", "jobs");
             var b = sc.Btn("GuideAction", copy[2], () => GuideAction(sc, route), 12, 114, 280, 32, true, card);
-            MenuStyle071.ApplyButtonColors(b, Head, MenuStyle071.Hex("#416292"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
+            MenuStyle071.ApplyButtonColors(b, Head, MenuStyle071.Hex("#3D7FE0"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
             if (v.GetBool("available", false)) ProductSummary(sc, card, v);
         }
 

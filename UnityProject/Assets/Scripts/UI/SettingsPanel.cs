@@ -21,8 +21,8 @@ namespace SaaSGame.UI
             sc.Put("SAASGAME   /   " + sc.Tx("TERCİHLER", "PREFERENCES"), 68, 39, 800, 30, 15, MenuStyle071.Lime);
             sc.Put(sc.Tx("Ayarlar", "Settings"), 64, 71, 1050, 64, 44);
 
-            var left = MenuStyle071.Surface(sc.Paper, 64, 160, 565, 390, Hex("#D8E0EAF5"));
-            var right = MenuStyle071.Surface(sc.Paper, 650, 160, 565, 390, Hex("#D8E0EAF5"));
+            var left = MenuStyle071.Surface(sc.Paper, 64, 160, 565, 390, Hex("#FAFBFCF7"));
+            var right = MenuStyle071.Surface(sc.Paper, 650, 160, 565, 390, Hex("#FAFBFCF7"));
 
             sc.Put("01   /   " + sc.Tx("Görüntü ve dil", "Display and language"), 24, 16, 515, 39, 24, MenuStyle071.Ink, left);
             sc.Put(sc.Tx("PENCERE MODU", "WINDOW MODE"), 25, 73, 515, 22, 14, MenuStyle071.Muted, left);

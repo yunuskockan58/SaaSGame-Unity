@@ -51,7 +51,7 @@ namespace SaaSGame.UI
             bool closed = s.State.GetDict("management").GetBool("closed", false);
 
             int panelH = (!isolated && closed) ? 420 : (closed ? 369 : (!isolated ? 218 : 124));
-            Color bg = ColorUtility.TryParseHtmlString("#D8E0EAF5", out var cbg) ? cbg : MenuStyle071.GlassSheet;
+            Color bg = ColorUtility.TryParseHtmlString("#FAFBFCF7", out var cbg) ? cbg : MenuStyle071.GlassSheet;
             var panel = MenuStyle071.Surface(sc.Paper, s.Phase >= 9 ? 853 : 18, s.Phase >= 9 ? 183 : 160, 404, panelH, bg);
             panel.name = "PhysicalPlantInspector";
 

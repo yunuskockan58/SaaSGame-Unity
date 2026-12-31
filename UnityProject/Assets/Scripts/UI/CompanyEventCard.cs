@@ -64,7 +64,7 @@ namespace SaaSGame.UI
             var pending = sc.Sim.State.GetDict("company_events").GetDict("pending");
             if (pending.Count == 0 || sc.Stage != "play") return;
 
-            var bg = sc.EventHidden ? Color.clear : (ColorUtility.TryParseHtmlString("#1E293B66", out var col) ? col : new Color(0.118f, 0.161f, 0.231f, 0.4f));
+            var bg = sc.EventHidden ? Color.clear : (ColorUtility.TryParseHtmlString("#1F243066", out var col) ? col : new Color(0.118f, 0.161f, 0.231f, 0.4f));
             var guard = UiHelpers.CreatePanel("CompanyEventOverlay", sc.Paper, bg);
             guard.GetComponent<Image>().raycastTarget = true;
             MenuStyle071.Place(guard, 0, 0, 1280, 720);
@@ -78,7 +78,7 @@ namespace SaaSGame.UI
             string kind = pending.GetString("kind", "");
             if (!Kinds.TryGetValue(kind, out var k)) return;
 
-            var cardBg = ColorUtility.TryParseHtmlString("#D8E0EAF5", out var cbg) ? cbg : MenuStyle071.GlassSheet;
+            var cardBg = ColorUtility.TryParseHtmlString("#FAFBFCF7", out var cbg) ? cbg : MenuStyle071.GlassSheet;
             var card = MenuStyle071.Surface(guard, 215, 108, 850, 500, cardBg);
             card.name = "CompanyEventCard";
 

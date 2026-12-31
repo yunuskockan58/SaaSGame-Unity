@@ -20,7 +20,7 @@ namespace SaaSGame.UI
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
         public static readonly Color Card = MenuStyle071.WorkCard;
-        public static readonly Color PlotBg = Hex("#CDD7E3");
+        public static readonly Color PlotBg = Hex("#E9ECF2");
         public static readonly Color PlotBorder = Hex("#ffffff24");
         public static readonly Color GridColor = Hex("#ffffff14");
         public static readonly Color ZeroColor = Hex("#eff5ec88");
@@ -240,7 +240,7 @@ namespace SaaSGame.UI
 
                 Vector2 lastP = pts[count - 1];
                 Color lastC = (showZero && values[count - 1] < 0f) ? negativeColor : accent;
-                DrawCircle(lastP.x, lastP.y, 5.2f, Hex("#E5EBF2"));
+                DrawCircle(lastP.x, lastP.y, 5.2f, Hex("#F1F3F7"));
                 DrawCircle(lastP.x, lastP.y, 3.8f, lastC);
             }
 
@@ -358,7 +358,7 @@ namespace SaaSGame.UI
                     float zy = 12f + (144f - 24f) * (1f - Mathf.Clamp01((0f - lo) / Mathf.Max(1e-6f, hi - lo)));
                     bool above = floatVals[0] < 0f;
                     float zyLbl = Mathf.Clamp(above ? zy - 16f : zy + 2f, 2f, 126f);
-                    var zPanel = UiHelpers.CreatePanel($"ChartZeroHint_{m.Key}", plotRt, Hex("#E0E7F0EB"));
+                    var zPanel = UiHelpers.CreatePanel($"ChartZeroHint_{m.Key}", plotRt, Hex("#FFFFFFF2"));
                     zPanel.GetComponent<Image>().raycastTarget = false;
                     MenuStyle071.Place(zPanel, 6, zyLbl, 26, 15);
                     var zlbl = sc.Put("$0", 0, 0, 26, 15, 11, Hex("#eff5ecdd"), zPanel);

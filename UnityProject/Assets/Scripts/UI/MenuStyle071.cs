@@ -14,20 +14,20 @@ namespace SaaSGame.UI
     public static class MenuStyle071
     {
         public static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
-        public static readonly Color Glass = Hex("#E0E7F0EB");
-        public static readonly Color GlassSheet = Hex("#D8E0EAF5");
-        public static readonly Color GlassSoft = Hex("#E5EBF2");
-        public static readonly Color WorkInset = Hex("#CDD7E3");
-        public static readonly Color Border = Hex("#B6C4D4");
-        public static readonly Color Hairline = Hex("#9EB0C4");
-        public static readonly Color Lip = Hex("#8D9FB3");
-        public static readonly Color Head = Hex("#36537E");
-        public static readonly Color HeadLip = Hex("#273E61");
+        public static readonly Color Glass = Hex("#FFFFFFF2");
+        public static readonly Color GlassSheet = Hex("#FAFBFCF7");
+        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color WorkInset = Hex("#E9ECF2");
+        public static readonly Color Border = Hex("#DDE2EA");
+        public static readonly Color Hairline = Hex("#D3D9E3");
+        public static readonly Color Lip = Hex("#D3D9E3");
+        public static readonly Color Head = Hex("#2F6FD0");
+        public static readonly Color HeadLip = Hex("#2A5FB5");
         public static readonly Color OnPrimary = Hex("#F1F5F9");
         public static readonly Color Emerald = Hex("#14532D");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color Coral = Hex("#881337");
-        public static readonly Color Ice = Hex("#36537E");
+        public static readonly Color Ice = Hex("#2F6FD0");
 
         // Semantic badge / status tokens
         public static readonly Color OkBg = Hex("#CBE3D4");
@@ -40,12 +40,12 @@ namespace SaaSGame.UI
         public static readonly Color ErrEdge = Hex("#D1A1A1");
         public static readonly Color ErrInk = Hex("#881337");
         public static readonly Color Danger = Hex("#9F2A3B");
-        public static readonly Color Track = Hex("#BDCAD8");
-        public static readonly Color Fill = Hex("#3D6092");
+        public static readonly Color Track = Hex("#E1E5EC");
+        public static readonly Color Fill = Hex("#2F6FD0");
 
         // Core palette (exact names preserved for Menu071..Menu080 callers)
-        public static readonly Color Ink = Hex("#1E293B");
-        public static readonly Color Muted = Hex("#475569");
+        public static readonly Color Ink = Hex("#1F2430");
+        public static readonly Color Muted = Hex("#5B6475");
         public static readonly Color Lime = Emerald;
         public static readonly Color Gold = Amber;
         public static readonly Color SurfaceColor = GlassSheet;
@@ -53,18 +53,18 @@ namespace SaaSGame.UI
         public static readonly Color WorkCard = GlassSoft;
 
         // Legacy HUD/management aliases mapped to Dengeli Arduvaz high-contrast values
-        public static readonly Color Navy = Hex("#1E293B");
+        public static readonly Color Navy = Hex("#1F2430");
         public static readonly Color Paper = GlassSheet;
         public static readonly Color Blue = Head;
         public static readonly Color Mint = Emerald;
-        public static readonly Color Slate = Hex("#475569");
-        private static readonly Color HoverLight = Hex("#EEF3F8");
-        private static readonly Color PressedLight = Hex("#C9D4E2");
-        private static readonly Color HoverPri = Hex("#416292");
-        private static readonly Color PressedPri = Hex("#2C466C");
-        private static readonly Color DisabledBg = Hex("#CBD5E199");
+        public static readonly Color Slate = Hex("#5B6475");
+        private static readonly Color HoverLight = Hex("#E8ECF3");
+        private static readonly Color PressedLight = Hex("#DCE2EC");
+        private static readonly Color HoverPri = Hex("#3D7FE0");
+        private static readonly Color PressedPri = Hex("#24549F");
+        private static readonly Color DisabledBg = Hex("#E1E5EC99");
         private static readonly Color DisabledInk = Hex("#64748B");
-        private static readonly Color CardSelected = Hex("#D3DFEC");
+        private static readonly Color CardSelected = Hex("#E3EDFB");
 
         private static readonly Dictionary<string, Texture2D> FadeCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         private static Sprite _roundedSprite;
@@ -153,7 +153,7 @@ namespace SaaSGame.UI
                 outline.effectColor = Hairline;
                 outline.effectDistance = new Vector2(1f, -1f);
                 var shadow = rt.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = Hex("#1E293B2E");
+                shadow.effectColor = Hex("#1F24302E");
                 shadow.effectDistance = new Vector2(0f, -3f);
             }
             Place(rt, x, y, w, h);
@@ -182,7 +182,7 @@ namespace SaaSGame.UI
         {
             var btn = UiHelpers.CreateButton("Button", parent, t, cb);
             var rt = btn.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, 38f);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, 32f);
             var label = btn.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.alignment = TextAlignmentOptions.Left;
             Paint(btn, hot);
@@ -267,7 +267,7 @@ namespace SaaSGame.UI
                         a = Mathf.Lerp(alpha * 0.95f, end + 0.04f, (t - 0.38f) / 0.32f);
                     else
                         a = Mathf.Lerp(end + 0.04f, end, (t - 0.7f) / 0.3f);
-                    pixels[i] = new Color(0.847f, 0.878f, 0.918f, Mathf.Clamp01(a));
+                    pixels[i] = new Color(0.965f, 0.972f, 0.98f, Mathf.Clamp01(a));
                 }
                 tex.SetPixels(pixels);
                 tex.Apply(false, false);
@@ -294,13 +294,13 @@ namespace SaaSGame.UI
 
             Color baseCol = Color.clear;
             if (mode == "card") baseCol = GlassSoft;
-            else if (mode == "soft") baseCol = Hex("#DCE4EE");
+            else if (mode == "soft") baseCol = Hex("#E6EAF1");
             else if (mode == "primary") baseCol = Head;
             if (bright) baseCol = Head;
             else if (selected && mode == "card") baseCol = CardSelected;
 
-            Color hoverCol = bright ? HoverPri : (mode == "card" ? HoverLight : Hex("#1E293B14"));
-            Color pressCol = bright ? PressedPri : (mode == "card" ? PressedLight : Hex("#1E293B24"));
+            Color hoverCol = bright ? HoverPri : (mode == "card" ? HoverLight : Hex("#1F243014"));
+            Color pressCol = bright ? PressedPri : (mode == "card" ? PressedLight : Hex("#1F243024"));
             Color edgeCol = mode == "card" ? (selected ? Head : Border) : (mode == "soft" && !bright ? Hairline : (bright ? HeadLip : Color.clear));
             Color inkCol = bright ? OnPrimary : Ink;
 

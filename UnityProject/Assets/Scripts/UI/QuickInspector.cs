@@ -22,18 +22,18 @@ namespace SaaSGame.UI
     public class QuickInspector
     {
         public static readonly Vector3 Entry = new Vector3(0f, 0f, 2.64f);
-        public static readonly Color Glass = MenuStyle071.Hex("#E0E7F0EB");
-        public static readonly Color GlassSheet = MenuStyle071.Hex("#D8E0EAF5");
-        public static readonly Color GlassSoft = MenuStyle071.Hex("#E5EBF2");
-        public static readonly Color Hairline = MenuStyle071.Hex("#9EB0C4");
-        public static readonly Color TextPri = MenuStyle071.Hex("#1E293B");
-        public static readonly Color TextSec = MenuStyle071.Hex("#475569");
+        public static readonly Color Glass = MenuStyle071.Hex("#FFFFFFF2");
+        public static readonly Color GlassSheet = MenuStyle071.Hex("#FAFBFCF7");
+        public static readonly Color GlassSoft = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color Hairline = MenuStyle071.Hex("#D3D9E3");
+        public static readonly Color TextPri = MenuStyle071.Hex("#1F2430");
+        public static readonly Color TextSec = MenuStyle071.Hex("#5B6475");
         public static readonly Color Emerald = MenuStyle071.Hex("#14532D");
         public static readonly Color Amber = MenuStyle071.Hex("#78350F");
         public static readonly Color Coral = MenuStyle071.Hex("#881337");
-        public static readonly Color Ice = MenuStyle071.Hex("#36537E");
-        public static readonly Color Head = MenuStyle071.Hex("#36537E");
-        public static readonly Color HeadLip = MenuStyle071.Hex("#273E61");
+        public static readonly Color Ice = MenuStyle071.Hex("#2F6FD0");
+        public static readonly Color Head = MenuStyle071.Hex("#2F6FD0");
+        public static readonly Color HeadLip = MenuStyle071.Hex("#2A5FB5");
         public static readonly Color OnPrimary = MenuStyle071.Hex("#F1F5F9");
         public static readonly Color Aqua = Ice;
 
@@ -129,7 +129,7 @@ namespace SaaSGame.UI
                 }
 
                 AddRing(vh, Pin, 6.0f, 1.3f, new Color(Accent.r, Accent.g, Accent.b, 0.38f));
-                AddCircle(vh, Pin, 3.6f, MenuStyle071.Hex("#36537E"));
+                AddCircle(vh, Pin, 3.6f, MenuStyle071.Hex("#2F6FD0"));
                 AddCircle(vh, Pin, 2.2f, MenuStyle071.Hex("#f4f7fb"));
                 AddCircle(vh, Attach, 2.4f, lineCol);
             }
@@ -631,9 +631,9 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 b,
                 hot ? Head : GlassSoft,
-                hot ? MenuStyle071.Hex("#416292") : MenuStyle071.Hex("#EEF3F8"),
-                hot ? MenuStyle071.Hex("#2C466C") : MenuStyle071.Hex("#C9D4E2"),
-                MenuStyle071.Hex("#CBD5E199"),
+                hot ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#E8ECF3"),
+                hot ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#DCE2EC"),
+                MenuStyle071.Hex("#E1E5EC99"),
                 hot ? HeadLip : Hairline,
                 hot ? OnPrimary : TextPri,
                 MenuStyle071.Hex("#64748B"),

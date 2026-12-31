@@ -18,15 +18,15 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Glass = Hex("#E0E7F0EB");
-        public static readonly Color GlassSheet = Hex("#D8E0EAF5");
-        public static readonly Color GlassSoft = Hex("#E5EBF2");
-        public static readonly Color Border = Hex("#B6C4D4");
-        public static readonly Color Hairline = Hex("#9EB0C4");
-        public static readonly Color Lip = Hex("#8D9FB3");
-        public static readonly Color Head = Hex("#36537E");
-        public static readonly Color TextPri = Hex("#1E293B");
-        public static readonly Color TextSec = Hex("#475569");
+        public static readonly Color Glass = Hex("#FFFFFFF2");
+        public static readonly Color GlassSheet = Hex("#FAFBFCF7");
+        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color Border = Hex("#DDE2EA");
+        public static readonly Color Hairline = Hex("#D3D9E3");
+        public static readonly Color Lip = Hex("#D3D9E3");
+        public static readonly Color Head = Hex("#2F6FD0");
+        public static readonly Color TextPri = Hex("#1F2430");
+        public static readonly Color TextSec = Hex("#5B6475");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color WarnBg = Hex("#E8DEC1");
         public static readonly Color WarnEdge = Hex("#CBB985");
@@ -232,8 +232,8 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 ButtonRef,
                 bg,
-                hasItems ? Hex("#EFE6CB") : Hex("#EEF3F8"),
-                hasItems ? Hex("#DDD0AA") : Hex("#C9D4E2"),
+                hasItems ? Hex("#EFE6CB") : Hex("#E8ECF3"),
+                hasItems ? Hex("#DDD0AA") : Hex("#DCE2EC"),
                 Glass,
                 edge,
                 hasItems ? Amber : TextPri,
@@ -364,7 +364,7 @@ namespace SaaSGame.UI
             var close = sc.Btn("NotificationsClose", "×", () => Toggle(sc), Mathf.RoundToInt(w - 46), 10, 32, 30, false, panel);
             var cTmp = close.GetComponentInChildren<TextMeshProUGUI>();
             if (cTmp != null) { cTmp.alignment = TextAlignmentOptions.Center; cTmp.fontSize = 17; }
-            MenuStyle071.ApplyButtonColors(close, GlassSoft, Hex("#EEF3F8"), Hex("#C9D4E2"), GlassSoft, Border, TextPri, TextSec, 17, true);
+            MenuStyle071.ApplyButtonColors(close, GlassSoft, Hex("#E8ECF3"), Hex("#DCE2EC"), GlassSoft, Border, TextPri, TextSec, 17, true);
 
             var sr = UiHelpers.CreateScrollRect(panel, "List", 4f, null, false, true);
             MenuStyle071.Place(sr.GetComponent<RectTransform>(), 12, 56, w - 24f, h - 66f);
@@ -387,7 +387,7 @@ namespace SaaSGame.UI
                     var le = b.gameObject.AddComponent<LayoutElement>();
                     le.preferredHeight = 44f;
                     le.minHeight = 44f;
-                    MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#EEF3F8"), Hex("#D0DAE6"), GlassSoft, Border, TextPri, TextSec, 13, true);
+                    MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#E8ECF3"), Hex("#D0DAE6"), GlassSoft, Border, TextPri, TextSec, 13, true);
                     var bTmp = b.GetComponentInChildren<TextMeshProUGUI>();
                     if (bTmp != null)
                     {
