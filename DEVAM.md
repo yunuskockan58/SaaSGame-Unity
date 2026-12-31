@@ -2,10 +2,10 @@
 
 Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak burası.
 
-## Doğrulama durumu (Windows, Unity 6000.6.10f1, temizlikten sonra)
-- .NET çekirdek testleri: 257/257
+## Doğrulama durumu (Windows, Unity 6000.6.10f1)
+- .NET çekirdek testleri: 243/243
 - Unity EditMode: 18/18, PlayMode uçtan uca oynanış: geçti
-- Full Smoke Audit: 115 kontrol geçti, çalışma hatası 0. Görünen 2 derleyici uyarısı (UAC0005) bu oturumun açılış günlüğünden; kodda kaynağı yok, Unity yeniden açılınca 0 olması beklenir (henüz görülmedi).
+- Full Smoke Audit: 107 kontrol geçti, çalışma hatası 0. 2 derleyici uyarısı açılış günlüğünden.
 - Denenmedi: oyunu fareyle elle oynamak.
 
 ## Temizlikte kaldırılanlar
@@ -15,11 +15,13 @@ Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak buras
 - Hiçbir yerden çağrılmayan yaklaşık 180 kod parçası.
 - Hepsi `47cdf63` kaydında duruyor, gerekirse geri alınabilir.
 
-## Karar bekleyen
-- Eski hikâye bölümleri (9-43 arası aşamalar) hâlâ oyundan ulaşılabiliyor. Bunlar yüzünden görünmeyen eski bir panel çiziliyor ve `Main`, `Menu071`-`Menu080` katman katman duruyor. Kaldırılırsa bu sınıflar birleştirilebilir; eski kayıtlar ve bazı testler etkilenir.
+## Eski hikâye bölümleri kaldırıldı
+- 9. aşamadan sonrası yok; 5. ürün gününden sonra şirket serbest devam eder.
+- `Menu072`-`Menu079`, görünmeyen eski panel ve bölüm testleri silindi. Zincir artık `Main` → `Menu071` → `Menu080`.
+- Eski kayıtlar açılmayabilir (oyun yayınlanmadı, önemsenmiyor).
 
 ## Yapılacaklar
-1. Yukarıdaki karar.
+1. Arayüzün yenilenmesi.
 2. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
 3. Ofis görünümü: geniş pencereler, dolu sunucu dolapları, karakter çeşitliliği.
 4. Büyüme: departmanlar, dinlenme alanı, tuvalet.

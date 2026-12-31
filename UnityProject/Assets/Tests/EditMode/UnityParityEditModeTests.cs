@@ -88,9 +88,7 @@ namespace SaaSGame.Tests.EditMode
             var mainType = GameType("SaaSGame.UI.Main");
             string[] chain =
             {
-                "SaaSGame.UI.Menu071", "SaaSGame.UI.Menu072", "SaaSGame.UI.Menu073", "SaaSGame.UI.Menu074",
-                "SaaSGame.UI.Menu075", "SaaSGame.UI.Menu076", "SaaSGame.UI.Menu077", "SaaSGame.UI.Menu078",
-                "SaaSGame.UI.Menu079", "SaaSGame.UI.Menu080",
+                "SaaSGame.UI.Menu071", "SaaSGame.UI.Menu080",
             };
 
             foreach (var name in chain)

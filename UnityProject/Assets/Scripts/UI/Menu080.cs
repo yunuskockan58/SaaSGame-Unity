@@ -30,7 +30,7 @@ namespace SaaSGame.UI
     /// office audio, modals (scenario, product launch, events, crisis, bankruptcy),
     /// save slots, and HR/management integration.
     /// </summary>
-    public class Menu080 : Menu079
+    public class Menu080 : Menu071
     {
         public static readonly string[][] BuildGroups =
         {
@@ -203,8 +203,6 @@ namespace SaaSGame.UI
                 Btn("InventoryShortcut", Tx("Depo", "Inventory"), () => ManagementMenu.OpenInventory(this), 730, 23, 180, 42, true, workspace);
             else if (Area == 0)
             {
-                if (CanManage()) Btn("Manage", Tx("Yönetici vardiyası", "Management shift"), OpenManagement, 423, 23, 228, 46, true, workspace);
-                if (OpenCompany.Eligible(Sim.Phase, Sim.Goal)) Btn("FreeCompany", Tx("Şirketi sürdür", "Continue company"), OpenContinuation, 662, 23, 246, 46, true, workspace);
             }
             DepartmentActions(workspace);
         }
@@ -2671,10 +2669,6 @@ namespace SaaSGame.UI
                 {
                     StartSceneWork();
                 }
-                else if (!Building && !Unified() && p.z < -1.12f && p.x > 1.54f && p.x < 3.1f && CanManage())
-                {
-                    OpenManagement();
-                }
                 else if (!Building && !Walk && ConfirmAction == "")
                 {
                     SelectedItem = "";
@@ -2756,58 +2750,10 @@ namespace SaaSGame.UI
                 if (new Vector2(to.x, to.z).sqrMagnitude > 0.0001f)
                     Person.transform.localEulerAngles = new Vector3(0f, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 0f);
             }
-            if (id.StartsWith("annex_") && Sim.Management.GetBool("closed", false))
-            {
-                OpenRoom();
-                return;
-            }
-            if (id.StartsWith("annex_") && CanManage())
-            {
-                OpenManagement();
-                return;
-            }
             var kind = e.GetString("kind", "");
-            if (id.StartsWith("office_"))
-            {
-                var group = id == "office_unit" ? 0 : (id == "office_rack" ? 1 : 2);
-                var tiers = EquipmentCatalog.Tiers(group);
-                var pick = Sim.GearPicks()[group];
-                if (!Sim.GearEnabled || pick < 0 || pick >= tiers.Count)
-                {
-                    StudioNote = ProductName(kind) + " · " + Tx("Yerleşik ofis ekipmanı", "Installed office equipment");
-                }
-                else
-                {
-                    var spec = tiers[pick];
-                    var stat = group == 0
-                        ? Tx("İşlem: ", "Compute: ") + spec.GetInt("compute", 0)
-                        : group == 1
-                            ? Tx("Kabin yuvası: ", "Rack slots: ") + spec.GetInt("slots", 0)
-                            : Tx("Soğutma: ", "Cooling: ") + spec.GetInt("cooling", 0);
-                    StudioNote = ProductName(kind) + " · " + stat;
-                }
-            }
-            else
-            {
-                StudioNote = ProductName(kind) + " · " + Tx("Yerinde incelendi", "Inspected on site");
-            }
+            StudioNote = ProductName(kind) + " · " + Tx("Yerinde incelendi", "Inspected on site");
             NotifyOffice(StudioNote);
             Refresh();
-        }
-
-        public override void PositionOps()
-        {
-            base.PositionOps();
-            var id = InspectedFixture;
-            var items = Data().GetDict("items");
-            if (!items.ContainsKey(id)) id = "annex_cooler";
-            if (Unified() && items.ContainsKey(id) && StudioSet != null && OpsCam != null)
-            {
-                var target = StudioSet.Center(items.GetDict(id)) + Vector3.up * 0.65f;
-                var offset = CloseView ? new Vector3(-1.23f, 0.76f, 2.05f) : new Vector3(4.4f, 5.68f, 8.35f);
-                OpsCam.transform.position = target + offset;
-                OpsCam.transform.LookAt(target);
-            }
         }
 
         public void CancelWalk()
@@ -2992,8 +2938,7 @@ namespace SaaSGame.UI
                     break;
                 }
                 default:
-                    if (!Sim.ManagementAction(action))
-                        Sim.CompanyAction(action);
+                    Sim.CompanyAction(action);
                     break;
             }
             if (Sim.Cash != before && action != "next" && action != "saas_continue" && action != "saas_host")
@@ -3513,7 +3458,6 @@ namespace SaaSGame.UI
             if (Sim.Phase > 8)
             {
                 if (!onlyTeam) ManagementMenu.PeriodCard(this, outRoot, true);
-                if (onlyTeam) GuidedCrewUi.Draw(this, outRoot);
                 base.StageActions(outRoot, onlyTeam);
                 return;
             }
@@ -3638,12 +3582,6 @@ namespace SaaSGame.UI
                 Put(Tx("İlerleme silinecek. Kesinti ", "Progress will be lost. Penalty ") + cost, 25, 85, 528, 43, 18, MenuStyle071.Gold, card);
                 Btn("Cancel", Tx("İşe dön", "Keep job"), () => ConfirmAsk(""), 25, 164, 245, 48, true, card);
                 Btn("Confirm", Tx("İptali onayla", "Confirm cancellation"), ConfirmYes, 286, 164, 260, 48, false, card);
-                return;
-            }
-            if (ConfirmAction == "cancel_project")
-            {
-                ConfirmAction = "";
-                Ca("cancel");
                 return;
             }
             base.Confirmation();
@@ -3892,7 +3830,7 @@ namespace SaaSGame.UI
             {
                 if (Working)
                 {
-                    if (!Sim.CompanyAction("work")) NotifyOffice(Word(Sim.CompanyReason("work")));
+                    if (!Sim.CompanyAction("work")) NotifyOffice(DisplayText.L(Sim.CompanyReason("work")));
                     StopDesk();
                     Refresh();
                 }
@@ -4100,8 +4038,6 @@ namespace SaaSGame.UI
             if (unifiedMode || isEmptyLot)
             {
                 if (AnnexChassis != null) AnnexChassis.SetActive(false);
-                if (Airflow != null) Airflow.SetActive(false);
-                if (SignalLamp != null) SignalLamp.SetActive(false);
                 if (StarterProps != null && isEmptyLot) foreach (var go in StarterProps) if (go != null) go.SetActive(false);
                 if (OfficeChair != null && isEmptyLot) OfficeChair.SetActive(false);
             }
@@ -4151,7 +4087,6 @@ namespace SaaSGame.UI
                 var plantLabel = EquipmentFault() ? Tx("! Tesis: fan arızası", "! Plant: fan fault")
                     : (EquipmentOn() ? Tx("Sabit tesis: klima açık", "Fixed plant: AC on") : Tx("Sabit tesis: klima kapalı", "Fixed plant: AC off"));
                 Put(plantLabel, 998, 85, 257, 26, 15, EquipmentFault() ? MenuStyle071.Gold : MenuStyle071.Muted);
-                Btn("PlantOps", Tx("Teknik tesis", "Plant controls"), OpenManagement, 1084, 111, 173, 34);
             }
 
             if (!Building && Sim.Phase >= 9 && items.ContainsKey(SelectedItem))
@@ -4223,7 +4158,6 @@ namespace SaaSGame.UI
                 else Btn("DeskJob", Tx("Sonraki iş", "Next action"), () => Section(0), 8, 7, 157, 40, true, bottom);
 
                 if (Sim.Phase == 43)
-                    Btn("ContinueHUD", Tx("Şirketi sürdür", "Continue company"), OpenContinuation, 173, 7, 177, 40, false, bottom);
 
                 if (items.ContainsKey(SelectedItem))
                 {
@@ -4944,7 +4878,7 @@ namespace SaaSGame.UI
                 case "no_door_route": return Tx("Koridordan kapıya yol kapalı", "No route from corridor to door");
                 case "no_desk_route": return Tx("Masaya yürüyüş yolu kapalı", "No walkable approach to a desk");
                 case "founder_here": return Tx("Kurucu alanda; önce dışarı çık", "Move the founder out of this space");
-                default: return Word(k);
+                default: return DisplayText.L(k);
             }
         }
 

@@ -163,7 +163,7 @@ public static class FullSmokeAudit
 
             SafeStep("Menu080.OnInput overrides Main.OnInput & InputHandled prevents double-dispatch", () =>
             {
-                Type[] chain = { typeof(Menu071), typeof(Menu072), typeof(Menu073), typeof(Menu074), typeof(Menu075), typeof(Menu076), typeof(Menu077), typeof(Menu078), typeof(Menu079), typeof(Menu080) };
+                Type[] chain = { typeof(Menu071), typeof(Menu080) };
                 foreach (var t in chain)
                 {
                     var onInput = t.GetMethod("OnInput", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -208,9 +208,7 @@ public static class FullSmokeAudit
             SafeStep("Menu080.OnReady()", () => menu.OnReady());
 
             // 3. Check canvases & scalers
-            var mainCanvas = menu.transform.Find("MainCanvas");
-            Check(mainCanvas != null && !mainCanvas.gameObject.activeSelf, "MainCanvas hidden in Menu080",
-                mainCanvas == null ? "null" : $"activeSelf={mainCanvas.gameObject.activeSelf}");
+            Check(menu.transform.Find("MainCanvas") == null, "No legacy MainCanvas");
 
             var menuCanvas = menu.transform.Find("MenuCanvas");
             Check(menuCanvas != null && menuCanvas.gameObject.activeSelf, "MenuCanvas active");

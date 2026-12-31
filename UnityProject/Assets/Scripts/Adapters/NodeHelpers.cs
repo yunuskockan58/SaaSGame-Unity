@@ -32,17 +32,6 @@ namespace SaaSGame.Adapters
             return mat;
         }
 
-        public static GameObject CreateBox(string name, Vector3 size, Color color, Transform parent = null)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.localScale = size;
-            if (parent != null) go.transform.SetParent(parent, false);
-            var renderer = go.GetComponent<MeshRenderer>();
-            if (renderer != null) renderer.sharedMaterial = CreateStandardMaterial(color);
-            return go;
-        }
-
         public static void SafeDestroy(UnityEngine.Object obj)
         {
             if (obj == null) return;

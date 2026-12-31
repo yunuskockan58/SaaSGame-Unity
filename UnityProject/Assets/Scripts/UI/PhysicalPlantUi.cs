@@ -171,8 +171,8 @@ namespace SaaSGame.UI
                         bool here = assignDict.GetString(client, "") == occupied;
                         string action = $"{client}|{occupied}";
                         string why = here ? "" : s.PlantHostActionReason(action);
-                        string desc = here ? $"{sc.Word(HostRoom.Health(s.Hosts, client))} · {s.Hosts.GetDict("service").GetInt(client, 0)}"
-                            : (!string.IsNullOrEmpty(why) ? sc.Word(why) : sc.Tx("Taşınabilir", "Available to migrate"));
+                        string desc = here ? $"{DisplayText.L(HostRoom.Health(s.Hosts, client))} · {s.Hosts.GetDict("service").GetInt(client, 0)}"
+                            : (!string.IsNullOrEmpty(why) ? DisplayText.L(why) : sc.Tx("Taşınabilir", "Available to migrate"));
                         sc.Put($"{cname} · {desc}", 12, y, 379, 34, 16, (here && zone.GetInt("hot", 0) > 0) ? MenuStyle071.Gold : MenuStyle071.Ink, panel);
                         y += 36;
                         var b = sc.Btn("PlantClient" + client, here ? sc.Tx("Burada çalışıyor", "Hosted here") : sc.Tx("Bu müşteriyi taşı", "Migrate customer"), () => Assign(sc, action), 12, y, 210, 40, false, panel);

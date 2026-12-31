@@ -84,9 +84,6 @@ namespace SaaSGame.UI
             SetActiveCamera(StageCam);
             TitlePose(true);
 
-            var mainCanvas = transform.Find("MainCanvas");
-            if (mainCanvas != null) mainCanvas.gameObject.SetActive(false);
-
             var canvasGo = new GameObject("MenuCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.GetComponent<Canvas>();
@@ -504,11 +501,6 @@ namespace SaaSGame.UI
             Btn("Confirm", Tx("Onayla", "Confirm"), ConfirmYes, 273, 185, 255, 46, false, card);
         }
 
-        public override void Action(string t, Action f, bool disabled, string methodTag)
-        {
-            base.Action(t, f, disabled, methodTag);
-        }
-
         public virtual string[] TabNames()
         {
             return new[]
@@ -812,50 +804,8 @@ namespace SaaSGame.UI
                 Body(right, Tx("Ofis donanımı • sahne modeli. Satın alınabilir bir yükseltme değil.", "Office furnishing • scene model, not a purchasable upgrade."));
                 return;
             }
-            var quote = Sim.GearQuote(EquipmentGroup, EquipmentIndex);
             Body(right, string.Format(Tx("Bedel ${0}   ·   Günlük gider ${1}", "Price ${0}   ·   Daily cost ${1}"),
                 chosen.GetInt("price", 0), chosen.GetInt("daily", 0)), 17, MenuStyle071.Gold);
-            if (chosen.ContainsKey("compute"))
-                Body(right, string.Format(Tx("İşlem kapasitesi: {0} · Kabin ihtiyacı: {1} yuva", "Compute rating: {0} · Rack slots required: {1}"),
-                    chosen.GetInt("compute", 0), chosen.GetInt("slots", 0)));
-            if (quote.GetInt("cap", 0) == 0)
-                Body(right, Tx("Mevcut kurulumda çalışmaz. Eksik koşul: ", "Cannot operate in this configuration. Constraint: ") + DisplayText.L(quote.GetString("reason", "")), 16, MenuStyle071.Gold);
-            else
-                Body(right, string.Format(Tx("Kurulum sonrası kullanılabilir kapasite: {0}", "Usable capacity after installation: {0}"), quote.GetInt("cap", 0)));
-
-            if (Sim.Phase == 11 && !Sim.RackOwned && !Sim.Uplink)
-            {
-                var allowed = quote.GetBool("allowed", false);
-                if (PreviewGroup == EquipmentGroup && PreviewIndex == EquipmentIndex)
-                {
-                    Body(right, string.Format(Tx("Onayda kasadan ${0} düşer.", "Confirm to spend ${0} from cash."), quote.GetInt("price", 0)));
-                    var b = UiHelpers.CreateButton("ConfirmInstall", right, Tx("Kurulumu onayla", "Confirm installation"), () => { ConfirmPreview(); Refresh(); });
-                    MenuStyle071.Paint(b, true);
-                    b.interactable = allowed;
-                    var bLe = b.gameObject.AddComponent<LayoutElement>();
-                    bLe.minHeight = 40f;
-                }
-                else
-                {
-                    var b = UiHelpers.CreateButton("ReviewInstall", right, Tx("Kurulumu incele", "Review installation"), () => { SetPreview(EquipmentGroup, EquipmentIndex); Refresh(); });
-                    MenuStyle071.Paint(b, true);
-                    b.interactable = allowed;
-                    var bLe = b.gameObject.AddComponent<LayoutElement>();
-                    bLe.minHeight = 40f;
-                }
-                if (!allowed)
-                {
-                    Body(right, quote.GetBool("already", false)
-                        ? Tx("Zaten kurulu.", "Already installed.")
-                        : (Sim.Cash < quote.GetInt("price", 0)
-                            ? Tx("Yetersiz bütçe.", "Insufficient cash.")
-                            : Tx("Alan yetersiz.", "Not enough floor space.")));
-                }
-            }
-            else
-            {
-                Body(right, Tx("Katalog önizlemesi. Satın alma, uygun hosting işi sırasında açılır.", "Catalogue preview. Purchase opens during an eligible hosting job."));
-            }
         }
 
         public void AssetPreview(Transform outRoot, string id)
