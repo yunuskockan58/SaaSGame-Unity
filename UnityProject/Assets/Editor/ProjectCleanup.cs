@@ -10,7 +10,7 @@ public static class ProjectCleanup
     {
         "chair_0_ChairWeave.png", "chair_1_ChairWeave.png", "chair_2_ChairWeave.png",
         "cooler_floor_0.png", "cooler_wall_0.png", "sofa_SofaWeave.png",
-        "desk.glb", "pc.glb",
+        "desk.glb", "pc.glb", "lamp.glb", "headset.glb",
     };
 
     [MenuItem("SaaSGame/Remove Old Equipment Files")]

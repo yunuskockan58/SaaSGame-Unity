@@ -36,7 +36,7 @@ namespace SaaSGame.UI
         {
             new[] { "box_room", "free_wall", "free_door", "free_window", "floor_paint" },
             new[] { "station", "parts" },
-            new[] { "rack", "ac", "coffee", "sofa", "meeting", "plant", "lamp" },
+            new[] { "rack", "ac", "coffee", "sofa", "meeting", "plant", "floor_lamp", "wall_lamp" },
             new[] { "select", "copy_bp", "place_bp" },
         };
 
@@ -417,6 +417,7 @@ namespace SaaSGame.UI
                     FeedbackLoading = true;
                     ResetOffice();
                     Generation += 1;
+                    RetiredEquipment.Clear(incoming);
                     Sim = incoming;
                     PlayingSession = true;
                     TitlePose(false);
@@ -624,6 +625,7 @@ namespace SaaSGame.UI
             FeedbackLoading = true;
             ResetOffice();
             Generation += 1;
+            RetiredEquipment.Clear(incoming);
             Sim = incoming;
             PlayingSession = true;
             TitlePose(false);
@@ -1851,12 +1853,12 @@ namespace SaaSGame.UI
             if (k == "bulldoze") BuildCategory = -1;
             else
             {
-                var inParts = BuildCategory == 1 && (k == "desk" || k == "pc" || k == "monitor" || k == "headset");
+                var inParts = BuildCategory == 1 && (k == "desk" || k == "pc" || k == "monitor");
                 for (var i = 0; i < BuildGroups.Length; i++)
                 {
                     if (!inParts && Array.IndexOf(BuildGroups[i], k) >= 0) { BuildCategory = i; break; }
                 }
-                if (k == "area" || k == "desk" || k == "pc" || k == "monitor" || k == "headset") BuildCategory = 1;
+                if (k == "area" || k == "desk" || k == "pc" || k == "monitor") BuildCategory = 1;
                 if (k == "depot" || k == "move") BuildCategory = 3;
             }
             Tier = 0;
@@ -4321,7 +4323,7 @@ namespace SaaSGame.UI
             var d = Data();
             var items = d.GetDict("items");
             var hasStationArea = BuildCategory == 1 && (Tool == "station" || Tool == "area");
-            var hasPartsRow = BuildCategory == 1 && (Tool == "parts" || Tool == "desk" || Tool == "pc" || Tool == "monitor" || Tool == "headset");
+            var hasPartsRow = BuildCategory == 1 && (Tool == "parts" || Tool == "desk" || Tool == "pc" || Tool == "monitor");
             var hasEquipModels = BuildCategory == 2 && Sim.Phase == 8 && Sim.Product && (Tool == "rack" || Tool == "ac");
             var hasSelectActions = Tool == "select" && (items.ContainsKey(SelectedItem) || (!string.IsNullOrEmpty(SelectedRoom) && StudioLayout.RoomById(d, SelectedRoom).Count > 0));
             var hasMatPills = Tool == "box_room" || Tool == "free_wall" || Tool == "free_door" || Tool == "floor_paint";
@@ -4406,7 +4408,7 @@ namespace SaaSGame.UI
                 else if (BuildCategory == 1)
                 {
                     Station.Draw(this, tools, rowY, hasStationArea ? pillY : -1);
-                    var psel = Tool == "parts" || Tool == "desk" || Tool == "pc" || Tool == "monitor" || Tool == "headset";
+                    var psel = Tool == "parts" || Tool == "desk" || Tool == "pc" || Tool == "monitor";
                     var pb = Btn("Toolparts", Tx("Parçalar", "Parts"), () => ChooseTool("parts"), 568, rowY, 164, 36, false, tools);
                     MenuStyle071.ActionBtn(pb, 164, 36, psel, 13, "soft", "parts");
                     StyleGlassBuildButton(pb, psel);
@@ -4440,7 +4442,8 @@ namespace SaaSGame.UI
                         ["sofa"] = Tx("Kanepe", "Sofa"),
                         ["meeting"] = Tx("Toplantı", "Meeting"),
                         ["plant"] = Tx("Bitki", "Plant"),
-                        ["lamp"] = Tx("Lamba", "Lamp"),
+                        ["floor_lamp"] = Tx("Ayaklı lamba", "Floor lamp"),
+                        ["wall_lamp"] = Tx("Duvar lambası", "Wall lamp"),
                     };
                     for (var i = 0; i < BuildGroups[2].Length; i++)
                     {
@@ -4698,6 +4701,10 @@ namespace SaaSGame.UI
                 hint = ProductName(Tool) + "  ·  " + Tx("Bir masaya tıkla, sonra onayla.", "Click a desk, then confirm.");
             if (Tool == "plant")
                 hint = Tx("Yakın masalara konfor sağlayacak boş bir karo seç.", "Choose a free tile near the desks you want to improve.");
+            if (Tool == "floor_lamp")
+                hint = Tx("Masaların yakınına koy: akşam çevresindeki herkes daha verimli olur.", "Place it near desks: everyone around it works better in the evening.");
+            if (Tool == "wall_lamp")
+                hint = Tx("Duvar dibindeki bir kareye tıkla; altındaki zemin boş kalır. R: duvar değiştir.", "Click a tile beside a wall; the floor below stays free. R: change wall.");
             if (Tool == "sofa" || Tool == "snack" || Tool == "meeting" || Tool == "ops_kiosk")
                 hint = Quick.PlacementTip(this, Tool);
             if (StudioLayout.C.GetDict("assets").ContainsKey(Tool))
@@ -5010,6 +5017,8 @@ namespace SaaSGame.UI
                 case "monitor": return Tx("Monitör", "Monitor");
                 case "headset": return Tx("Kulaklık", "Headset");
                 case "lamp": return Tx("Lamba", "Lamp");
+                case "floor_lamp": return Tx("Ayaklı lamba", "Floor lamp");
+                case "wall_lamp": return Tx("Duvar lambası", "Wall lamp");
                 case "plant": return Tx("Bitki", "Plant");
                 case "office_rack": return Tx("Ofis kabini", "Office cabinet");
                 case "office_unit": return Tx("Ofis sunucusu", "Office server");

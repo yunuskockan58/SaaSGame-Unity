@@ -75,10 +75,10 @@ namespace SaaSGame.UI
                         string comp = m.GetString("complaint", "");
                         if (comp == "noise" || comp == "both")
                         {
-                            detail = sc.Tx("Fan sesi ×1,5 · Kulaklık veya duvar önerilir", "Fan noise ×1.5 · Use headphones or walls");
+                            detail = sc.Tx("Fan sesi ×1,5 · Sunucuyu duvarla ayır", "Fan noise ×1.5 · Wall off the rack");
                             warning = true;
                         }
-                        else if (working && (m.GetDouble("noise", 0) < 0.35 || m.GetBool("headset", false)))
+                        else if (working && m.GetDouble("noise", 0) < 0.35)
                         {
                             detail = sc.Tx("Sessiz masa · Konfor +3", "Quiet desk · Comfort +3");
                         }

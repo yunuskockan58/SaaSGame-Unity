@@ -111,6 +111,28 @@ namespace SaaSGame.Core.Office
             return outRects;
         }
 
+        /// <summary>Wall a hanging item uses, as the direction from its cell to that wall. Prefers the wall behind the chosen rotation; Zero when there is none.</summary>
+        public static Int2 WallSide(Dictionary<string, object> d, Dictionary<string, object> item)
+        {
+            var pos = StudioLayout.Footprint(item).Position;
+            var cell = new Int2(pos.X, pos.Y);
+            var walls = d.GetDict("walls");
+            var rooms = RoomRects(d);
+            var rot = Math.Abs(item.GetInt("rot", 0)) % 4;
+            var behind = new[] { new Int2(0, -1), new Int2(-1, 0), new Int2(0, 1), new Int2(1, 0) };
+            for (var i = 0; i < 4; i++)
+            {
+                var dir = behind[(rot + i) % 4];
+                var next = cell + dir;
+                var edge = FreeformWalls.EdgeBetween(cell, next);
+                if (edge != "" && walls.ContainsKey(edge)) return dir;
+                foreach (var room in rooms)
+                    if (room.HasPoint(cell) != room.HasPoint(next)) return dir;
+                if (!d.GetBool("empty_lot", false) && !StudioLayout.WorkFloor(d, next)) return dir;
+            }
+            return new Int2(0, 0);
+        }
+
         public static bool HasAdjacentWall(Dictionary<string, object> d, Int2 pos, Int2 span)
         {
             var area = new Rect2i(pos, span);
@@ -347,8 +369,10 @@ namespace SaaSGame.Core.Office
                     return "Destek +%10";
                 case "plant":
                     return "Stres -%3 · Konfor";
-                case "lamp":
-                    return "Gece Verimi +%4";
+                case "floor_lamp":
+                    return "Akşam ışığı · Geniş alan";
+                case "wall_lamp":
+                    return "Akşam ışığı · Yakın çevre";
                 case "meeting":
                     return "Prestij +2";
                 case "coffee":

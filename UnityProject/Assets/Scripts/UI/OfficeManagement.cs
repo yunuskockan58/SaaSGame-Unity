@@ -92,7 +92,7 @@ namespace SaaSGame.UI
         [NonSerialized] private StudioHardware _fallbackHardware;
         [NonSerialized] private RectTransform _activeTooltip;
 
-        private static readonly string[] Fittable = { "pc", "monitor", "headset", "lamp" };
+        private static readonly string[] Fittable = { "pc", "monitor" };
 
         private static readonly (string Num, string Tr, string En)[] DeptShort =
         {
@@ -1653,7 +1653,7 @@ namespace SaaSGame.UI
             }
 
             sc.Put(sc.Tx("Parçalar ve ofis düzeni", "Components and layout"), 28, 335, 568, 34, 19, MenuStyle071.Ink, p);
-            string[] catalog = { "desk", "pc", "coffee", "room", "rack", "ac", "monitor", "headset", "lamp", "plant", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
+            string[] catalog = { "desk", "pc", "coffee", "room", "rack", "ac", "monitor", "floor_lamp", "wall_lamp", "plant", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
             var roomCfg = StudioLayout.C.GetDict("room");
             for (var i = 0; i < catalog.Length; i++)
             {
@@ -1990,7 +1990,7 @@ namespace SaaSGame.UI
 
             var choice = Box(p, "StockChoices", 28, 137, 364, 389, ObsInset, ObsHairline);
             sc.Put(sc.Tx("PARÇA TÜRÜ", "PART TYPE"), 16, 13, 321, 32, 16, Sea, choice);
-            string[] products = { "pc", "desk", "monitor", "headset", "lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "ops_kiosk" };
+            string[] products = { "pc", "desk", "monitor", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "ops_kiosk" };
             for (var i = 0; i < products.Length; i++)
             {
                 var k = products[i];

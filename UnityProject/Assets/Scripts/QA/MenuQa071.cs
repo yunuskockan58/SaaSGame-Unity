@@ -89,8 +89,8 @@ namespace SaaSGame.QA
             var category = toolId switch
             {
                 "box_room" or "free_wall" or "free_door" or "free_window" or "floor_paint" => 0,
-                "station" or "desk" or "pc" or "chair" or "lamp" or "parts" => 1,
-                "rack" or "ac" or "coffee" or "plant" or "sofa" or "meeting" => 2,
+                "station" or "desk" or "pc" or "chair" or "parts" => 1,
+                "rack" or "ac" or "coffee" or "plant" or "floor_lamp" or "wall_lamp" or "sofa" or "meeting" => 2,
                 "select" or "move" or "style" or "copy_bp" or "place_bp" => 3,
                 "bulldoze" or "undo" => 4,
                 _ => -1,

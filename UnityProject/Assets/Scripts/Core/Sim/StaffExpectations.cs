@@ -10,33 +10,33 @@ namespace SaaSGame.Core.Sim
         {
             ["sales"] = new Dictionary<string, Dictionary<string, int>>
             {
-                ["junior"] = new Dictionary<string, int> { ["pc"] = 0, ["headset"] = 0 },
-                ["mid"] = new Dictionary<string, int> { ["pc"] = 0, ["headset"] = 0, ["monitor"] = 0 },
-                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1, ["headset"] = 0 },
+                ["junior"] = new Dictionary<string, int> { ["pc"] = 0 },
+                ["mid"] = new Dictionary<string, int> { ["pc"] = 0, ["monitor"] = 0 },
+                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1 },
             },
             ["support"] = new Dictionary<string, Dictionary<string, int>>
             {
-                ["junior"] = new Dictionary<string, int> { ["pc"] = 0, ["headset"] = 0 },
-                ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["headset"] = 0, ["monitor"] = 1 },
-                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["headset"] = 0, ["monitor"] = 2 },
+                ["junior"] = new Dictionary<string, int> { ["pc"] = 0 },
+                ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1 },
+                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 2 },
             },
             ["network"] = new Dictionary<string, Dictionary<string, int>>
             {
                 ["junior"] = new Dictionary<string, int> { ["pc"] = 0, ["monitor"] = 0 },
-                ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1, ["lamp"] = 0 },
-                ["senior"] = new Dictionary<string, int> { ["pc"] = 2, ["monitor"] = 2, ["headset"] = 0 },
+                ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1 },
+                ["senior"] = new Dictionary<string, int> { ["pc"] = 2, ["monitor"] = 2 },
             },
             ["dev"] = new Dictionary<string, Dictionary<string, int>>
             {
                 ["junior"] = new Dictionary<string, int> { ["pc"] = 0, ["monitor"] = 0 },
                 ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1 },
-                ["senior"] = new Dictionary<string, int> { ["pc"] = 2, ["monitor"] = 2, ["lamp"] = 0 },
+                ["senior"] = new Dictionary<string, int> { ["pc"] = 2, ["monitor"] = 2 },
             },
             ["systems"] = new Dictionary<string, Dictionary<string, int>>
             {
-                ["junior"] = new Dictionary<string, int> { ["pc"] = 0, ["headset"] = 0 },
-                ["mid"] = new Dictionary<string, int> { ["pc"] = 1, ["headset"] = 0 },
-                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["headset"] = 0, ["monitor"] = 1 },
+                ["junior"] = new Dictionary<string, int> { ["pc"] = 0 },
+                ["mid"] = new Dictionary<string, int> { ["pc"] = 1 },
+                ["senior"] = new Dictionary<string, int> { ["pc"] = 1, ["monitor"] = 1 },
             },
         };
 
@@ -61,7 +61,6 @@ namespace SaaSGame.Core.Sim
             if (band == "lead")
             {
                 need["monitor"] = 2;
-                need["lamp"] = 0;
             }
             return need;
         }

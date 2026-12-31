@@ -125,11 +125,38 @@ public static class CaptureUnityScreens
             menu.Pinned = true;
             menu.ConfirmLayout();
 
+            foreach (var (kind, dx, dy) in new[] { ("floor_lamp", 0, 3), ("wall_lamp", 4, 0), ("plant", 4, 3) })
+            {
+                menu.Candidate = new Dictionary<string, object>
+                {
+                    ["op"] = "put",
+                    ["kind"] = kind,
+                    ["pos"] = new List<object> { fCell.X + dx, fCell.Y + dy },
+                    ["rot"] = 0,
+                };
+                menu.Pinned = true;
+                menu.ConfirmLayout();
+            }
+
             menu.Building = false;
             menu.SyncStudio();
             menu.Crew?.Sync(menu.Sim, true);
             menu.Refresh();
             Capture(menu, menuCanvas, menu.IsoCamera, "05_built_studio_play.png");
+
+            // 05b_office_close.png: same room without the interface, zoomed in
+            var iso = menu.IsoCamera;
+            var wideSize = iso.orthographicSize;
+            var widePos = iso.transform.position;
+            var roomAt = StudioLayout.Ground(new System.Numerics.Vector2(fCell.X + 2.5f, fCell.Y + 2f));
+            iso.transform.position = new Vector3(roomAt.X, 0.5f, roomAt.Z) - iso.transform.forward * 20f;
+            var wasOrtho = iso.orthographic;
+            iso.orthographic = true;
+            iso.orthographicSize = 1.9f;
+            Capture(menu, null, iso, "05b_office_close.png");
+            iso.transform.position = widePos;
+            iso.orthographicSize = wideSize;
+            iso.orthographic = wasOrtho;
 
             // 06_jobs_panel.png
             menu.Nav("company");

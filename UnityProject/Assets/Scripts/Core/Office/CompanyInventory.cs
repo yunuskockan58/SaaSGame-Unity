@@ -8,7 +8,7 @@ namespace SaaSGame.Core.Office
     {
         public static readonly List<string> Ops = new List<string> { "store", "install", "upgrade", "sell", "stock", "event_stock" };
         public static readonly List<string> Mounted = new List<string> { "pc", "chair", "monitor", "headset", "lamp" };
-        public static readonly List<string> Tradable = new List<string> { "desk", "pc", "chair", "monitor", "headset", "lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
+        public static readonly List<string> Tradable = new List<string> { "desk", "pc", "chair", "monitor", "headset", "lamp", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
         public static readonly int MaxDay = 1000001;
         public static int MAX_DAY => MaxDay;
         public static readonly int MaxTicks = 2000000000;

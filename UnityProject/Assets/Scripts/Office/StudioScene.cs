@@ -1191,6 +1191,16 @@ namespace SaaSGame.Office
             return GroundUnity(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f);
         }
 
+        private static void WallLampPose(Dictionary<string, object> d, Dictionary<string, object> e, ref Vector3 at, ref float angle)
+        {
+            var side = EquipmentRules.WallSide(d, e);
+            at.y = 1.32f;
+            if (side.X == 0 && side.Y == 0) return;
+            var toWall = new Vector3(side.X, 0f, side.Y);
+            at += toWall * (CellSize() * 0.5f - 0.055f);
+            angle = Mathf.Atan2(-toWall.x, -toWall.z);
+        }
+
         private GameObject Equipment(string kind, int tier, Vector3 target, float angle, Transform parent, string ownerItemId = "", string mode = "project")
         {
             var go = Hardware.InstantiateModel(kind, tier, parent, mode);
@@ -1479,7 +1489,7 @@ namespace SaaSGame.Office
                 if (Objects.ContainsKey(id)) continue;
                 var e = items.GetDict(id);
                 var kind = e.GetString("kind", "");
-                if (kind == "chair") continue;
+                if (kind == "chair" || RetiredEquipment.Is(kind)) continue;
 
                 var f = StudioLayout.Footprint(e);
                 var target = StudioLayout.MountedKind(kind) ? Center(items.GetDict(e.GetString("desk", ""))) : Center(e);
@@ -1494,6 +1504,8 @@ namespace SaaSGame.Office
                     Box(target + new Vector3(0f, 0.32f, 0f), new Vector3(0.39f, 0.64f, 0.40f), Hex("#293849"), root.transform);
                     target.y = 0.64f;
                 }
+
+                if (StudioLayout.WallLamp(e)) WallLampPose(d, e, ref target, ref angle);
 
                 var modelParent = root.transform;
                 var supported = e.GetBool("open_support", false);
@@ -2408,6 +2420,15 @@ namespace SaaSGame.Office
                         pos.z = GroundUnity(f.End.X, f.End.Y).z - 0.095f;
                         angle = Mathf.PI;
                     }
+                }
+
+                if (kind == "wall_lamp")
+                {
+                    var hanging = new Dictionary<string, object>
+                    {
+                        ["kind"] = kind, ["pos"] = a.GetList("pos"), ["rot"] = a.GetInt("rot", 0),
+                    };
+                    WallLampPose(d, hanging, ref pos, ref angle);
                 }
 
                 var level = source.GetInt("tier", 0);

@@ -502,7 +502,7 @@ namespace SaaSGame.Tests.PlayMode
 
             ClickButton(menu, "OpenStock");
             yield return null;
-            ClickButton(menu, "StockKind_lamp");
+            ClickButton(menu, "StockKind_monitor");
             yield return null;
             ClickButton(menu, "BuyToInventory");
             yield return null;
@@ -521,7 +521,7 @@ namespace SaaSGame.Tests.PlayMode
             string remainingDepotId = "";
             foreach (var dk in data.GetDict("depot").Keys) { remainingDepotId = dk; break; }
             Assert.IsFalse(string.IsNullOrEmpty(remainingDepotId));
-            string partKind = data.GetDict("depot").GetDict(remainingDepotId).GetString("kind", "lamp");
+            string partKind = data.GetDict("depot").GetDict(remainingDepotId).GetString("kind", "monitor");
             Call(mgmt, "OpenUpgrade", menu, deskId, "");
             yield return null;
             Call(mgmt, "TargetTransaction", menu, new Dictionary<string, object> { ["op"] = "install", ["id"] = remainingDepotId, ["desk"] = deskId });

@@ -10,6 +10,8 @@
  "monitor":{"cost":54,"height":0.37,"span":[1,1],"upgrades":[{"cost":116,"rate":1.0},{"cost":205,"rate":1.0}]},
  "headset":{"mesh":"headset","cost":35,"height":0.21,"span":[1,1]},
  "lamp":{"mesh":"lamp","cost":26,"height":0.34,"span":[1,1],"buff":{"fatigue_relief_pct":4,"cap_pct":12}},
+ "floor_lamp":{"mesh":"floor_lamp","cost":58,"height":1.55,"span":[1,1],"buff":{"fatigue_relief_pct":4,"cap_pct":12}},
+ "wall_lamp":{"mesh":"wall_lamp","cost":36,"height":0.26,"span":[1,1],"mount":"wall","buff":{"fatigue_relief_pct":2,"cap_pct":12}},
  "plant":{"mesh":"plant","cost":32,"height":0.63,"span":[1,1],"buff":{"stress_relief_pct":3,"cap_pct":12,"comfort":1}},
  "sofa":{"mesh":"sofa","cost":125,"height":0.87,"span":[3,1],"buff":{"rest_recovery_pct":20}},
  "snack":{"mesh":"snack","cost":68,"height":1.40,"span":[1,1],"buff":{"break_recovery_pct":15}},

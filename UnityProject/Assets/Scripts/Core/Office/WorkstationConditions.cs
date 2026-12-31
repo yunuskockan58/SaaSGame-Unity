@@ -17,6 +17,10 @@ namespace SaaSGame.Core.Office
         public static double MentorDistance = 3.0;
         public static double NoiseSensitiveFansMult = 1.35;
 
+        /// <summary>Distance in grid cells at which a lamp stops helping the people around it.</summary>
+        public const double FloorLampReach = 7.0;
+        public const double WallLampReach = 5.0;
+
         public static readonly Vector3 ENTRY = new Vector3(0, 0, 2.64f);
         public static readonly double[] CHAIR = { 0.93, 0.81, 0.68 };
         public static readonly double[] MONITOR = { 1.04, 1.09, 1.15 };
@@ -154,6 +158,7 @@ namespace SaaSGame.Core.Office
             var roomRack = false;
             var head = false;
             var lamp = false;
+            var areaLight = 0.0;
             var chair = CHAIR[MathHelpers.Clampi(desk.GetInt("tier", 0), 0, 2)];
             var screen = 1.0;
             var cpu = 1.0;
@@ -185,13 +190,15 @@ namespace SaaSGame.Core.Office
                 }
                 if (kind == "ops_kiosk") kioskPresent = true;
                 if (kind == "coffee" && e.GetBool("power", true) && !e.GetBool("fault", false)) coffeeItems.Add(e);
-                if (key == id || (kind != "plant" && kind != "decor_plant" && kind != "rack" && kind != "office_rack" && kind != "annex_rack" && kind != "annex_rack2" && kind != "desk"))
+                if (key == id || (kind != "floor_lamp" && kind != "wall_lamp" && kind != "plant" && kind != "decor_plant" && kind != "rack" && kind != "office_rack" && kind != "annex_rack" && kind != "annex_rack2" && kind != "desk"))
                     continue;
                 if (Zone(d, e) != area) continue;
                 var g = StudioLayout.Footprint(e);
                 var distance = center.DistanceTo(RectCenter(g));
                 var near = Math.Max(0.0, 1.0 - distance / 6.0);
-                if (kind == "plant" || kind == "decor_plant") plant = Math.Max(plant, near);
+                if (kind == "floor_lamp") areaLight += Math.Max(0.0, 1.0 - distance / FloorLampReach);
+                else if (kind == "wall_lamp") areaLight += 0.6 * Math.Max(0.0, 1.0 - distance / WallLampReach);
+                else if (kind == "plant" || kind == "decor_plant") plant = Math.Max(plant, near);
                 else if (kind == "desk")
                 {
                     if (near > 0) neighbors[key] = 0.20 * near;
@@ -234,6 +241,7 @@ namespace SaaSGame.Core.Office
                 { "pc_id", pcId },
                 { "plant", plant },
                 { "lamp", lamp },
+                { "area_light", Math.Min(1.0, areaLight) },
                 { "noise", sound },
                 { "fans", head ? 0.0 : fans },
                 { "room_rack", roomRack },
@@ -349,7 +357,7 @@ namespace SaaSGame.Core.Office
                 var loud = noise >= 0.35 && fans > 0;
                 cause = loud ? (hot ? "both" : "noise") : (hot ? "heat" : "");
             }
-            var shade = minute < 960.0 ? 0.0 : (b.GetBool("lamp", false) ? 0.045 : 0.09);
+            var shade = minute < 960.0 ? 0.0 : Math.Min(b.GetBool("lamp", false) ? 0.045 : 0.09, 0.09 - 0.08 * b.GetDouble("area_light", 0.0));
             var livingLight = 1.0 + 0.065 * b.GetDouble("plant", 0.0) - shade;
             var thermal = MathHelpers.Clamp((Math.Max(0.0, temp - 24.0) + Math.Max(0.0, 20.0 - temp)) / 18.0, 0.0, 1.0);
             var pcMult = EquipmentMaintenance.PcFactor(s, b.GetString("pc_id"));

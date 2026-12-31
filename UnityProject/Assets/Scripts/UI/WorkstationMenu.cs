@@ -29,7 +29,7 @@ namespace SaaSGame.UI
         public static readonly Color ObsActiveInk = Hex("#F1F5F9");
         public static readonly Color ObsFocus = Hex("#36537E");
         public static readonly string[] Names = { "Starter", "Office", "Enterprise", "Custom" };
-        public static readonly string[] Addons = { "monitor", "headset", "lamp", "plant" };
+        public static readonly string[] Addons = { "monitor", "plant" };
 
         public int Preset = 0;
         public int Desk = 0;
@@ -323,7 +323,6 @@ namespace SaaSGame.UI
                 ("desk", "Tooldesk", sc.Tx("Masa", "Desk")),
                 ("pc", "Toolpc", sc.Tx("PC", "PC")),
                 ("monitor", "Partmonitor", sc.Tx("Monitör", "Monitor")),
-                ("headset", "Partheadset", sc.Tx("Kulaklık", "Headset")),
             };
             for (int i = 0; i < partKinds.Length; i++)
             {

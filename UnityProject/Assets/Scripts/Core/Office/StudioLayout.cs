@@ -462,7 +462,13 @@ namespace SaaSGame.Core.Office
 
         public static bool StationPurchase(string kind)
         {
-            return new List<string> { "desk", "plant", "sofa", "snack", "meeting", "project_board", "ops_kiosk" }.Contains(kind) || MountedKind(kind);
+            return new List<string> { "desk", "plant", "floor_lamp", "wall_lamp", "sofa", "snack", "meeting", "project_board", "ops_kiosk" }.Contains(kind) || MountedKind(kind);
+        }
+
+        /// <summary>Hangs on a wall and leaves the floor below free.</summary>
+        public static bool WallLamp(Dictionary<string, object> e)
+        {
+            return e.GetString("kind", "") == "wall_lamp";
         }
 
         public static bool WallAc(Dictionary<string, object> e)
@@ -499,7 +505,7 @@ namespace SaaSGame.Core.Office
 
         public static bool Solid(Dictionary<string, object> e)
         {
-            return !MountedKind(e.GetString("kind", "")) && !WallAttached(e) && e.GetString("kind", "") != "decor_rug";
+            return !MountedKind(e.GetString("kind", "")) && !WallAttached(e) && !WallLamp(e) && e.GetString("kind", "") != "decor_rug";
         }
 
         public static bool Owned(string id)
@@ -1090,6 +1096,17 @@ namespace SaaSGame.Core.Office
                 }
                 return "";
             }
+            if (WallLamp(e))
+            {
+                var wall = EquipmentRules.WallSide(d, e);
+                if (wall.X == 0 && wall.Y == 0) return "needs_wall";
+                foreach (var kv in d.GetDict("items"))
+                {
+                    var o = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
+                    if (kv.Key != id && (WallLamp(o) || WallAc(o)) && f.Intersects(Footprint(o))) return "occupied";
+                }
+                return "";
+            }
             if (isEmptyLot)
             {
                 if (EquipmentRules.RequiresWallMount(e.GetString("kind", ""), e.GetInt("tier", 0)) && !EquipmentRules.HasAdjacentWall(d, f.Position, f.Size))
@@ -1137,6 +1154,11 @@ namespace SaaSGame.Core.Office
                     continue;
                 }
                 var o = allItems.GetDict(k);
+                if (WallLamp(o))
+                {
+                    if (WallAc(e) && f.Intersects(Footprint(o))) return "occupied";
+                    continue;
+                }
                 if (e.GetString("kind", "") == "ac" && o.GetString("kind", "") == "ac" && f.Intersects(Footprint(o)))
                 {
                     return "occupied";

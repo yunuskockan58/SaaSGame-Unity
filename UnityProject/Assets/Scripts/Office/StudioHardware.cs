@@ -22,8 +22,6 @@ namespace SaaSGame.Office
 
         public static readonly Dictionary<string, Vector3> Mounts = new Dictionary<string, Vector3>
         {
-            ["lamp"] = new Vector3(-0.52f, 0f, -0.208f),
-            ["headset"] = new Vector3(-0.472f, 0f, 0.171f),
         };
 
         public static readonly Color Ink = Hex("#111b2b");
@@ -60,7 +58,7 @@ namespace SaaSGame.Office
 
         public static bool Imported(string kind)
         {
-            return kind == "chair" || kind == "plant" || kind == "desk" || kind == "pc"
+            return kind == "chair" || kind == "plant" || kind == "floor_lamp" || kind == "wall_lamp" || kind == "desk" || kind == "pc"
                 || Mounts.ContainsKey(kind) || StudioNavigation.SocialKind(kind);
         }
 

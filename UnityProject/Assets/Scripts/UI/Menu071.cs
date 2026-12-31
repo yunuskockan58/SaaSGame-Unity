@@ -276,6 +276,7 @@ namespace SaaSGame.UI
                 Refresh();
                 return;
             }
+            RetiredEquipment.Clear(Sim);
             Generation += 1;
             Working = false;
             PlayingSession = true;

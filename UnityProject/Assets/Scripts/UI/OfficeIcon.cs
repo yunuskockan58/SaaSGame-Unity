@@ -285,7 +285,8 @@ namespace SaaSGame.UI
                     p.OutlinePoly(new float[] { 24, 21, 13, 18, 12, 10, 21, 12 }, mint, sw, fill);
                     p.OutlinePoly(new float[] { 24, 17, 35, 14, 36, 6, 27, 9 }, mint, sw, fill);
                     break;
-                case "lamp":
+                case "floor_lamp":
+                case "wall_lamp":
                     p.Path(new float[] { 13, 40, 33, 40 }, fg, sw);
                     p.Path(new float[] { 20, 40, 15, 26, 24, 12, 32, 16 }, fg, sw);
                     p.OutlinePoly(new float[] { 26, 12, 36, 12, 41, 22, 22, 22 }, sun, sw, fill);
@@ -322,12 +323,6 @@ namespace SaaSGame.UI
                     {
                         p.Path(new float[] { 11, 23, 17, 23, 21, 15, 25, 27, 29, 19, 37, 19 }, mint, sw);
                     }
-                    break;
-                case "headset":
-                    p.Arc(24, 24, 13.5f, Mathf.PI, Mathf.PI * 2f, fg, sw);
-                    p.StrokeRect(8, 22, 8, 13, violet, sw, 3, fill);
-                    p.StrokeRect(32, 22, 8, 13, violet, sw, 3, fill);
-                    p.Path(new float[] { 36, 35, 34, 40, 25, 40 }, sub, sw);
                     break;
                 case "select":
                     p.OutlinePoly(new float[] { 13, 8, 37, 24, 26, 26, 32, 38, 27, 40, 21, 28, 13, 35 }, fg, sw, fill);

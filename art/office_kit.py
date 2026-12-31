@@ -257,10 +257,10 @@ def plant():
     random.seed(4)
     cyl((0,.12,0),.105,.24,'Ceramic',v=28,bev=.010,r2=.135); cyl((0,.236,0),.122,.012,'Soil',v=28,bev=0)
     def leaf(a,tilt,L,y,m,sc=1):
-        n=9; ca,sa=math.cos(a),math.sin(a); base=(ca*.02,.24,sa*.02); tip=(ca*tilt*.17,y,sa*tilt*.17); tube([base,(ca*.03,(.24+y)/2+.03,sa*.03),tip],.0055,'Leaf',6)
+        n=9; ca,sa=math.cos(a),math.sin(a); base=(ca*.02,.24,sa*.02); tip=(ca*tilt*.12,y,sa*tilt*.12); tube([base,(ca*.03,(.24+y)/2+.03,sa*.03),tip],.0055,'Leaf',6)
         vs=[];fs=[]
         for i in range(n+1):
-            t=i/n; w=L*.40*math.sin(math.pi*min(1,t**.72))*(1 if i%2 else .80); r=tilt*.17+L*t*.82; dy=y+.05*math.sin(t*2.2)-.17*t*t*L/.25
+            t=i/n; w=L*.40*math.sin(math.pi*min(1,t**.72))*(1 if i%2 else .80); r=tilt*.12+L*t*.62; dy=y+.05*math.sin(t*2.2)-.17*t*t*L/.25
             for s in(-1,0,1): vs.append((ca*r-sa*w*s,dy+abs(s)*.014,sa*r+ca*w*s))
         for i in range(n):
             for s in range(2): k=3*i+s; fs.append((k,k+1,k+4,k+3))
@@ -269,12 +269,6 @@ def plant():
         a=i*2.399; leaf(a,.55+.35*random.random(),.17+.06*random.random(),.36+.26*(1-i/11)+.03*random.random(),'Leaf' if i%3 else 'Leaf light')
     save('plant')
 plant()
-def lamp():
-    B='Calm blue'
-    cyl((0,.009,0),.055,.018,B,v=28,bev=.005); tube([(0,.018,.01),(0,.10,.045)],.007,B); tube([(0,.10,.045),(0,.235,.055)],.007,B); tube([(0,.235,.055),(0,.33,-.03)],.007,B)
-    cyl((0,.235,.055),.012,.022,'Graphite','x'); cyl((0,.10,.045),.012,.022,'Graphite','x')
-    cyl((0,.315,-.055),.052,.075,B,v=28,bev=.003,r2=.022,r=(20,0,0)); cyl((0,.278,-.068),.044,.006,'Lamp glow',v=24,bev=0,r=(20,0,0)); save('lamp')
-lamp()
 def meeting():
     slab(rrect(1.60,.86,.035,5),.725,.76,'Light oak',.006)
     for x in(-.68,.68):
@@ -314,13 +308,6 @@ def coffee():
 coffee()
 
 # ---------- remaining equipment ----------
-def headset():
-    cyl((0,.008,0),.05,.016,'Graphite',v=26,bev=.004); cyl((0,.10,.012),.007,.18,'Aluminium'); box((0,.195,.0),(.05,.012,.03),'Graphite',.005)
-    pts=[(.075*math.cos(math.radians(a)),.135+.080*math.sin(math.radians(a)),-.004) for a in range(0,181,15)]
-    tube(pts,.009,'Matte black',8)
-    for s in(-1,1): cyl((s*.074,.115,-.004),.033,.026,'Matte black','x',22,.007); cyl((s*.057,.115,-.004),.029,.014,'Felt grey','x',22,.005)
-    save('headset')
-headset()
 def workstation():
     box((0,.245,0),(.21,.47,.44),'Aluminium',.022,seg=3); box((0,.245,.212),(.186,.435,.02),'Graphite',.010)
     for i in range(14): box((0,.075+i*.024,.2235),(.156,.010,.004),'Vent dark',.001)
@@ -365,3 +352,18 @@ def kiosk():
     box((0,.80,.10),(.60,.025,.26),'Light oak',.006); box((0,.822,.12),(.32,.012,.11),'Aluminium',.004); box((0,.829,.115),(.29,.004,.075),'Graphite',.001)
     save('ops_kiosk')
 kiosk()
+
+# ---------- area lamps (replace desk lamp and headset) ----------
+def floor_lamp():
+    cyl((0,.012,0),.150,.024,'Graphite',v=40,bev=.006); cyl((0,.66,0),.011,1.28,'Graphite',v=16)
+    cyl((0,.90,0),.017,.10,'Light oak',v=18,bev=.004)
+    cyl((0,1.415,0),.165,.27,'Warm white',v=44,bev=.006,r2=.135)
+    cyl((0,1.282,0),.150,.008,'Lamp glow',v=40,bev=0); cyl((0,1.549,0),.118,.006,'Lamp glow',v=40,bev=0)
+    save('floor_lamp')
+floor_lamp()
+def wall_lamp():
+    box((0,.13,-.008),(.085,.20,.016),'Graphite',.006); box((0,.13,-.040),(.022,.030,.060),'Graphite',.004)
+    cyl((0,.13,-.105),.048,.21,'Warm white',v=32,bev=.006); cyl((0,.13,-.105),.0495,.018,'Light oak',v=32,bev=.002)
+    cyl((0,.2365,-.105),.040,.004,'Lamp glow',v=28,bev=0); cyl((0,.0235,-.105),.040,.004,'Lamp glow',v=28,bev=0)
+    save('wall_lamp')
+wall_lamp()
