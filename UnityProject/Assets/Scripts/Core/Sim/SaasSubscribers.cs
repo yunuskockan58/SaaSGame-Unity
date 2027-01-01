@@ -660,7 +660,7 @@ namespace SaaSGame.Core.Sim
             return false;
         }
 
-        public static bool Valid(Dictionary<string, object> book, bool takeover = false)
+        public static bool Valid(Dictionary<string, object> book)
         {
             if (book == null) return false;
             bool freeCont = false;
@@ -718,7 +718,7 @@ namespace SaaSGame.Core.Sim
                     if (rid.StartsWith("legacy-"))
                     {
                         if (key == "leads" || rExpanded || plan != "starter" || joined != 1) return false;
-                        string[] originals = takeover ? new[] { "legacy-1", "legacy-2", "legacy-3" } : new[] { "legacy-1", "legacy-2" };
+                        string[] originals = new[] { "legacy-1", "legacy-2" };
                         int oIdx = Array.IndexOf(originals, rid);
                         if (oIdx < 0 || rname != Names[oIdx]) return false;
                     }
@@ -814,8 +814,7 @@ namespace SaaSGame.Core.Sim
                     if (rid.StartsWith("fair-booking-") && !AnnualFairs.MatchesBookingLead(fairsData, row)) return false;
                 }
             }
-            bool takeover = state.GetDict("scenario").GetString("id", "") == "turnaround";
-            if (!Valid(book, takeover) || !state.GetBool("product", false)) return false;
+            if (!Valid(book) || !state.GetBool("product", false)) return false;
             if (book.ContainsKey("datacenter") && !CloudDatacenter.Valid(book["datacenter"], state)) return false;
             int openedDay = book.GetInt("opened_day", 0);
             if (book.ContainsKey("rival_drama") && !RivalDrama.Valid(book["rival_drama"], openedDay)) return false;
@@ -832,7 +831,7 @@ namespace SaaSGame.Core.Sim
 
             int sales = state.GetInt("sales", -1);
             if (sales != 0 && sales != 250 && sales != 410) return false;
-            int original = takeover ? 3 : (sales == 0 ? 0 : (sales == 250 ? 1 : 2));
+            int original = sales == 0 ? 0 : (sales == 250 ? 1 : 2);
             if (book.GetInt("baseline_capacity", -1) != Math.Max(1, original)) return false;
             int initial = 0;
             foreach (var key in new[] { "active", "churn" })

@@ -13,14 +13,14 @@ namespace SaaSGame.UI
 {
     /// <summary>
     /// New company / founder creation screen with TMP_InputField name inputs,
-    /// specialty dropdown, jacket color picker, and scenario card.
+    /// specialty dropdown, jacket color picker, and the starting conditions.
     /// Wires ChapterSave.FounderSetupValid at load time.
     /// </summary>
     public static class FounderSetup
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        private static readonly string[] GarageCopy =
+        private static readonly string[] StartCopy =
         {
             "Boş yeşil arsa · $5.000 başlangıç nakdi",
             "Duvarlarını kendi çiz, alanını ($2/m²/ay) istediğin kadar büyüt.",
@@ -126,17 +126,15 @@ namespace SaaSGame.UI
             return dd;
         }
 
-        private static string DrawChoices(Menu080 sc, TextMeshProUGUI info)
+        private static void DrawStart(Menu080 sc, TextMeshProUGUI info)
         {
             var panel = MenuStyle071.Surface(sc.Paper, 784, 34, 470, 652, Hex("#FAFBFCF7"));
             sc.Put(DisplayText.L("Başlangıç"), 22, 14, 430, 47, 26, MenuStyle071.Ink, panel);
 
-            const string id = "garage";
-            var config = StartingScenarios.Entry(id);
             string title = sc.Tx("Sıfırdan Başlangıç", "Fresh Start");
             string difficulty = sc.Tx("Boş Yeşil Arsa", "Empty Green Lot");
 
-            var cardBtn = UiHelpers.CreateButton("Scenario_" + id, panel, "", () =>
+            var cardBtn = UiHelpers.CreateButton("StartCard", panel, "", () =>
             {
                 if (info != null) info.text = "";
             });
@@ -144,13 +142,13 @@ namespace SaaSGame.UI
             MenuStyle071.Place(cardRt, 17, 76, 436, 210);
             MenuStyle071.ApplyButtonColors(cardBtn, Hex("#CBE3D4"), Hex("#E8ECF3"), Hex("#CBE3D4"), MenuStyle071.GlassSoft, Hex("#2F6FD0"), Hex("#1F2430"), MenuStyle071.Muted, 14, false);
 
-            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioName0", title, 15, 12, 292, 31, 22, Hex("#1F2430"));
-            var price = sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioCash0", $"${config.GetInt("cash", 5000)}", 304, 12, 115, 31, 21, Hex("#14532D"));
+            sc.ManagementMenu.BoardLine(sc, cardRt, "StartName0", title, 15, 12, 292, 31, 22, Hex("#1F2430"));
+            var price = sc.ManagementMenu.BoardLine(sc, cardRt, "StartCash0", $"${CompanyStart.Cash}", 304, 12, 115, 31, 21, Hex("#14532D"));
             if (price != null) price.alignment = TextAlignmentOptions.Right;
-            sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
-            for (int j = 0; j < GarageCopy.Length; j++)
+            sc.ManagementMenu.BoardLine(sc, cardRt, "StartMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
+            for (int j = 0; j < StartCopy.Length; j++)
             {
-                sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#414A5C"));
+                sc.ManagementMenu.BoardLine(sc, cardRt, $"StartCopy0_{j}", DisplayText.L(StartCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#414A5C"));
             }
 
             var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#FFFFFF"));
@@ -158,7 +156,6 @@ namespace SaaSGame.UI
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine0", sc.Tx("• Kapalı her 1 m² = $2 / ay kira", "• Every enclosed 1 m² = $2 / month rent"), 16, 46, 404, 24, 14, Hex("#1F2430"));
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#414A5C"));
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#414A5C"));
-            return id;
         }
 
         public static void Draw(Menu080 sc)
@@ -227,7 +224,7 @@ namespace SaaSGame.UI
             UpdateSwatches();
 
             var info = sc.Put("", 30, 508, 477, 29, 16, MenuStyle071.Gold, panel);
-            string scenarioId = DrawChoices(sc, info);
+            DrawStart(sc, info);
 
             company.onValueChanged.AddListener(_ => info.text = "");
             founder.onValueChanged.AddListener(_ => info.text = "");
@@ -247,7 +244,7 @@ namespace SaaSGame.UI
                     info.text = sc.Tx("Şirket ve kurucu adını gir.", "Enter both names.");
                     return;
                 }
-                sc.BeginOffice(profile, scenarioId, true);
+                sc.BeginOffice(profile, true);
             }, 155, 565, 341, 53, true, panel);
 
             company.Select();

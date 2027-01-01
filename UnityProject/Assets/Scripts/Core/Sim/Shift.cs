@@ -35,7 +35,6 @@ namespace SaaSGame.Core.Sim
 
         private void EnsureDefaults()
         {
-            SetDefault("scenario", () => new Dictionary<string, object>());
             SetDefault("studio", () => new Dictionary<string, object>());
             SetDefault("office", () => new Dictionary<string, object>());
             SetDefault("bank_loans", () => new Dictionary<string, object>());
@@ -151,7 +150,6 @@ namespace SaaSGame.Core.Sim
         }
 
         // Typed properties backed directly by State (single source of truth)
-        public Dictionary<string, object> Scenario { get => Dict("scenario"); set => State["scenario"] = value; }
         public Dictionary<string, object> Studio { get => Dict("studio"); set => State["studio"] = value; }
         public Dictionary<string, object> Office { get => Dict("office"); set => State["office"] = value; }
         public Dictionary<string, object> ProductStudioBook { get => Dict("product_studio"); set => State["product_studio"] = value; }
@@ -1203,7 +1201,6 @@ namespace SaaSGame.Core.Sim
 
         public string ManagedHandoffBlock()
         {
-            if (StartingScenarios.Active(State)) return "scenario";
             if (Subscribers.GetDict("datacenter").GetInt("due", 0) > 0) return "plant_due";
             if (PrepaidContractsBook.GetInt("refund_due", 0) > 0) return "prepaid_due";
             foreach (var lObj in Subscribers.GetDict("product_portfolio").GetDict("lines").Values)
@@ -1230,9 +1227,8 @@ namespace SaaSGame.Core.Sim
 
         private void SettleTeamDay(int choice, bool deferDbDawn = false)
         {
-            if (Phase != 8 || Subscribers.GetInt("closed_day", 0) >= Day || !ProductPortfolio.Pending(State).IsEmpty() || StartingScenarios.Pending(State))
+            if (Phase != 8 || Subscribers.GetInt("closed_day", 0) >= Day || !ProductPortfolio.Pending(State).IsEmpty())
                 return;
-            if (StartingScenarios.Active(State) && Day >= 4) choice = 1;
             SaasSubscribers.OpenDay(State);
             bool holiday = !Office.IsEmpty() && CalendarLedger.IsWeekend(Office.GetInt("day", Day));
             int wage = holiday ? 0 : DailyWages();
@@ -1274,9 +1270,6 @@ namespace SaaSGame.Core.Sim
             int gross = LastSubscriptionReceipt().GetInt("amount", clientDay);
             if (livePayroll) OfficeClock.SettleWages(State, true);
             CalendarLedger.Collect(State, collectible);
-            if (StartingScenarios.Active(State) && StartingScenarios.Identity(State) == "turnaround" && !holiday && Queue == 0 && clientDay > 0)
-                Trust = Math.Min(100, Trust + StartingScenarios.Entry("turnaround").GetInt("clean_day_trust", 0));
-            StartingScenarios.Evaluate(State, true);
             CompanyMilestones.Advance(State, !deferDbDawn);
 
             bool holdForServices = Day >= 4 && ManagedHandoffBlock() != "";

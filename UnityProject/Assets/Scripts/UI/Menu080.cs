@@ -27,7 +27,7 @@ namespace SaaSGame.UI
     /// Top-level playable office controller (0.8.0+) extending Menu079.
     /// Owns camera orbit/walk, build palette (rooms, freeform walls/doors/windows,
     /// floors, stations, equipment, blueprints, bulldoze, undo), live feedback,
-    /// office audio, modals (scenario, product launch, events, crisis, bankruptcy),
+    /// office audio, modals (product launch, events, crisis, bankruptcy),
     /// save slots, and HR/management integration.
     /// </summary>
     public class Menu080 : Menu071
@@ -273,7 +273,7 @@ namespace SaaSGame.UI
             Nav("create");
         }
 
-        public void BeginOffice(Dictionary<string, object> profile, string scenarioId = "garage", bool emptyLot = false)
+        public void BeginOffice(Dictionary<string, object> profile, bool emptyLot = false)
         {
             FeedbackLoading = true;
             ResetOffice();
@@ -286,19 +286,19 @@ namespace SaaSGame.UI
                 BuildCategory = 0;
                 Tool = "station";
                 Station = new WorkstationMenu();
-                var started = (emptyLot && scenarioId == "garage")
-                    ? StartingScenarios.StartEmptyLot(Sim.State, profile)
-                    : StartingScenarios.Start(Sim.State, profile, scenarioId);
+                var started = emptyLot
+                    ? CompanyStart.StartEmptyLot(Sim.State, profile)
+                    : CompanyStart.Start(Sim.State, profile);
                 if (!started)
                 {
-                    Debug.LogError("Invalid scenario start " + scenarioId);
+                    Debug.LogError("The new company could not be started");
                     FeedbackLoading = false;
                     Nav("create");
                     return;
                 }
                 if (Person != null)
                 {
-                    if (emptyLot && scenarioId == "garage")
+                    if (emptyLot)
                     {
                         var r = StudioLayout.EMPTY_LOT_RECT;
                         var c = StudioLayout.Ground(new SysVector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
@@ -561,14 +561,6 @@ namespace SaaSGame.UI
 
         public Dictionary<string, object> Data() => Sim.Studio.Count == 0 ? StudioLayout.Seed() : Sim.Studio;
 
-        public bool ScenarioPending() => (Stage == "play" || Stage == "company") && StartingScenarios.Pending(Sim.State);
-
-        public void ContinueScenario()
-        {
-            if (!StartingScenarios.Acknowledge(Sim.State)) return;
-            Nav("play");
-        }
-
         /// <summary>The player's product name in place of the old fixed one.</summary>
         public string Own(string text) => ProductIdentity.Fill(Sim.State, text);
 
@@ -665,30 +657,6 @@ namespace SaaSGame.UI
 
         public override void OnInput()
         {
-            if (ScenarioPending())
-            {
-                if (Input.GetKeyDown(KeyCode.F5))
-                {
-                    var ok = ChapterSave.SaveFrom(Sim.State, ChapterSave.DefaultPath, false, true);
-                    NotifyOffice(ok ? Tx("Kaydedildi", "Saved") : Tx("Kayıt başarısız", "Save failed"));
-                    InputHandled = true;
-                }
-                else if (Input.GetKeyDown(KeyCode.F9) && ValidSave())
-                {
-                    ResumeSlot();
-                    InputHandled = true;
-                }
-                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
-                {
-                    ContinueScenario();
-                    InputHandled = true;
-                }
-                else if (Input.anyKeyDown)
-                {
-                    InputHandled = true;
-                }
-                return;
-            }
             if (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this))
             {
                 if (ProductSetup.IsOpen(this)) ProductSetup.Keys(this);
@@ -3172,12 +3140,6 @@ namespace SaaSGame.UI
                     Refresh();
                 }
             }
-            if (ScenarioPending())
-            {
-                FreezeFounderStride();
-                if (Paper != null && Paper.Find("ScenarioResult") == null) Refresh();
-                return;
-            }
             if (ProductSetup.IsOpen(this))
             {
                 FreezeFounderStride();
@@ -3273,7 +3235,7 @@ namespace SaaSGame.UI
         {
             if (Route.Count == 0 || Walk || Person == null) return;
             var gameSpd = Sim.Phase <= 8 ? Mathf.Clamp(Sim.Office.GetInt("speed", 1), 0, 8) : 1;
-            if (gameSpd == 0 || Building || Stage != "play" || ConfirmAction != "" || LaunchPending() || EventPending() || BankruptcyPending() || ScenarioPending())
+            if (gameSpd == 0 || Building || Stage != "play" || ConfirmAction != "" || LaunchPending() || EventPending() || BankruptcyPending())
             {
                 FreezeFounderStride();
                 return;
@@ -3357,7 +3319,7 @@ namespace SaaSGame.UI
         public bool SyncLiveFeedback(float delta = 0f)
         {
             if (FeedbackLoading || LiveFeedbackRef == null || OfficeAudioRef == null || StudioSet == null) return false;
-            var modalOpen = ConfirmAction != "" || ScenarioPending() || LaunchPending() || (EventPending() && !EventHidden);
+            var modalOpen = ConfirmAction != "" || LaunchPending() || (EventPending() && !EventHidden);
             var paperPos = Paper != null ? Paper.anchoredPosition : Vector2.zero;
             var paperScale = Paper != null ? Paper.localScale.x : 1f;
             var cues = LiveFeedbackRef.Tick(Sim, delta, PlayingSession, Stage, modalOpen, Walk, Building, Crew, ActivePlayCamera(), Locale == "tr", paperPos, paperScale, OfficeHudRef.ShowEnvironment);
@@ -3514,7 +3476,7 @@ namespace SaaSGame.UI
 
         public void SetSpeed(int speed)
         {
-            if (BankruptcyPending() || ScenarioPending() || LaunchPending() || EventPending()) return;
+            if (BankruptcyPending() || LaunchPending() || EventPending()) return;
             if (!OfficeClock.Speeds.Contains(speed) || Building || (Sim.Office.ContainsKey("night") && OfficeClock.NightInfo(Sim.State).GetBool("waiting", false)))
                 return;
             if (Sim.Office.GetInt("speed", 1) > 0) ResumeSpeed = Sim.Office.GetInt("speed", 1);
@@ -3879,7 +3841,7 @@ namespace SaaSGame.UI
 
         public void TickOffice(float delta)
         {
-            if (Stage != "play" || Building || ScenarioPending()) return;
+            if (Stage != "play" || Building) return;
             var live = Sim.Phase <= 8;
             if (live && Sim.Office.GetInt("speed", 1) == 0) return;
             if (Sim.Phase == 7 || Sim.Office.ContainsKey("night"))
@@ -3933,9 +3895,6 @@ namespace SaaSGame.UI
             var cash = Sim.Cash;
             var job = d.GetString("job", "");
             var priorFeature = Sim.FeaturePoints();
-            var priorTrust = Sim.Trust;
-            var priorQueue = Sim.Queue;
-            var priorLoad = Sim.Load;
 
             var tick = Crew != null
                 ? Crew.AdvanceOffice(Sim, delta, Working, WorkRate(false), WorkingDesk)
@@ -3948,8 +3907,6 @@ namespace SaaSGame.UI
                 || released
                 || priorFeature != Sim.FeaturePoints()
                 || (before < 600.0 && d.GetDouble("minute", 540.0) >= 600.0 && Sim.CashDays.ContainsKey("previous"));
-            if (StartingScenarios.Active(Sim.State) && (priorTrust != Sim.Trust || priorQueue != Sim.Queue || priorLoad != Sim.Load || cash != Sim.Cash))
-                changed = true;
             if (Sim.Phase == 8) OfficeClock.Sync(Sim.State);
 
             if (CoffeeTime > 0f)
@@ -4099,11 +4056,8 @@ namespace SaaSGame.UI
             }
 
             SyncStudio();
-            if (PlayingSession && !InitializingProfile && (Stage == "play" || Stage == "company") && !LaunchPending() && !EventPending())
-                StartingScenarios.Evaluate(Sim.State);
             SyncLiveFeedback();
             if (BankruptcyPending()) BankruptcyOverlay.Draw(this);
-            else if (ScenarioPending()) ScenarioPanel.Result(this);
             else if (ProductSetup.IsOpen(this)) ProductSetup.Draw(this);
             else if (Garage.Active(this)) Garage.Draw(this);
             else if (Launch.Active(this)) Launch.Draw(this);

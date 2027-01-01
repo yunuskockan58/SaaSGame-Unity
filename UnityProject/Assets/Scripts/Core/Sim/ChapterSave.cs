@@ -27,7 +27,6 @@ namespace SaaSGame.Core.Sim
         // Hooks for unmigrated modules (wired in Issue #6-#8 / Kapı 2)
         public static Func<object, Dictionary<string, object>, bool> MilestonesValid = (_, _) => true;
         public static HashSet<string> GuideModes = new HashSet<string> { "expanded", "compact", "minimal" };
-        public static Func<object, Dictionary<string, object>, bool> ScenarioValid = (_, _) => true;
         public static Func<object, Dictionary<string, object>, bool> CompanyEventsValid = (_, _) => true;
         public static Func<object, bool> FinanceSummaryValid = _ => true;
         public static Func<object, Dictionary<string, object>, bool> ProductStudioValid = (_, _) => true;
@@ -177,7 +176,6 @@ namespace SaaSGame.Core.Sim
 
             if (s.ContainsKey("milestones")) { extra++; if (!MilestonesValid(s["milestones"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("guide_mode")) { extra++; if (s["guide_mode"] is not string gm || !GuideModes.Contains(gm)) return new Dictionary<string, object>(); }
-            if (s.ContainsKey("scenario")) { extra++; if (!ScenarioValid(s["scenario"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("ceo_policies")) extra++;
             if (s.ContainsKey("cash_days") && !s.ContainsKey("crisis_director"))
             {
@@ -208,7 +206,7 @@ namespace SaaSGame.Core.Sim
                 extra++;
                 var cal = s.GetDict("calendar");
                 if (!cal.TryGetValue("last_day", out var ld) || !IsWhole(ld) || s.GetInt("phase") <= 9 || s.ContainsKey("office")) return new Dictionary<string, object>();
-                if (!CalendarLedger.Valid(cal, cal.GetInt("last_day"), s.GetDict("studio"), s.GetDict("scenario"))) return new Dictionary<string, object>();
+                if (!CalendarLedger.Valid(cal, cal.GetInt("last_day"), s.GetDict("studio"))) return new Dictionary<string, object>();
             }
             if (s.ContainsKey("calendar_collections"))
             {
@@ -400,8 +398,6 @@ namespace SaaSGame.Core.Sim
             }
 
             if (s.ContainsKey("subscribers") && (!product || !SubscribersValidSave(s["subscribers"], s))) return new Dictionary<string, object>();
-            var takeover = s.GetDict("scenario").GetString("id", "") == "turnaround";
-            if (takeover && (phase < 8 || sales != 410)) return new Dictionary<string, object>();
             if (product)
             {
                 if (phase == 5 && (capacity != 1 || load != 0 || sales != 0)) return new Dictionary<string, object>();
@@ -413,7 +409,7 @@ namespace SaaSGame.Core.Sim
                         if ((load != 1 && load != 2) || capacity != load || sales != (load == 1 ? 250 : 410))
                             return new Dictionary<string, object>();
                     }
-                    else if ((sales != 250 && sales != 410) || s.GetDict("subscribers").GetInt("baseline_capacity", 0) != (takeover ? 3 : (sales == 250 ? 1 : 2)))
+                    else if ((sales != 250 && sales != 410) || s.GetDict("subscribers").GetInt("baseline_capacity", 0) != (sales == 250 ? 1 : 2))
                     {
                         return new Dictionary<string, object>();
                     }
@@ -429,7 +425,7 @@ namespace SaaSGame.Core.Sim
                 }
                 if (!hasNetwork) return new Dictionary<string, object>();
             }
-            if ((phase == 8 || phase == 9) && day != 2 && day != 3 && day != 4 && !(takeover && day == 1))
+            if ((phase == 8 || phase == 9) && day != 2 && day != 3 && day != 4)
             {
                 if (!s.GetDict("subscribers").GetBool("free_continue", false))
                 {
@@ -731,7 +727,6 @@ namespace SaaSGame.Core.Sim
             if (s.Count == 0) return false;
 
             FounderGuide.SetMode(obj, s.GetString("guide_mode", "expanded"));
-            obj["scenario"] = s.ContainsKey("scenario") ? s["scenario"] : new Dictionary<string, object>();
             obj["ceo_policies"] = s.ContainsKey("ceo_policies") ? s["ceo_policies"] : new Dictionary<string, object>();
             obj["subscribers"] = s.ContainsKey("subscribers") ? s["subscribers"] : new Dictionary<string, object>();
             obj["company_events"] = s.ContainsKey("company_events") ? s["company_events"] : new Dictionary<string, object>();
@@ -823,7 +818,7 @@ namespace SaaSGame.Core.Sim
             return true;
         }
 
-        public static bool SaveFrom(Dictionary<string, object> state, string basePath = null, bool verifyManual = false, bool outcomeShown = false)
+        public static bool SaveFrom(Dictionary<string, object> state, string basePath = null, bool verifyManual = false)
         {
             basePath ??= DefaultPath;
             var a = ReadSlot(basePath, 0, verifyManual);
@@ -857,12 +852,6 @@ namespace SaaSGame.Core.Sim
             })
             {
                 if (IsNonEmpty(state, optKey)) s[optKey] = state[optKey];
-            }
-            if (IsNonEmpty(state, "scenario") && state["scenario"] is Dictionary<string, object> scDict)
-            {
-                var scCopy = scDict.Duplicate(true);
-                if (outcomeShown && scCopy.ContainsKey("result")) scCopy["acknowledged"] = true;
-                s["scenario"] = scCopy;
             }
             // Written since customers are carried by servers; a save without it still has to be stocked on load.
             if (IsNonEmpty(state, "studio")) s["rack_servers"] = true;

@@ -244,7 +244,7 @@ public static class FullSmokeAudit
             int createButtons = menu.Paper != null ? menu.Paper.GetComponentsInChildren<Button>(true).Length : 0;
             Check(createButtons >= 2, "Create screen has buttons", $"count={createButtons}");
 
-            // 6. Start a real garage scenario office
+            // 6. Start a real new office
             var profile = new Dictionary<string, object>
             {
                 ["company"] = "AuditCorp",
@@ -252,7 +252,7 @@ public static class FullSmokeAudit
                 ["skill"] = 0,
                 ["color"] = 1,
             };
-            SafeStep("BeginOffice(garage)", () => menu.BeginOffice(profile, "garage", false));
+            SafeStep("BeginOffice(garage)", () => menu.BeginOffice(profile, false));
             Check(menu.Stage == "play", "Stage == play after BeginOffice", $"actual={menu.Stage}");
             Check(menu.Sim.Cash > 0, "Sim.Cash > 0 after BeginOffice", $"cash={menu.Sim.Cash}");
             Check(menu.IsoCamera != null && menu.IsoCamera.enabled, "IsoCamera enabled in play");
@@ -290,13 +290,13 @@ public static class FullSmokeAudit
             var mAfter = menu.Sim.Office.GetDouble("minute", 540.0);
             Check(mAfter > mBefore, "Clock minute increased after OnTick(6s @ 4x)", $"before={mBefore:F2} after={mAfter:F2}");
 
-            // 8. Check turnaround scenario seeds items + employee & RackPanel / CrewRoster / HybridPlanner / QuickInspector dropdowns
-            SafeStep("Turnaround seeds items, staff & dropdown templates (RackPanel, OfficeManagement, HybridPlanner)", () =>
+            // 8. Check a running company has items + employee & RackPanel / CrewRoster / HybridPlanner / QuickInspector dropdowns
+            SafeStep("Running company has items, staff & dropdown templates (RackPanel, OfficeManagement, HybridPlanner)", () =>
             {
                 menu.Nav("title");
-                menu.BeginOffice(profile, "turnaround", false);
+                QaCompany.Open(menu, profile);
                 int itemCount = menu.Data().GetDict("items").Count;
-                Check(itemCount >= 2, "Studio items seeded in turnaround (desk + rack)", $"items={itemCount}");
+                Check(itemCount >= 2, "Studio items in the running company (desk + rack)", $"items={itemCount}");
 
                 // OfficeManagement CrewRoster dropdown (CrewPriority*)
                 menu.Nav("company");
@@ -412,7 +412,7 @@ public static class FullSmokeAudit
             SafeStep("EmptyLot movement, zoom, POV, build & glass wall/window transparency", () =>
             {
                 menu.Nav("title");
-                menu.BeginOffice(profile, "garage", true);
+                menu.BeginOffice(profile, true);
 
                 var startPos = menu.Person.transform.position;
                 var walkTarget = startPos + new Vector3(2.4f, 0f, 1.8f);
@@ -517,7 +517,7 @@ public static class FullSmokeAudit
             SafeStep("Garage WalkToPoint moves founder", () =>
             {
                 menu.Nav("title");
-                menu.BeginOffice(profile, "garage", false);
+                menu.BeginOffice(profile, false);
                 var gStart = menu.Person.transform.position;
                 var gWalked = menu.WalkToPoint(gStart + new Vector3(1.5f, 0f, 1.5f), true);
                 Check(gWalked && menu.Route.Count > 0, "Garage WalkToPoint produces route", $"route={menu.Route.Count}");
@@ -531,7 +531,7 @@ public static class FullSmokeAudit
                 SafeStep($"Garage launch (rent={rent})", () =>
                 {
                     menu.Nav("title");
-                    menu.BeginOffice(profile, "garage", false);
+                    menu.BeginOffice(profile, false);
                     var sim = menu.Sim;
                     sim.Offer(0);
                     Check(OfficeClock.Start(sim.State, "client"), "First client job starts");
@@ -570,9 +570,8 @@ public static class FullSmokeAudit
                 SafeStep($"Launch day ({way})", () =>
                 {
                     menu.Nav("title");
-                    menu.BeginOffice(profile, "turnaround", false);
+                    QaCompany.Open(menu, profile);
                     var sim = menu.Sim;
-                    if (menu.ScenarioPending()) menu.ContinueScenario();
                     sim.Cash = 5000;
                     Check(ProductPortfolio.Activate(sim.State, "logpulse").GetBool("ok", false), "A second product can be released");
                     menu.OnTick(0.05f);

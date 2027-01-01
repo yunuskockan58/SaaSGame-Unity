@@ -62,7 +62,6 @@ namespace SaaSGame.Core.Sim
             int fallbackDay = state.GetDict("calendar").GetInt("last_day", state.GetInt("day", 1));
             result["day"] = state.GetDict("office").GetInt("day", fallbackDay);
             result["phase"] = state.GetInt("phase", 0);
-            result["scenario"] = state.GetDict("scenario").GetString("id", "garage");
             result["cash"] = state.GetInt("cash", 0);
 
             int crew = 0;

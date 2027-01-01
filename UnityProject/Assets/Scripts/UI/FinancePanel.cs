@@ -173,7 +173,6 @@ namespace SaaSGame.UI
 
             int slaDue = h.GetInt("sla_due", 0);
             int powerDue = h.GetInt("power_due", 0);
-            int scenarioMonthly = h.GetInt("scenario_monthly", 0);
             int loanOverdue = h.GetInt("loan_overdue", 0);
             bool loanDefault = h.GetBool("loan_default", false);
             int prepaidDue = h.GetInt("prepaid_due", 0);
@@ -193,9 +192,6 @@ namespace SaaSGame.UI
                 hint = string.Format(sc.Tx("Bekleyen SLA telafisi: ${0} · Nakit akışına yalnızca ödenen telafi yazılır.", "Outstanding SLA credits: ${0} · Cash flow includes only refunds actually paid."), slaDue);
             if (powerDue > 0)
                 hint = string.Format(sc.Tx("Bekleyen: sistem odası ${0} · SLA ${1}. Nakit akışı yalnızca ödenen tutarları içerir.", "Outstanding: server room ${0} · SLA ${1}. Cash flow shows only amounts actually paid."), powerDue, slaDue);
-            if (scenarioMonthly > 0 && slaDue == 0 && powerDue == 0)
-                hint = string.Format(sc.Tx("Aylık ofis ${0} + hızlandırıcı raporlaması ${1} = ${2}/ay", "Monthly office ${0} + accelerator reporting ${1} = ${2}/month"),
-                    cal.GetInt("fixed_monthly", 0) - scenarioMonthly, scenarioMonthly, cal.GetInt("fixed_monthly", 0));
             if (loanOverdue > 0)
                 hint = string.Format(sc.Tx("Gecikmiş kredi borcu: ${0} · Genişletme ve Kurumsal kampanya kilitli.", "Overdue loan debt: ${0} · Expansion & Enterprise campaign locked."), loanOverdue);
             else if (loanDefault)

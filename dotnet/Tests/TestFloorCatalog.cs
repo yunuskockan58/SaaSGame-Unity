@@ -14,7 +14,7 @@ namespace SaaSGame.Tests
         {
             CoreHooks.EnsureInitialized();
             var s = new Shift();
-            Assert.True(StartingScenarios.StartEmptyLot(s.State, new Dictionary<string, object> { ["name"] = "Ada", ["company"] = "FloorCo", ["skill"] = 1, ["color"] = 0 }));
+            Assert.True(CompanyStart.StartEmptyLot(s.State, new Dictionary<string, object> { ["name"] = "Ada", ["company"] = "FloorCo", ["skill"] = 1, ["color"] = 0 }));
             return s;
         }
 

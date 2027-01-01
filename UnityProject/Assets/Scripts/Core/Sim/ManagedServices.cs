@@ -590,8 +590,7 @@ namespace SaaSGame.Core.Sim
             }
             if (last.IsEmpty()) return true;
 
-            int minLastDay = state.GetDict("scenario").GetString("id", "") == "turnaround" ? 1 : 2;
-            if (!Num(last.GetValueOrDefault("queue_at_close")) || !Num(last.GetValueOrDefault("day"), minLastDay, day)) return false;
+            if (!Num(last.GetValueOrDefault("queue_at_close")) || !Num(last.GetValueOrDefault("day"), 2, day)) return false;
             int lastDay = last.GetInt("day");
             string lastMode = last.GetString("mode", "");
             if (lastDay != closedDay || (lastMode != "team" && lastMode != "licensed") || !Num(last.GetValueOrDefault("backup"), 0, 2)) return false;

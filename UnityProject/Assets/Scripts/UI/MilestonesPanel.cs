@@ -104,8 +104,6 @@ namespace SaaSGame.UI
                 Line(sc, brt, $"GrowthStatus{number}", StatusText(tier, nextId), 57, 40, 278, 26, 15, tier.GetBool("earned", false) ? Sea : MenuStyle071.Muted);
             }
 
-            if (ScenarioPanel.Goals(sc, page, selected)) return;
-
             var card = MenuStyle071.Surface(page, 400, 105, 515, 434, PanelBg);
             Line(sc, card, "GrowthDetailTier", string.Format(DisplayText.L("SEVİYE %d").Replace("%d", "{0}"), detail.GetInt("tier", 1)), 18, 9, 480, 26, 14, Sea);
             Line(sc, card, "GrowthDetailTitle", detail.GetString("title", ""), 18, 38, 479, 40, 25, MenuStyle071.Ink);

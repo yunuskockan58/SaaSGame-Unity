@@ -187,7 +187,7 @@ namespace SaaSGame.Tests.PlayMode
                 if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
                 yield return null;
             }
-            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "garage", false);
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, false);
             var sim = GetMember(menu, "Sim") as Shift;
             sim.Offer(0);
             OfficeClock.Start(sim.State, "client");
@@ -254,7 +254,7 @@ namespace SaaSGame.Tests.PlayMode
                 if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
                 yield return null;
             }
-            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            OpenRunningCompany(menu, new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 });
             var sim = GetMember(menu, "Sim") as Shift;
             sim.Cash = 5000;
             sim.Office["speed"] = 4;
@@ -370,7 +370,7 @@ namespace SaaSGame.Tests.PlayMode
             Assert.AreEqual("play", GetMember(menu, "Stage"));
             var sim = GetMember(menu, "Sim") as Shift;
             Assert.IsNotNull(sim);
-            Assert.AreEqual(5000, sim.Cash, "empty_lot garage scenario starts with $5000");
+            Assert.AreEqual(5000, sim.Cash, "an empty lot starts with $5000");
             var isoCam = GetMember(menu, "IsoCamera") as Camera;
             Assert.IsTrue(isoCam != null && isoCam.enabled);
 
@@ -761,7 +761,7 @@ namespace SaaSGame.Tests.PlayMode
             int savedCash = sim.Cash;
             int savedDay = sim.Office.GetInt("day", 1);
             int savedItemCount = data.GetDict("items").Count;
-            Assert.IsTrue(ChapterSave.SaveFrom(sim.State, ChapterSave.DefaultPath, false, true), "Quicksave (ChapterSave.SaveFrom) should succeed");
+            Assert.IsTrue(ChapterSave.SaveFrom(sim.State, ChapterSave.DefaultPath), "Quicksave (ChapterSave.SaveFrom) should succeed");
 
             for (int slot = 1; slot <= 3; slot++)
             {
@@ -819,6 +819,44 @@ namespace SaaSGame.Tests.PlayMode
         }
 
         /// <summary>Clicks a point of the screen the way the mouse does: whatever is on top there gets the click.</summary>
+        /// <summary>A company already running: live product, two subscribers, one employee at a desk and a stocked cabinet.</summary>
+        private static void OpenRunningCompany(object menu, Dictionary<string, object> profile)
+        {
+            Call(menu, "BeginOffice", profile, false);
+            var s = GetMember(menu, "Sim") as Shift;
+            s.CompanyEventsBook = new Dictionary<string, object> { ["next"] = 999 };
+            s.Product = true;
+            s.Phase = 8;
+            s.Day = 2;
+            s.Time = 8;
+            s.Cash = 4000;
+            s.Trust = 82;
+            s.Capacity = 2;
+            s.Load = 2;
+            s.Sales = 410;
+            s.Selected = 0;
+            s.Invoice = 480;
+            s.Backup = 1;
+            s.Queue = 8;
+            s.Subscribers = new Dictionary<string, object>();
+            OfficeClock.Ensure(s.State);
+            s.Office["day"] = 2;
+            s.Office["minute"] = 540.0;
+            s.Office["history"] = new Dictionary<string, object> { ["clients"] = 1, ["custom"] = 0, ["revenue"] = 480 };
+            s.EnsureLayoutScope();
+            SaasSubscribers.OpenDay(s.State);
+            ProductPortfolio.InheritBooking(s.State);
+            var desk = $"i{s.Studio.GetInt("next", 1)}";
+            if (!s.Recruit("support", 0)
+                || !s.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "desk", ["pos"] = new List<object> { 6, 5 }, ["pc_tier"] = 0, ["rot"] = 0 })
+                || !s.StudioAction(new Dictionary<string, object> { ["op"] = "assign", ["id"] = desk, ["worker"] = "support" })
+                || !s.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 6, 2 }, ["rot"] = 1 }))
+                Assert.Fail("The running company could not be set up");
+            ModularRacks.StockOldCabinets(s.State);
+            Call(menu, "SyncStudio");
+            Call(menu, "Refresh");
+        }
+
         private static string ClickAt(Vector2 point)
         {
             var system = EventSystem.current;
@@ -854,7 +892,7 @@ namespace SaaSGame.Tests.PlayMode
                 yield return null;
             }
             Assert.IsNotNull(menu);
-            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            OpenRunningCompany(menu, new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 });
             yield return null;
             yield return null;
             var cam = GetMember(menu, "IsoCamera") as Camera;
@@ -905,7 +943,7 @@ namespace SaaSGame.Tests.PlayMode
                 yield return null;
             }
             Assert.IsNotNull(menu);
-            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, true);
             yield return null;
 
             // A closed 8 x 6 room from cell (8, 2); its back walls stand, the two near ones are lowered.

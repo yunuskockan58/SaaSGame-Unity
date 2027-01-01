@@ -838,11 +838,7 @@ namespace SaaSGame.UI
                 var value = sc.Put(metrics[i].Item2, 16 + 289 * i, 39, 275, 33, 24, i == 2 && data.GetInt("debt", 0) > 0 ? MenuStyle071.Gold : MenuStyle071.Ink, summary);
                 value.name = $"CalendarMetric{i}";
             }
-            var scenarioMonthly = data.GetInt("scenario_monthly", 0);
-            var breakdown = scenarioMonthly > 0
-                ? string.Format(sc.Tx("Kira ${0} + işletme ${1} + hızlandırıcı raporlaması ${2}", "Rent ${0} + operations ${1} + accelerator reporting ${2}"),
-                    data.GetInt("rent", 0), data.GetInt("operating", 0), scenarioMonthly)
-                : string.Format(sc.Tx("Kira ${0} + işletme ${1}  ·  Maaşlar günlük; ay başında tekrar alınmaz.", "Rent ${0} + operations ${1}  ·  Daily wages are not charged again at month start."),
+            var breakdown = string.Format(sc.Tx("Kira ${0} + işletme ${1}  ·  Maaşlar günlük; ay başında tekrar alınmaz.", "Rent ${0} + operations ${1}  ·  Daily wages are not charged again at month start."),
                     data.GetInt("rent", 0), data.GetInt("operating", 0));
             sc.Put(breakdown, 16, 79, 850, 25, 15, Sea, summary);
             sc.Finance(rows);

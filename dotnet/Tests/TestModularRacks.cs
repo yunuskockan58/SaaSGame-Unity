@@ -132,15 +132,6 @@ namespace SaaSGame.Tests
         }
 
         [Fact]
-        public void TakenOverCompanyStartsWithAServerInItsCabinet()
-        {
-            var s = new Shift();
-            Assert.True(StartingScenarios.Start(s.State, Hr99Case.Profile, "turnaround"));
-            Assert.Equal(3, Carried(s));
-            Assert.Equal(3, Carried(Reload(s)));
-        }
-
-        [Fact]
         public void NewerServersUsingLessPowerDoNotBreakTheSave()
         {
             var s = LiveOffice(20000);

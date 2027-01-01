@@ -52,7 +52,7 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 - İçi dolu dolap satılamaz, silinemez, depoya kaldırılamaz (`rack_filled`); eskiden bu, kaydı geçersiz yapıyordu.
 - Ofis sahnesi artık çalışan oyunu okur (`SyncStudio` içinde `StudioSet.Sim = Sim`); önceden ilk açılıştaki boş oyunda kalıyordu.
 - Müşteri kapasitesi takılı, açık ve sağlam sunuculardan gelir: her 4 vCPU = 1 müşteri (`ModularRacks.ServerSlots`). Kompakt dolap en çok 3, endüstriyel en çok 6 müşteri taşır (`CloudDatacenter.CabinetCustomers`). Boş dolap kapasite, ısı, gürültü, elektrik gideri ve yıpranma üretmez.
-- Eski kayıtlar: kayıtta `rack_servers` yoksa yüklenirken boş dolaplara ücretsiz sunucu konur (`ModularRacks.StockOldCabinets`); müşterisi açıkta kalacaksa dolu dolaplar da tamamlanır. "Kriz Devralma" da sunuculu dolapla başlar.
+- Eski kayıtlar: kayıtta `rack_servers` yoksa yüklenirken boş dolaplara ücretsiz sunucu konur (`ModularRacks.StockOldCabinets`); müşterisi açıkta kalacaksa dolu dolaplar da tamamlanır.
 - Kayıt denetimi içinde sunucu olmayan kat planını yeniden oynattığı için dolabı dolu sayar; bu yalnızca üst sınırdır.
 
 ## Kendi ürünün ve garaj lansmanı
@@ -81,7 +81,7 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 - Küçük klima yalnızca duvara asılır, altındaki zemin boş kalır (`EquipmentRules.WallSide`). Üstünde klima veya aplik olan duvar sökülemez, oraya pencere/kapı açılamaz. Duvarı alçaltılınca klima alçak duvarın üstüne iner.
 - Fareyle duvarın üstünü göstermek o duvarı seçer (`Menu080.AimPoint`).
 - Görüntüler: `CaptureUnityScreens.Walls`.
-- Eksik: "Kriz Devralma" senaryosundaki eski binanın bazı kenarlarında duvar çizilmiyor.
+- Karar (01.01.2027): oyun tek hikâye üzerinden ilerler, "Sıfırdan Başlangıç". Öbür iki senaryo ("Kriz Devralma", "Yatırımlı Hızlandırıcı") koddan da silindi; başlangıç `Core/Sim/CompanyStart.cs`. Testlerin hazır şirketi `Editor/QaCompany.cs`.
 
 ## Önceki adımda düzelen hatalar
 - Banka Kredisi sayfasında teklifler hiç görünmüyordu (`List.Duplicate` satırları yanlış türde kopyalıyordu). Aynı kopyalama fuar ve ekonomi geçmişinde de kullanılıyor.

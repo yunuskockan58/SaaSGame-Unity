@@ -155,7 +155,6 @@ namespace SaaSGame.Core.Sim
 
             // ChapterSave
             ChapterSave.MilestonesValid = CompanyMilestones.ValidSave;
-            ChapterSave.ScenarioValid = StartingScenarios.Valid;
             ChapterSave.CompanyEventsValid = (book, state) => CompanyEvents.ValidSave(book as Dictionary<string, object>, state);
             ChapterSave.FinanceSummaryValid = FinanceSummary.Valid;
             ChapterSave.ProductStudioValid = ProductStudio.ValidSave;
@@ -210,12 +209,6 @@ namespace SaaSGame.Core.Sim
             CrisisDirector.SimDismiss = (s, id) => new Shift(s).Dismiss(id);
             CrisisDirector.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 
-            // StartingScenarios
-            StartingScenarios.SimEnsureLayoutScope = s => new Shift(s).EnsureLayoutScope();
-            StartingScenarios.SimRecruit = (s, key, option) => new Shift(s).Recruit(key, option);
-            StartingScenarios.SimStudioAction = (s, order) => new Shift(s).StudioAction(order);
-            StartingScenarios.SimEmployees = s => new Shift(s).Employees();
-            StartingScenarios.SimOfferFee = (_, sel) => sel >= 0 && sel < Shift.Offers.Count ? Shift.Offers[sel].GetInt("fee", 480) : 480;
 
             // PrepaidContracts
             PrepaidContracts.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
@@ -248,8 +241,6 @@ namespace SaaSGame.Core.Sim
             AnnualFairs.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 
             // OfficeClock
-            OfficeClock.ScenariosPending = StartingScenarios.Pending;
-            OfficeClock.ScenariosEvaluate = (s, closing) => StartingScenarios.Evaluate(s, closing);
             OfficeClock.ResilienceProcessDay = s => ResilienceOps.ProcessDay(s);
             OfficeClock.ResilienceProcessRegion = s => ResilienceOps.ProcessRegion(s);
             OfficeClock.ResilienceFailoverActive = ResilienceOps.FailoverActive;
@@ -308,7 +299,6 @@ namespace SaaSGame.Core.Sim
             FinanceSummary.SimWageBalance = s => new Shift(s).WageBalance();
 
             // CalendarLedger
-            CalendarLedger.ScenarioMonthly = StartingScenarios.Monthly;
             CalendarLedger.SimEmployees = s => new Shift(s).Employees();
             CalendarLedger.SimRecordCash = (s, k, amt) => new Shift(s).RecordCash(k, amt);
 

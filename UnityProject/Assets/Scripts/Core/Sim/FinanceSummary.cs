@@ -140,7 +140,6 @@ namespace SaaSGame.Core.Sim
 
             return new Dictionary<string, object>
             {
-                ["scenario_monthly"] = calendar.GetInt("scenario_monthly", 0),
                 ["burn"] = (fixedMonthly % 30 == 0) ? (object)(int)burn : burn,
                 ["licenses"] = licenses,
                 ["protection"] = protection,

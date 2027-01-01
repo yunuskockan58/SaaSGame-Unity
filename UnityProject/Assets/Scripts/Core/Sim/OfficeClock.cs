@@ -41,10 +41,8 @@ namespace SaaSGame.Core.Sim
         public static readonly List<string> MonthTr = new List<string> { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
         public static readonly List<string> MonthEn = new List<string> { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
 
-        // Hooks for unmigrated sim modules (starting_scenarios, resilience_ops, product_studio,
+        // Hooks for unmigrated sim modules (resilience_ops, product_studio,
         // product_portfolio, modular_racks, prepaid_contracts, ceo_policies runtime, sim methods)
-        public static Func<Dictionary<string, object>, bool> ScenariosPending = _ => false;
-        public static Action<Dictionary<string, object>, bool> ScenariosEvaluate = (_, _) => { };
         public static Action<Dictionary<string, object>> ResilienceProcessDay = _ => { };
         public static Action<Dictionary<string, object>> ResilienceProcessRegion = _ => { };
         public static Func<Dictionary<string, object>, int, bool> ResilienceFailoverActive = (_, _) => false;
@@ -400,7 +398,7 @@ namespace SaaSGame.Core.Sim
             bool hasNight = d.ContainsKey("night");
             double minVal = d.GetDouble("minute", -1.0);
             int dayVal = d.GetInt("day", 0);
-            if (d.ContainsKey("calendar") && !CalendarLedger.Valid(d["calendar"], dayVal + ((hasNight && minVal >= 1440.0) ? 1 : 0), s.GetValueOrDefault("studio"), s.GetDict("scenario")))
+            if (d.ContainsKey("calendar") && !CalendarLedger.Valid(d["calendar"], dayVal + ((hasNight && minVal >= 1440.0) ? 1 : 0), s.GetValueOrDefault("studio")))
                 return false;
             if (!ValidNight(d, s)) return false;
             if (d.ContainsKey("part_epoch") && !CompanyInventory.IntOk(d["part_epoch"], 1, CompanyInventory.MaxDay)) return false;
@@ -756,7 +754,6 @@ namespace SaaSGame.Core.Sim
 
         public static double Advance(Dictionary<string, object> s, double delta, bool producing, double rate = 1.0, string deskId = "")
         {
-            if (ScenariosPending(s)) return 0.0;
             var office = s.GetDict("office");
             var ceo = s.GetDict("ceo_policies");
             bool anyAuto = ceo.GetBool("auto_burst", false)
@@ -933,7 +930,7 @@ namespace SaaSGame.Core.Sim
             var d = OfficeDict(s);
             int phase = s.GetInt("phase", 0);
             int sDay = s.GetInt("day", 1);
-            if (ScenariosPending(s) || CompanyEvents.Pending(s) || ProductsPending(s).Count > 0 || d.ContainsKey("night") || (choice != "" && (phase != 8 || sDay < 4)))
+            if (CompanyEvents.Pending(s) || ProductsPending(s).Count > 0 || d.ContainsKey("night") || (choice != "" && (phase != 8 || sDay < 4)))
                 return false;
             if (choice == "saas_continue" && policy != 0 && policy != 1 && policy != 2) return false;
 
@@ -1029,7 +1026,6 @@ namespace SaaSGame.Core.Sim
 
             int closingDay = d.GetInt("day", 1);
             BankLoans.SettleDay(s, closingDay);
-            ScenariosEvaluate(s, true);
             int nextDay = closingDay + 1;
             d["day"] = nextDay;
             ProductStudioAdvanceDay(s, nextDay);
@@ -1175,7 +1171,7 @@ namespace SaaSGame.Core.Sim
 
         public static bool StartNight(Dictionary<string, object> s, int mode, bool fault = true)
         {
-            if (ScenariosPending(s) || CompanyEvents.Pending(s)) return false;
+            if (CompanyEvents.Pending(s)) return false;
             Ensure(s);
             if (s.GetInt("phase", 0) != 3 || !s.GetBool("product", false) || (mode != 0 && mode != 1 && mode != 2)) return false;
             int before = s.GetInt("cash", 0);
@@ -1183,7 +1179,6 @@ namespace SaaSGame.Core.Sim
             mode = CeoNightChoice(s, mode);
             SimDispatch(s, mode, fault);
             if (s.GetInt("phase", 0) != 7) return false;
-            ScenariosEvaluate(s, true);
             var d = OfficeDict(s);
             d["minute"] = Math.Max(Close, d.GetDouble("minute", Open));
             int speed = Math.Max(1, d.GetInt("speed", 1));

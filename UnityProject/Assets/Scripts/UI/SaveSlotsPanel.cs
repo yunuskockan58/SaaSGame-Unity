@@ -71,10 +71,7 @@ namespace SaaSGame.UI
 
                 if (state == "healthy" || state == "recoverable")
                 {
-                    Line(sc, card, data.GetString("company", ""), 16, 39, 300, 24, 18, MenuStyle071.Ink);
-                    var scenario = StartingScenarios.Entry(data.GetString("scenario", "garage"));
-                    var scenLbl = Line(sc, card, DisplayText.L(scenario.GetString("name", "")), 320, 39, 255, 24, 16, MenuStyle071.Gold);
-                    if (scenLbl != null) scenLbl.name = $"Slot{slot}Scenario";
+                    Line(sc, card, data.GetString("company", ""), 16, 39, 560, 24, 18, MenuStyle071.Ink);
                     string stamp = data.GetString("timestamp", "");
                     string details = string.Format(
                         sc.Tx("Gün {0} · Aşama {1} · ${2} · Ekip {3}", "Day {0} · Phase {1} · ${2} · Staff {3}"),

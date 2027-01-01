@@ -33,7 +33,7 @@ namespace SaaSGame.Tests
         public void EmptyLotConnectedComponentNavIsFastAndAccurate()
         {
             var s = new Shift();
-            Assert.True(StartingScenarios.StartEmptyLot(s.State, Hr99Case.Profile));
+            Assert.True(CompanyStart.StartEmptyLot(s.State, Hr99Case.Profile));
             s.Cash += 100000;
 
             DrawDoorlessRoom(s, -10, -10, 4, 4);

@@ -923,11 +923,10 @@ namespace SaaSGame.Core.Sim
             var civil = state.GetDict("office").GetInt("day");
             var day = state.GetInt("day");
             var closed = subs.GetInt("closed_day");
-            var minDay = state.GetDict("scenario").GetString("id") == "turnaround" ? 1 : 2;
             var ordered = new List<int>();
             foreach (var k in days.Keys)
             {
-                if (!int.TryParse(k, out var kn) || kn.ToString() != k || kn < minDay || kn > day) return false;
+                if (!int.TryParse(k, out var kn) || kn.ToString() != k || kn < 2 || kn > day) return false;
                 ordered.Add(kn);
             }
             ordered.Sort();

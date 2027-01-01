@@ -58,7 +58,7 @@ public static class CaptureUnityScreens
                 ["skill"] = 0,
                 ["color"] = 1,
             };
-            menu.BeginOffice(profile, "garage", true);
+            menu.BeginOffice(profile, true);
             Capture(menu, menuCanvas, menu.IsoCamera, "03_empty_lot_play.png");
 
             // 04_build_mode_preview.png
@@ -235,7 +235,7 @@ public static class CaptureUnityScreens
             EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
             var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
             menu.OnReady();
-            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            QaCompany.Open(menu, new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 });
             var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
             var m = menu.ManagementMenu;
             void Shot(string name)
@@ -315,7 +315,7 @@ public static class CaptureUnityScreens
             EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
             var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
             menu.OnReady();
-            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", false);
+            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, false);
             var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
             void Shot(string name)
             {
@@ -373,7 +373,7 @@ public static class CaptureUnityScreens
             menu.ProductSetup.Open(menu);
             Shot("82_edit");
             menu.ProductSetup.Close(menu);
-            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            QaCompany.Open(menu, new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 });
             ProductIdentity.Set(menu.Sim.State, "Şehrin Kuaförleri", 0, 3, "salon", "growing");
             foreach (var route in new[] { "jobs", "subscribers", "managed", "marketing", "studio", "datacenter", "milestones" })
             {
@@ -416,7 +416,7 @@ public static class CaptureUnityScreens
         EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
         var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
         menu.OnReady();
-        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, true);
         menu.Sim.Cash = 90000;
 
         const int X = 4, Y = 0, W = 15, H = 9;
@@ -662,7 +662,7 @@ public static class CaptureUnityScreens
         EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
         var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
         menu.OnReady();
-        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, true);
         menu.Sim.Cash = 90000;
         const int X = 8, Y = 2, W = 8, H = 6;
         void Do(Dictionary<string, object> a)
@@ -723,7 +723,7 @@ public static class CaptureUnityScreens
         EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
         var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
         menu.OnReady();
-        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, true);
         menu.Sim.Office["minute"] = 690.0;
         menu.SyncStudio();
         menu.Refresh();

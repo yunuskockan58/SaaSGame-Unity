@@ -17,7 +17,6 @@ namespace SaaSGame.Core.Sim
         public static readonly List<string> Periods = new List<string> { "weekend", "afterhours" };
 
         // Hooks wired in Issue #6-#8 / Kapı 2
-        public static Func<Dictionary<string, object>, int> ScenarioMonthly = _ => 0;
         public static Func<Dictionary<string, object>, List<Dictionary<string, object>>> SimEmployees = _ => new List<Dictionary<string, object>>();
         public static Action<Dictionary<string, object>, string, int> SimRecordCash = (_, _, _) => { };
 
@@ -80,18 +79,17 @@ namespace SaaSGame.Core.Sim
             if (elapsed <= 0) return 0;
 
             var studio = s.GetDict("studio");
-            var scenMonthly = ScenarioMonthly(s.GetDict("scenario"));
             int charge;
             if (AreaRent.IsEmptyLot(studio))
             {
                 var areaM = AreaRent.Metrics(studio, typeof(StudioLayout));
                 var areaCharge = elapsed * areaM.GetInt("monthly_rent", 0);
-                charge = areaCharge + elapsed * (Operating + scenMonthly);
+                charge = areaCharge + elapsed * Operating;
                 d["area_rent_total"] = d.GetInt("area_rent_total", 0) + areaCharge;
             }
             else
             {
-                charge = elapsed * (Monthly + scenMonthly);
+                charge = elapsed * Monthly;
             }
             var paid = Math.Min(charge, Spendable(s));
             s["cash"] = s.GetInt("cash", 0) - paid;
@@ -174,7 +172,6 @@ namespace SaaSGame.Core.Sim
         public static Dictionary<string, object> Summary(Dictionary<string, object> s)
         {
             var d = Existing(s);
-            var fee = ScenarioMonthly(s.GetDict("scenario"));
             var energyMult = MacroEconomy.EnergyMultiplier(s);
             var opEff = MathHelpers.IsEqualApprox(energyMult, 1.0) ? Operating : (int)Math.Round(Operating * energyMult);
             var studio = s.GetDict("studio");
@@ -186,7 +183,7 @@ namespace SaaSGame.Core.Sim
                 {
                     { "rent", dynRent }, { "wing_monthly", 0 }, { "operating", Operating },
                     { "operating_effective", opEff }, { "energy_multiplier", energyMult },
-                    { "fixed_monthly", dynRent + Operating + fee }, { "scenario_monthly", fee },
+                    { "fixed_monthly", dynRent + Operating },
                     { "monthly_count", d.GetInt("monthly_count", 0) }, { "monthly_total", d.GetInt("monthly_total", 0) },
                     { "monthly_paid", d.GetInt("monthly_paid", 0) }, { "debt", d.GetInt("debt", 0) },
                     { "overtime_total", d.GetInt("overtime_total", 0) }, { "last_month", d.GetInt("last_month", 0) },
@@ -198,7 +195,7 @@ namespace SaaSGame.Core.Sim
             {
                 { "rent", Rent }, { "wing_monthly", 0 }, { "operating", Operating },
                 { "operating_effective", opEff }, { "energy_multiplier", energyMult },
-                { "fixed_monthly", Monthly + fee }, { "scenario_monthly", fee },
+                { "fixed_monthly", Monthly },
                 { "monthly_count", d.GetInt("monthly_count", 0) }, { "monthly_total", d.GetInt("monthly_total", 0) },
                 { "monthly_paid", d.GetInt("monthly_paid", 0) }, { "debt", d.GetInt("debt", 0) },
                 { "overtime_total", d.GetInt("overtime_total", 0) }, { "last_month", d.GetInt("last_month", 0) }
@@ -212,9 +209,8 @@ namespace SaaSGame.Core.Sim
             return double.IsFinite(d) && d >= 0 && d <= limit && Math.Floor(d) == d;
         }
 
-        public static bool Valid(object rawObj, int day, object studio = null, Dictionary<string, object> scenario = null)
+        public static bool Valid(object rawObj, int day, object studio = null)
         {
-            scenario ??= new Dictionary<string, object>();
             var isEmptyLot = AreaRent.IsEmptyLot(studio);
             var hasAreaKey = rawObj is Dictionary<string, object> rd && rd.ContainsKey("area_rent_total");
             var expectedSize = (isEmptyLot && hasAreaKey) ? 10 : 9;
@@ -231,10 +227,9 @@ namespace SaaSGame.Core.Sim
             var fm = first % 100;
             var lm = last % 100;
             if (fm < 1 || fm > 12 || lm < 1 || lm > 12) return false;
-            var scenMonthly = ScenarioMonthly(scenario);
             var expectedTotal = isEmptyLot
-                ? raw.GetInt("monthly_count", 0) * (Operating + scenMonthly) + raw.GetInt("area_rent_total", 0)
-                : raw.GetInt("monthly_count", 0) * (Monthly + scenMonthly);
+                ? raw.GetInt("monthly_count", 0) * Operating + raw.GetInt("area_rent_total", 0)
+                : raw.GetInt("monthly_count", 0) * Monthly;
             if (raw.GetInt("monthly_count", 0) != Ordinal(last) - Ordinal(first) || raw.GetInt("monthly_total", 0) != expectedTotal) return false;
             if (raw.GetInt("monthly_total", 0) != raw.GetInt("monthly_paid", 0) + raw.GetInt("debt", 0)) return false;
             if (raw.GetOrDefault("last_ot") is not Dictionary<string, object> lastOt) return false;

@@ -73,7 +73,7 @@ namespace SaaSGame.Tests
         }
 
         [Fact]
-        public void ChapterSave_OutcomeShownDoesNotMutateLiveStateAndLoadNormalizesData()
+        public void ChapterSave_KeepsGrowthHistoryAndAddsMilestones()
         {
             var dir = Path.Combine(Path.GetTempPath(), $"saas_m11_{Guid.NewGuid():N}");
             Directory.CreateDirectory(dir);
@@ -81,14 +81,12 @@ namespace SaaSGame.Tests
             {
                 var basePath = Path.Combine(dir, "ch");
                 var s = new Shift();
-                Assert.True(StartingScenarios.Start(s.State, Hr99Case.Profile, "turnaround"));
+                Assert.True(CompanyStart.Start(s.State, Hr99Case.Profile));
                 s.State["company_events"] = new Dictionary<string, object> { ["next"] = 9999 };
                 s.EnsureLayoutScope();
                 OfficeClock.Ensure(s.State);
-                // Meet turnaround win metrics so StartingScenarios.Evaluate produces a valid scenario result
                 s.Trust = 85;
                 s.Cash = 3000;
-                Assert.True(StartingScenarios.Evaluate(s.State));
                 s.State["growth_history"] = new List<object>
                 {
                     new Dictionary<string, object>
@@ -98,12 +96,10 @@ namespace SaaSGame.Tests
                     },
                 };
 
-                Assert.True(ChapterSave.SaveFrom(s.State, basePath, false, true));
-                Assert.False(s.State.GetDict("scenario").ContainsKey("acknowledged"));
+                Assert.True(ChapterSave.SaveFrom(s.State, basePath));
 
                 var loaded = new Shift();
                 Assert.True(ChapterSave.LoadInto(loaded.State, basePath));
-                Assert.True(loaded.State.GetDict("scenario").GetBool("acknowledged", false));
                 Assert.Single(loaded.State.GetList("growth_history"));
                 Assert.True(loaded.State.ContainsKey("milestones"));
             }

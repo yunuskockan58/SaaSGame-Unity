@@ -971,9 +971,7 @@ namespace SaaSGame.UI
                         actions[i] = ("ContinueLiveSaaS", sc.Tx("Yeni SaaS günü sürdür", "Continue SaaS day"), () => sc.OfficeAction("saas_continue"), false);
                         var hold = s.ManagedHandoffBlock();
                         actions.Add(("EnterHosting", sc.Tx("Altyapıya geç", "Go to hosting"), () => sc.OfficeAction("saas_host"), !string.IsNullOrEmpty(hold)));
-                        if (hold == "scenario")
-                            subtitle = sc.Tx("Senaryo sonuçlandığında altyapıya geçebilirsin.", "Hosting opens after the scenario result.");
-                        else if (hold == "first_day")
+                        if (hold == "first_day")
                             subtitle = sc.Tx("Yeni DB müşterisine önce bir gün hizmet ver.", "Serve the new DB customer for one day before moving on.");
                         else if (hold == "plant_due")
                             subtitle = sc.Tx("Önce sistem odasının birikmiş güç giderini karşıla.", "Settle the server room power balance before moving on.");
@@ -1285,11 +1283,6 @@ namespace SaaSGame.UI
             if (sc.Building || sc.Quick.Active() || !string.IsNullOrEmpty(sc.ConfirmAction) || sc.Sim.Phase == 4 || sc.Sim.Phase == 7) return;
             if (sc.Data().GetDict("items").ContainsKey(sc.SelectedItem)) return;
             const int y = 68;
-            if (StartingScenarios.Active(sc.Sim.State))
-            {
-                ScenarioPanel.Hud(sc, y);
-                return;
-            }
             if (sc.Sim.Phase == 5 && sc.Stage == "play")
                 sc.Btn("GarageCall", string.Format(sc.Tx("{0} yayına hazır   ·   Lansmana geç", "{0} is ready   ·   Go to launch"), ProductPortfolioPanel.NameOf(sc, "booking")), () => sc.Garage.Open(sc), 430, 112, 420, 46, true);
             var mode = FounderGuide.Mode(sc.Sim.State);
