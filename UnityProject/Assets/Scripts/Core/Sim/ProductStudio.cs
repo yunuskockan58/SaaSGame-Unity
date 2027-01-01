@@ -160,6 +160,15 @@ namespace SaaSGame.Core.Sim
             ["efficiency"] = 25,
         };
 
+        /// <summary>Where a new plan starts: ten points, spread without knowing the customer.</summary>
+        public static Dictionary<string, object> StartWeights() => new Dictionary<string, object>
+        {
+            ["ux"] = 30,
+            ["perf"] = 30,
+            ["security"] = 20,
+            ["efficiency"] = 20,
+        };
+
         public static int WeightsSum(Dictionary<string, object> w)
         {
             int total = 0;
@@ -198,20 +207,21 @@ namespace SaaSGame.Core.Sim
             return true;
         }
 
-        public static int FitScore(string productId, Dictionary<string, object> weights)
+        public static int FitScore(string productId, Dictionary<string, object> weights, string market = "")
         {
             if (!Products.Contains(productId) || !ValidWeights(weights)) return 0;
             var ideal = Cfg().GetDict("products").GetDict(productId).GetDict("ideal");
             var rules = Cfg().GetDict("rules");
             int diff = 0;
-            foreach (var axis in Axes)
-                diff += Math.Abs(weights.GetInt(axis, 0) - ideal.GetInt(axis, 0));
+            var wish = market == "" ? null : CustomerTaste.Points(productId, market);
+            for (int i = 0; i < Axes.Count; i++)
+                diff += Math.Abs(weights.GetInt(Axes[i], 0) - (wish == null ? ideal.GetInt(Axes[i], 0) : wish[i] * 10));
             double ratio = 1.0 - (double)diff / rules.GetInt("fit_diff_scale", 100);
             int maxFit = rules.GetInt("base_fit_max", 60);
             return MathHelpers.Clampi((int)Math.Round(maxFit * ratio), 0, maxFit);
         }
 
-        private static Dictionary<string, object> CloudMods(Dictionary<string, object> s)
+        public static Dictionary<string, object> CloudMods(Dictionary<string, object> s)
         {
             if (!s.TryGetValue("tech_evolution", out var teObj) || teObj is not Dictionary<string, object> te || te.IsEmpty())
                 return DefaultCloudMods();
@@ -224,14 +234,14 @@ namespace SaaSGame.Core.Sim
             return TechStudioModsForGen(genId);
         }
 
-        public static Dictionary<string, object> Estimate(string productId, Dictionary<string, object> weights, List<object> features, string decision = "polish", Dictionary<string, object> cloudMods = null)
+        public static Dictionary<string, object> Estimate(string productId, Dictionary<string, object> weights, List<object> features, string decision = "polish", Dictionary<string, object> cloudMods = null, string market = "", int days = -1)
         {
             if (!Products.Contains(productId) || !ValidWeights(weights) || !Decisions.Contains(decision))
                 return new Dictionary<string, object>();
             cloudMods ??= new Dictionary<string, object>();
             var rules = Cfg().GetDict("rules");
             var chosen = NormalizeFeatures(features ?? new List<object>());
-            int fit = FitScore(productId, weights);
+            int fit = FitScore(productId, weights, market);
             int rawValue = 0;
             int devDays = rules.GetInt("base_dev_days", 1);
             int baseCost = rules.GetInt("base_dev_cost", 0);
@@ -265,6 +275,7 @@ namespace SaaSGame.Core.Sim
             if (bugReduction > 0)
                 bugsInitial = Math.Max(0, bugsInitial - bugReduction);
 
+            if (market != "") rawValue = CustomerTaste.FeatureValue(productId, market, chosen);
             int featureValue = Math.Min(rawValue, rules.GetInt("feature_value_cap", 100));
             int polishDays = 0;
             int polishCost = 0;
@@ -281,6 +292,13 @@ namespace SaaSGame.Core.Sim
                 polishHours = rules.GetInt("polish_extra_hours", 0);
                 bugsRemaining = (int)Math.Floor(bugsInitial * rules.GetDouble("polish_bug_keep_ratio", 0.0));
                 polishBonus = rules.GetInt("polish_score_bonus", 0);
+                if (days >= 1)
+                {
+                    polishDays = days;
+                    polishCost = days * rules.GetInt("polish_cost_per_day", 0);
+                    bugsRemaining = ReleasePlan.BugsLeft(bugsInitial, days);
+                    polishBonus = ReleasePlan.CareBonus(polishBonus, days);
+                }
             }
             else
             {
@@ -290,7 +308,7 @@ namespace SaaSGame.Core.Sim
             int totalCost = baseCost + polishCost;
             int totalHours = hours + polishHours;
             int bugsFixed = bugsInitial - bugsRemaining;
-            int bugPenalty = bugsRemaining * rules.GetInt("bug_penalty_per_bug", 0);
+            int bugPenalty = bugsRemaining * (market == "" ? rules.GetInt("bug_penalty_per_bug", 0) : CustomerTaste.BugPenalty(market));
             int score = MathHelpers.Clampi(fit + featureValue + polishBonus + scoreBonus - bugPenalty - rushPenalty, 0, 100);
             bool high = score >= rules.GetInt("high_score_threshold", 85);
             bool low = score < rules.GetInt("low_score_threshold", 50);
@@ -331,7 +349,7 @@ namespace SaaSGame.Core.Sim
             };
         }
 
-        public static Dictionary<string, object> Preview(string productId, Dictionary<string, object> weights, List<object> features, Dictionary<string, object> cloudMods = null)
+        public static Dictionary<string, object> Preview(string productId, Dictionary<string, object> weights, List<object> features, Dictionary<string, object> cloudMods = null, string market = "")
         {
             if (!Products.Contains(productId) || !ValidWeights(weights))
                 return new Dictionary<string, object> { ["valid"] = false, ["sum"] = WeightsSum(weights) };
@@ -339,8 +357,8 @@ namespace SaaSGame.Core.Sim
             {
                 ["valid"] = true,
                 ["sum"] = 100,
-                ["ship_now"] = Estimate(productId, weights, features, "ship_now", cloudMods),
-                ["polish"] = Estimate(productId, weights, features, "polish", cloudMods),
+                ["ship_now"] = Estimate(productId, weights, features, "ship_now", cloudMods, market),
+                ["polish"] = Estimate(productId, weights, features, "polish", cloudMods, market),
             };
         }
 
@@ -367,7 +385,7 @@ namespace SaaSGame.Core.Sim
                     ["draft"] = new Dictionary<string, object>
                     {
                         ["product"] = pid,
-                        ["weights"] = IdealWeights(pid),
+                        ["weights"] = StartWeights(),
                         ["features"] = new List<object>(),
                     },
                     ["qa_pending"] = new Dictionary<string, object>(),
@@ -410,6 +428,7 @@ namespace SaaSGame.Core.Sim
             if (!Products.Contains(productId)) return Answer(false, "product");
             if (!ValidWeights(weights)) return Answer(false, "weights_sum");
             if (!ValidFeatures(features)) return Answer(false, "features");
+            if (features.Count > CustomerTaste.FeatureLimit) return Answer(false, "features_limit");
             var st = Ensure(s);
             var draft = new Dictionary<string, object>
             {
@@ -421,12 +440,14 @@ namespace SaaSGame.Core.Sim
             return Answer(true, "", draft.Duplicate(true));
         }
 
-        public static Dictionary<string, object> Launch(Dictionary<string, object> s, string decision, string productId = "", Dictionary<string, object> weights = null, List<object> features = null)
+        public static Dictionary<string, object> Launch(Dictionary<string, object> s, string decision, string productId = "", Dictionary<string, object> weights = null, List<object> features = null, int days = -1)
         {
             if (!Decisions.Contains(decision)) return Answer(false, "decision");
             if (!s.GetBool("product", false) || s.GetInt("phase", 0) != 8 || s.GetDict("office").ContainsKey("night"))
                 return Answer(false, "phase");
             if (HasPendingQa(s)) return Answer(false, "qa_busy");
+            if (decision == "polish" && days != -1 && (days < 1 || !ReleasePlan.Open(s, days))) return Answer(false, "weekend");
+            if (decision != "polish") days = -1;
 
             string pid = productId;
             var w = weights ?? new Dictionary<string, object>();
@@ -444,12 +465,14 @@ namespace SaaSGame.Core.Sim
             if (!ProductLive(s, pid)) return Answer(false, "inactive_product");
             if (!ValidWeights(w)) return Answer(false, "weights_sum");
             if (!ValidFeatures(feats)) return Answer(false, "features");
+            if (feats.Count > CustomerTaste.FeatureLimit) return Answer(false, "features_limit");
 
             var cleanW = IntWeights(w);
             var cleanF = NormalizeFeatures(feats).Cast<object>().ToList();
             var mods = CloudMods(s);
             string cgen = mods.GetString("gen", "gen1");
-            var est = Estimate(pid, cleanW, cleanF, decision, mods);
+            string market = CustomerTaste.Market(s, pid);
+            var est = Estimate(pid, cleanW, cleanF, decision, mods, market, days);
             if (est.IsEmpty()) return Answer(false, "estimate_failed");
 
             int cost = est.GetInt("cost", 0);
@@ -471,7 +494,7 @@ namespace SaaSGame.Core.Sim
 
             if (decision == "ship_now")
             {
-                var report = FinalizeRelease(s, st, pid, cleanW, cleanF, "ship_now", cday, cgen, cday);
+                var report = FinalizeRelease(s, st, pid, cleanW, cleanF, "ship_now", cday, cgen, cday, market);
                 return Answer(true, "", report);
             }
 
@@ -495,10 +518,27 @@ namespace SaaSGame.Core.Sim
                 ["cpu_load"] = est.GetInt("cpu_load", 0),
                 ["heat_load"] = est.GetInt("heat_load", 0),
                 ["demand_bonus"] = est.GetInt("demand_bonus", 0),
+                ["market"] = market,
             };
             if (cgen != "gen1") qa["cloud_gen"] = cgen;
+            if (days != -1) qa["days"] = days;
             st["qa_pending"] = qa;
             return Answer(true, "", qa.Duplicate(true));
+        }
+
+        /// <summary>One hour with a customer uncovers the next clue about the coming release.</summary>
+        public static Dictionary<string, object> Interview(Dictionary<string, object> s, string productId)
+        {
+            if (!ProductLive(s, productId)) return Answer(false, "inactive_product");
+            if (HasPendingQa(s)) return Answer(false, "qa_busy");
+            int known = CustomerTaste.Clues(s, productId);
+            if (known >= CustomerTaste.ClueCount) return Answer(false, "all_known");
+            if (s.GetInt("time", 0) < CustomerTaste.InterviewHours) return Answer(false, "time");
+            var st = Ensure(s);
+            if (!st.ContainsKey("clues")) st["clues"] = new Dictionary<string, object>();
+            st.GetDict("clues")[productId] = known + 1;
+            s["time"] = s.GetInt("time", 0) - CustomerTaste.InterviewHours;
+            return Answer(true);
         }
 
         public static Dictionary<string, object> AdvanceDay(Dictionary<string, object> s, int civilDay = -1)
@@ -512,6 +552,9 @@ namespace SaaSGame.Core.Sim
             qa["last_tick_day"] = today;
             int left = Math.Max(0, qa.GetInt("days_left", 0) - 1);
             qa["days_left"] = left;
+            if (!st.ContainsKey("waiting")) st["waiting"] = new Dictionary<string, object>();
+            string wp = qa.GetString("product", "");
+            st.GetDict("waiting")[wp] = Math.Min(ReleasePlan.MaxWaiting, ReleasePlan.Waiting(s, wp) + ReleasePlan.Interest(s).Sum(i => i.people));
             if (left > 0)
                 return new Dictionary<string, object> { ["qa_pending"] = true, ["days_left"] = left };
 
@@ -521,7 +564,7 @@ namespace SaaSGame.Core.Sim
             string cgen = qa.GetString("cloud_gen", "gen1");
             int startedDay = qa.GetInt("started_day", today);
             st["qa_pending"] = new Dictionary<string, object>();
-            return FinalizeRelease(s, st, pid, w, feats, "polish", today, cgen, startedDay);
+            return FinalizeRelease(s, st, pid, w, feats, "polish", today, cgen, startedDay, qa.GetString("market", ""), qa.GetInt("days", -1));
         }
 
         private static string OrganicLeadName(int seq, int slot)
@@ -529,9 +572,9 @@ namespace SaaSGame.Core.Sim
             return $"{OrganicNames[MathHelpers.PosMod(seq + slot - 1, OrganicNames.Count)]} · S{seq}";
         }
 
-        private static Dictionary<string, object> FinalizeRelease(Dictionary<string, object> s, Dictionary<string, object> st, string pid, Dictionary<string, object> w, List<object> feats, string decision, int cday, string cloudGen = "gen1", int startedDay = -1)
+        private static Dictionary<string, object> FinalizeRelease(Dictionary<string, object> s, Dictionary<string, object> st, string pid, Dictionary<string, object> w, List<object> feats, string decision, int cday, string cloudGen = "gen1", int startedDay = -1, string market = "", int days = -1)
         {
-            var est = Estimate(pid, w, feats, decision, CloudModsForGen(cloudGen));
+            var est = Estimate(pid, w, feats, decision, CloudModsForGen(cloudGen), market, days);
             int sStarted = startedDay >= 1 ? startedDay : cday;
             int seq = st.GetInt("seq", 0) + 1;
             st["seq"] = seq;
@@ -545,8 +588,12 @@ namespace SaaSGame.Core.Sim
             if (satDelta != 0) ApplySatisfaction(s, pid, satDelta);
             int demandBonus = est.GetInt("demand_bonus", 0);
             int leadsAdded = 0;
-            if (demandBonus > 0 && s.GetBool("product", false) && s.GetInt("phase", 0) == 8)
-                leadsAdded = IssueOrganicLeads(s, pid, seq, sday, demandBonus, est.GetInt("score", 0));
+            int waiting = ReleasePlan.Waiting(s, pid);
+            int eager = ReleasePlan.Eager(waiting, est.GetInt("score", 0));
+            int invited = Math.Max(0, Math.Min(eager, ReleasePlan.Room(s, pid) - demandBonus));
+            if (demandBonus + invited > 0 && s.GetBool("product", false) && s.GetInt("phase", 0) == 8)
+                leadsAdded = IssueOrganicLeads(s, pid, seq, sday, demandBonus + invited, est.GetInt("score", 0));
+            int joined = Math.Max(0, leadsAdded - demandBonus);
 
             var report = new Dictionary<string, object>
             {
@@ -584,6 +631,19 @@ namespace SaaSGame.Core.Sim
                 ["sat_delta"] = satDelta,
             };
             if (cloudGen != "gen1") report["cloud_gen"] = cloudGen;
+            if (market != "") report["market"] = market;
+            if (days != -1) report["days"] = days;
+            if (waiting > 0)
+            {
+                report["waiting"] = waiting;
+                report["wait_leads"] = joined;
+                int stay = ReleasePlan.Stay(waiting, eager, joined);
+                if (stay > 0) st.GetDict("waiting")[pid] = stay;
+                else st.GetDict("waiting").Remove(pid);
+            }
+            if (st.GetDict("waiting").IsEmpty()) st.Remove("waiting");
+            st.GetDict("clues").Remove(pid); // customers look ahead to the next version
+            if (st.GetDict("clues").IsEmpty()) st.Remove("clues");
 
             var history = st.GetList("history");
             history.Add(report);
@@ -699,14 +759,14 @@ namespace SaaSGame.Core.Sim
             if (lday.ToString() != parts[2] || slot.ToString() != parts[3] || row.GetInt("joined_day", -1) != lday) return false;
             int seq = slot / 10;
             int idx = slot % 10;
-            if (seq < 1 || idx < 1 || idx > Cfg().GetDict("rules").GetInt("max_demand_bonus", 3)) return false;
+            if (seq < 1 || idx < 1) return false;
             if (row.GetString("plan", "") != "starter" || row.GetBool("expanded", true)) return false;
             foreach (var hItem in history)
             {
                 if (hItem is not Dictionary<string, object> h) continue;
                 if (h.GetInt("seq", -1) == seq && h.GetString("product", "") == "booking" && h.GetInt("day", -1) == lday)
                 {
-                    if (idx <= h.GetInt("demand_bonus", 0) && row.GetString("name", "") == OrganicLeadName(seq, idx))
+                    if (idx <= h.GetInt("demand_bonus", 0) + h.GetInt("wait_leads", 0) && row.GetString("name", "") == OrganicLeadName(seq, idx))
                         return true;
                 }
             }
@@ -787,7 +847,7 @@ namespace SaaSGame.Core.Sim
             var ps = s.GetDict("product_studio");
             bool active = !ps.IsEmpty();
             string pid = active ? ps.GetDict("draft").GetString("product", "booking") : "booking";
-            var draftW = active ? ps.GetDict("draft").GetDict("weights").Duplicate(true) : IdealWeights(pid);
+            var draftW = active ? ps.GetDict("draft").GetDict("weights").Duplicate(true) : StartWeights();
             var draftF = active ? new List<object>(ps.GetDict("draft").GetList("features")) : new List<object>();
             var history = new List<object>();
             if (active)
@@ -809,7 +869,7 @@ namespace SaaSGame.Core.Sim
             {
                 ["active"] = active,
                 ["draft"] = new Dictionary<string, object> { ["product"] = pid, ["weights"] = draftW, ["features"] = draftF },
-                ["preview"] = Preview(pid, draftW, draftF, CloudMods(s)),
+                ["preview"] = Preview(pid, draftW, draftF, CloudMods(s), CustomerTaste.Market(s, pid)),
                 ["qa_pending"] = qa,
                 ["latest"] = latest,
                 ["history"] = history,
@@ -819,10 +879,24 @@ namespace SaaSGame.Core.Sim
             };
         }
 
+        private static int Optional(Dictionary<string, object> d, params string[] keys) => keys.Count(d.ContainsKey);
+
         public static bool ValidSave(object rawObj, Dictionary<string, object> state = null)
         {
             state ??= new Dictionary<string, object>();
-            if (rawObj is not Dictionary<string, object> raw || raw.IsEmpty() || raw.Count != 7) return false;
+            if (rawObj is not Dictionary<string, object> raw || raw.IsEmpty() || raw.Count != 7 + Optional(raw, "clues", "waiting")) return false;
+            if (raw.TryGetValue("waiting", out var wObj))
+            {
+                if (wObj is not Dictionary<string, object> lines || lines.IsEmpty()) return false;
+                foreach (var kv in lines)
+                    if (!Products.Contains(kv.Key) || !Whole(kv.Value, 1, ReleasePlan.MaxWaiting)) return false;
+            }
+            if (raw.TryGetValue("clues", out var cObj))
+            {
+                if (cObj is not Dictionary<string, object> clues || clues.IsEmpty()) return false;
+                foreach (var kv in clues)
+                    if (!Products.Contains(kv.Key) || !Whole(kv.Value, 1, CustomerTaste.ClueCount)) return false;
+            }
             if (raw.GetInt("schema", -1) != 1 || !Whole(raw.GetValueOrDefault("seq"), 0, 1000000)) return false;
             int seq = raw.GetInt("seq");
             int todayCivil = state.GetDict("office").GetInt("day", state.GetInt("day", 1000000));
@@ -838,7 +912,8 @@ namespace SaaSGame.Core.Sim
             {
                 string[] qaKeys = { "id", "seq", "product", "weights", "features", "days_total", "days_left", "started_day", "last_tick_day", "dev_days", "cost", "hours", "bugs_initial", "bugs_remaining", "cpu_load", "heat_load", "demand_bonus" };
                 bool hasCgen = qa.ContainsKey("cloud_gen");
-                if (qa.Count != qaKeys.Length + (hasCgen ? 1 : 0)) return false;
+                if (qa.Count != qaKeys.Length + Optional(qa, "cloud_gen", "market", "days")) return false;
+                if (qa.ContainsKey("days") && !Whole(qa["days"], 1, ReleasePlan.MaxDays)) return false;
                 foreach (var k in qaKeys) if (!qa.ContainsKey(k)) return false;
                 string qaCgen = "gen1";
                 if (hasCgen)
@@ -848,6 +923,7 @@ namespace SaaSGame.Core.Sim
                 }
                 string qaProd = qa.GetString("product", "");
                 if (!Products.Contains(qaProd) || !ValidWeights(qa["weights"]) || !ValidFeatures(qa["features"])) return false;
+                if (qa.ContainsKey("market") && !CustomerTaste.Valid(qaProd, qa["market"])) return false;
                 if (!Whole(qa["seq"], seq + 1, 1000000)) return false;
                 if (qa.GetString("id", "") != $"qa-{qa.GetInt("seq")}-{qaProd}") return false;
                 if (!Whole(qa["started_day"], 1, todayCivil) || !Whole(qa["last_tick_day"], qa.GetInt("started_day"), todayCivil)) return false;
@@ -856,7 +932,7 @@ namespace SaaSGame.Core.Sim
                     if (!TechReleasedBy("cloud", qaCgen, qa.GetInt("started_day"))) return false;
                     if (TechGenIndex(qaCgen) > TechGenIndex(TechAdoptedGenFromDict(state.GetDict("tech_evolution"), "cloud"))) return false;
                 }
-                var checkEst = Estimate(qaProd, (Dictionary<string, object>)qa["weights"], (List<object>)qa["features"], "polish", CloudModsForGen(qaCgen));
+                var checkEst = Estimate(qaProd, (Dictionary<string, object>)qa["weights"], (List<object>)qa["features"], "polish", CloudModsForGen(qaCgen), qa.GetString("market", ""), qa.GetInt("days", -1));
                 if (qa.GetInt("days_total") != checkEst.GetInt("polish_days") || !Whole(qa["days_left"], 1, qa.GetInt("days_total"))) return false;
                 if (qa.GetInt("dev_days") != checkEst.GetInt("dev_days") || qa.GetInt("cost") != checkEst.GetInt("cost") || qa.GetInt("hours") != checkEst.GetInt("hours")) return false;
                 if (qa.GetInt("bugs_initial") != checkEst.GetInt("bugs_initial") || qa.GetInt("bugs_remaining") != checkEst.GetInt("bugs_remaining")) return false;
@@ -879,7 +955,8 @@ namespace SaaSGame.Core.Sim
             {
                 if (itemObj is not Dictionary<string, object> item) return false;
                 bool hasCgen = item.ContainsKey("cloud_gen");
-                if (item.Count != hKeys.Length + (hasCgen ? 1 : 0)) return false;
+                if (item.Count != hKeys.Length + Optional(item, "cloud_gen", "market", "days", "waiting", "wait_leads")) return false;
+                if (item.ContainsKey("days") && !Whole(item["days"], 1, ReleasePlan.MaxDays)) return false;
                 foreach (var k in hKeys) if (!item.ContainsKey(k)) return false;
                 string hCgen = "gen1";
                 if (hasCgen)
@@ -891,6 +968,7 @@ namespace SaaSGame.Core.Sim
                 string hDec = item.GetString("decision", "");
                 if (!Products.Contains(hProd) || !Decisions.Contains(hDec)) return false;
                 if (!ValidWeights(item["weights"]) || !ValidFeatures(item["features"])) return false;
+                if (item.ContainsKey("market") && !CustomerTaste.Valid(hProd, item["market"])) return false;
                 if (!Whole(item["seq"], lastSeq + 1, seq)) return false;
                 lastSeq = item.GetInt("seq");
                 string hid = item.GetString("id", "");
@@ -902,11 +980,14 @@ namespace SaaSGame.Core.Sim
                     if (!TechReleasedBy("cloud", hCgen, item.GetInt("civil_day"))) return false;
                     if (TechGenIndex(hCgen) > TechGenIndex(TechAdoptedGenFromDict(state.GetDict("tech_evolution"), "cloud"))) return false;
                 }
-                var exp = Estimate(hProd, (Dictionary<string, object>)item["weights"], (List<object>)item["features"], hDec, CloudModsForGen(hCgen));
+                var exp = Estimate(hProd, (Dictionary<string, object>)item["weights"], (List<object>)item["features"], hDec, CloudModsForGen(hCgen), item.GetString("market", ""), item.GetInt("days", -1));
                 if (exp.IsEmpty()) return false;
                 if (item.GetInt("score") != exp.GetInt("score") || item.GetInt("cost") != exp.GetInt("cost") || item.GetInt("hours") != exp.GetInt("hours") || item.GetInt("demand_bonus") != exp.GetInt("demand_bonus"))
                     return false;
-                if (!Whole(item["leads_added"], 0, exp.GetInt("demand_bonus"))) return false;
+                if (item.ContainsKey("waiting") != item.ContainsKey("wait_leads")) return false;
+                if (item.ContainsKey("waiting") && (!Whole(item["waiting"], 1, ReleasePlan.MaxWaiting)
+                    || !Whole(item["wait_leads"], 0, ReleasePlan.Eager(item.GetInt("waiting"), exp.GetInt("score"))))) return false;
+                if (!Whole(item["leads_added"], 0, exp.GetInt("demand_bonus") + item.GetInt("wait_leads", 0))) return false;
                 if (item.GetInt("queue_added") != exp.GetInt("queue_added") || item.GetInt("trust_delta") != exp.GetInt("trust_delta") || item.GetInt("sat_delta") != exp.GetInt("sat_delta"))
                     return false;
                 if (item["breakdown"] is not Dictionary<string, object> bd || bd.Count != bKeys.Length) return false;

@@ -1,42 +1,31 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using SaaSGame.Core;
 using SaaSGame.Core.Sim;
 using SaaSGame.Adapters;
-using Vector2 = UnityEngine.Vector2;
 
 namespace SaaSGame.UI
 {
     /// <summary>
-    /// Product Development Studio panel (Mad Games Tycoon style) with weight sliders,
-    /// feature cards, ship/QA polish preview, and launch score history.
+    /// Preparing a release: talk to customers, spread ten points, pick three features, then choose the release day.
+    /// The expected score is never shown; the player only sees whether the plan follows what customers said.
     /// </summary>
     public static class ProductStudioPanel
     {
-        private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
+        private static Color Hex(string h) => MenuStyle071.Hex(h);
 
-        public static readonly Color Sea = Hex("#1B6E62");
-        public static readonly Color Card = MenuStyle071.WorkCard;
-        public static readonly Color CardInner = MenuStyle071.WorkInset;
-        public static readonly Color Danger = Hex("#A8322D");
+        private static readonly Color Good = Hex("#1B6E62");
+        private static readonly Color Danger = Hex("#A8322D");
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string t, float x, float y, float w, float h, int sz, Color c, TextAlignmentOptions align = TextAlignmentOptions.Left)
         {
             var lbl = sc.ManagementMenu.BoardLine(sc, p, id, t, x, y, w, h, sz, c);
-            if (lbl != null) lbl.alignment = align;
-            return lbl;
-        }
-
-        private static TextMeshProUGUI Wrap(Menu080 sc, Transform p, string id, string t, float x, float y, float w, float h, int sz, Color c)
-        {
-            var lbl = MenuStyle071.Label(p, t, sz, c);
-            lbl.name = id;
-            lbl.textWrappingMode = TextWrappingModes.Normal;
-            lbl.overflowMode = TextOverflowModes.Truncate;
-            MenuStyle071.Place(lbl.rectTransform, x, y, w, h);
+            lbl.alignment = align;
+            lbl.raycastTarget = false;
             return lbl;
         }
 
@@ -46,20 +35,57 @@ namespace SaaSGame.UI
             return MenuStyle071.Nav(b, w, h, hot, 14);
         }
 
-        private static string ProductName(Menu080 sc, string pid)
+        // ---------------------------------------------------------------- words
+
+        private static string AxisName(Menu080 sc, int axis) => axis switch
         {
-            return ProductPortfolioPanel.NameOf(sc, pid);
+            0 => sc.Tx("Kolaylık", "Ease of use"),
+            1 => sc.Tx("Hız", "Speed"),
+            2 => sc.Tx("Güvenlik", "Security"),
+            _ => sc.Tx("Verimlilik", "Efficiency"),
+        };
+
+        private static string TopQuote(Menu080 sc, int axis) => axis switch
+        {
+            0 => sc.Tx("“İlk günden herkes kullanabilsin.”", "“Everyone should manage it from day one.”"),
+            1 => sc.Tx("“Beklemeye hiç vaktimiz yok.”", "“We have no time to wait.”"),
+            2 => sc.Tx("“Verimiz sızarsa biteriz.”", "“A data leak would finish us.”"),
+            _ => sc.Tx("“Her işi daha az emekle yapmalıyız.”", "“We must do more with less work.”"),
+        };
+
+        private static string FeatureName(Menu080 sc, string id)
+        {
+            var f = ProductStudio.FeatureDef(id);
+            return sc.Tx(f.GetString("name_tr", id), f.GetString("name_en", id));
         }
 
-        private static string Cap(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
+        private static string ReasonText(Menu080 sc, string reason) => reason switch
+        {
+            "weights_sum" => sc.Tx("Önce 10 puanın hepsini dağıt.", "Spend all 10 points first."),
+            "features_limit" => sc.Tx("En fazla 3 özellik seçebilirsin.", "You can pick at most 3 features."),
+            "inactive_product" => sc.Tx("Bu ürün henüz yayında değil.", "This product is not live yet."),
+            "qa_busy" => sc.Tx("Bir yayın günü belirledin; önce o çıksın.", "A release is already planned; let it go live first."),
+            "weekend" => sc.Tx("Hafta sonu yayın yapılmaz.", "No releases on weekends."),
+            "phase" => sc.Tx("Bunu iş günü içinde yapabilirsin.", "You can do this during a workday."),
+            "cash" => sc.Tx("Kasadaki para yetmiyor.", "Not enough cash."),
+            "time" => sc.Tx("Bugün yeterli saatin kalmadı. Yarın devam et.", "Not enough hours left today. Continue tomorrow."),
+            _ => sc.Tx("İşlem tamamlanamadı.", "Action could not be completed."),
+        };
+
+        internal static Color ScoreColor(int score) => score >= 80 ? MenuStyle071.Lime : score >= 55 ? MenuStyle071.Gold : Danger;
+
+        // ---------------------------------------------------------------- the plan being prepared
 
         public static Dictionary<string, object> EnsureDraft(Menu080 sc)
         {
             var mm = sc.ManagementMenu;
             if (mm.StudioDraft == null || mm.StudioDraft.Count == 0)
             {
-                var snap = ProductStudio.Snapshot(sc.Sim.State);
-                mm.StudioDraft = snap.GetDict("draft").Duplicate(true);
+                var draft = ProductStudio.Snapshot(sc.Sim.State).GetDict("draft").Duplicate(true);
+                // Plans saved before the ten points used percentages and any number of features.
+                if (ProductStudio.Axes.Any(a => draft.GetDict("weights").GetInt(a, 0) % 10 != 0)) draft["weights"] = ProductStudio.StartWeights();
+                draft["features"] = draft.GetList("features").Take(CustomerTaste.FeatureLimit).ToList();
+                mm.StudioDraft = draft;
             }
             return mm.StudioDraft;
         }
@@ -68,464 +94,278 @@ namespace SaaSGame.UI
         {
             var d = EnsureDraft(sc);
             d["product"] = pid;
-            if (sc.Sim.State.GetDict("product_studio").Count > 0)
-                d["weights"] = ProductStudio.IdealWeights(pid);
+            d["weights"] = ProductStudio.StartWeights();
+            d["features"] = new List<object>();
             sc.ManagementMenu.StudioNote = "";
             sc.Refresh();
         }
 
-        private static void SetAxis(float val, Menu080 sc, string axis, TextMeshProUGUI valLabel, TextMeshProUGUI sumLabel, Transform rootPanel)
+        private static void Move(Menu080 sc, string axis, int step)
         {
-            var d = EnsureDraft(sc);
-            var w = d.GetDict("weights");
-            int rounded = Mathf.RoundToInt(val / 5f) * 5;
-            w[axis] = rounded;
-            d["weights"] = w;
-            if (valLabel != null) valLabel.text = $"{rounded}%";
-            int total = ProductStudio.WeightsSum(w);
-            if (sumLabel != null)
-            {
-                sumLabel.text = string.Format(sc.Tx("Toplam: %{0}", "Total: {0}%"), total);
-                sumLabel.color = total == 100 ? MenuStyle071.Lime : Danger;
-            }
-            UpdatePreviewWidgets(sc, rootPanel, d);
-        }
-
-        private static void ToggleFeature(bool pressed, Menu080 sc, string fid)
-        {
-            var d = EnsureDraft(sc);
-            var raw = d.GetList("features");
-            bool contains = false;
-            for (int i = 0; i < raw.Count; i++)
-            {
-                if (raw[i]?.ToString() == fid) { contains = true; break; }
-            }
-            if (pressed && !contains) raw.Add(fid);
-            else if (!pressed && contains) raw.RemoveAll(x => x?.ToString() == fid);
-            var normalized = ProductStudio.NormalizeFeatures(raw);
-            var outList = new List<object>(normalized.Count);
-            for (int i = 0; i < normalized.Count; i++) outList.Add(normalized[i]);
-            d["features"] = outList;
+            var w = EnsureDraft(sc).GetDict("weights");
+            var next = w.GetInt(axis, 0) + step * 10;
+            if (next < 0 || ProductStudio.WeightsSum(w) + step * 10 > 100) return;
+            w[axis] = next;
             sc.ManagementMenu.StudioNote = "";
             sc.Refresh();
         }
 
-        private static void ApplyPreset(Menu080 sc, string mode)
+        private static void ToggleFeature(Menu080 sc, string id)
         {
             var d = EnsureDraft(sc);
-            string pid = d.GetString("product", "booking");
-            if (mode == "balanced")
-            {
-                d["weights"] = ProductStudio.BalancedWeights();
-            }
-            else if (mode == "ideal")
-            {
-                d["weights"] = ProductStudio.IdealWeights(pid);
-            }
-            else if (mode == "auto")
-            {
-                var w = d.GetDict("weights");
-                int total = ProductStudio.WeightsSum(w);
-                if (total <= 0)
-                {
-                    d["weights"] = ProductStudio.BalancedWeights();
-                }
-                else
-                {
-                    int running = 0;
-                    var newW = new Dictionary<string, object>();
-                    for (int i = 0; i < ProductStudio.Axes.Count; i++)
-                    {
-                        string ax = ProductStudio.Axes[i];
-                        if (i == ProductStudio.Axes.Count - 1)
-                        {
-                            newW[ax] = Mathf.Clamp(100 - running, 0, 100);
-                        }
-                        else
-                        {
-                            int scaled = Mathf.Clamp(Mathf.RoundToInt(w.GetInt(ax, 0) * 100f / total), 0, 100 - running);
-                            newW[ax] = scaled;
-                            running += scaled;
-                        }
-                    }
-                    d["weights"] = newW;
-                }
-            }
+            var chosen = d.GetList("features");
+            var full = chosen.Count >= CustomerTaste.FeatureLimit;
             sc.ManagementMenu.StudioNote = "";
+            if (chosen.RemoveAll(x => x?.ToString() == id) == 0)
+            {
+                if (full) sc.ManagementMenu.StudioNote = ReasonText(sc, "features_limit");
+                else chosen.Add(id);
+            }
+            d["features"] = ProductStudio.NormalizeFeatures(chosen).Cast<object>().ToList();
             sc.Refresh();
         }
 
-        private static string ReasonText(Menu080 sc, string reason) => reason switch
+        private static void Interview(Menu080 sc, string pid)
         {
-            "weights_sum" => sc.Tx("Ağırlık toplamı %100 olmalıdır.", "Weights must total 100%."),
-            "inactive_product" => sc.Tx("Bu ürün henüz aktif değil.", "This product is not active yet."),
-            "qa_busy" => sc.Tx("Devam eden bir QA cila süreci var.", "A QA polish cycle is already running."),
-            "phase" => sc.Tx("Canlı SaaS iş günü gerekiyor.", "Requires an active live SaaS workday."),
-            "cash" => sc.Tx("Stüdyo geliştirme için kasa yetersiz.", "Insufficient cash for studio development."),
-            "time" => sc.Tx("Bugün yeterli kurucu saati kalmadı.", "Not enough founder hours left today."),
-            _ => sc.Tx("İşlem tamamlanamadı.", "Action could not be completed."),
+            var res = ProductStudio.Interview(sc.Sim.State, pid);
+            sc.ManagementMenu.StudioNote = res.GetBool("ok", false) ? "" : ReasonText(sc, res.GetString("reason", ""));
+            sc.Refresh();
+        }
+
+        private static void Decide(Menu080 sc, int days)
+        {
+            var d = EnsureDraft(sc);
+            var res = ProductStudio.Launch(sc.Sim.State, days == 0 ? "ship_now" : "polish", d.GetString("product", "booking"), d.GetDict("weights"), d.GetList("features"), days == 0 ? -1 : days);
+            sc.ManagementMenu.StudioNote = res.GetBool("ok", false) ? "" : ReasonText(sc, res.GetString("reason", ""));
+            if (res.GetBool("ok", false) && days == 0) sc.News.Show(sc);
+            else sc.Refresh();
+        }
+
+        private static string DayName(Menu080 sc, int civil)
+        {
+            var names = DisplayText.Locale == "en" ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" } : new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" };
+            return names[((civil - 1) % 7 + 7) % 7];
+        }
+
+        private static string ReasonName(Menu080 sc, string reason) => reason switch
+        {
+            "trust" => sc.Tx("güven", "trust"),
+            "ads" => sc.Tx("reklam", "ads"),
+            "fair" => sc.Tx("fuar", "fair"),
+            _ => sc.Tx("merak", "curiosity"),
         };
 
-        private static void LaunchDecision(Menu080 sc, string decision)
-        {
-            var d = EnsureDraft(sc);
-            var res = ProductStudio.Launch(sc.Sim.State, decision, d.GetString("product", "booking"), d.GetDict("weights"), d.GetList("features"));
-            if (res.GetBool("ok", false))
-            {
-                var data = res.GetDict("data");
-                if (decision == "polish")
-                    sc.ManagementMenu.StudioNote = string.Format(sc.Tx("QA cila başlatıldı ({0} iş günü).", "QA polish started ({0} workdays)."), data.GetInt("days_total", 1));
-                else
-                    sc.ManagementMenu.StudioNote = string.Format(sc.Tx("Yayınlandı: {0}/100 · +{1} destek talebi.", "Shipped: {0}/100 · +{1} support tickets."), data.GetInt("score", 0), data.GetInt("queue_added", 0));
-            }
-            else
-            {
-                sc.ManagementMenu.StudioNote = ReasonText(sc, res.GetString("reason", ""));
-            }
-            sc.Refresh();
-        }
-
-        private static T FindDeep<T>(Transform root, string name) where T : Component
-        {
-            if (root == null) return null;
-            if (root.name == name) return root.GetComponent<T>();
-            for (int i = 0; i < root.childCount; i++)
-            {
-                var found = FindDeep<T>(root.GetChild(i), name);
-                if (found != null) return found;
-            }
-            return null;
-        }
-
-        private static Color ScoreColor(int score) => score >= 80 ? MenuStyle071.Lime : (score >= 55 ? MenuStyle071.Gold : Danger);
-
-        private static void UpdatePreviewWidgets(Menu080 sc, Transform panel, Dictionary<string, object> d)
-        {
-            var snap = ProductStudio.Snapshot(sc.Sim.State);
-            string pid = d.GetString("product", "booking");
-            var pv = ProductStudio.Preview(pid, d.GetDict("weights"), d.GetList("features"));
-            bool qaBusy = snap.GetDict("qa_pending").Count > 0;
-            bool live = snap.GetDict("live_products").GetBool(pid, false);
-
-            var stats = FindDeep<TextMeshProUGUI>(panel, "StudioPreviewStats");
-            var shipSc = FindDeep<TextMeshProUGUI>(panel, "StudioShipScore");
-            var shipMt = FindDeep<TextMeshProUGUI>(panel, "StudioShipMeta");
-            var polSc = FindDeep<TextMeshProUGUI>(panel, "StudioPolishScore");
-            var polMt = FindDeep<TextMeshProUGUI>(panel, "StudioPolishMeta");
-            var shipBtn = FindDeep<Button>(panel, "StudioShipNowBtn");
-            var polBtn = FindDeep<Button>(panel, "StudioPolishBtn");
-
-            if (!pv.GetBool("valid", false))
-            {
-                if (stats != null)
-                {
-                    stats.text = string.Format(sc.Tx("Ağırlık toplamı {0}% — %100 olmalı.", "Weight total {0}% — must equal 100%."), pv.GetInt("sum", 0));
-                    stats.color = Danger;
-                }
-                if (shipSc != null) shipSc.text = "—";
-                if (polSc != null) polSc.text = "—";
-                if (shipMt != null) shipMt.text = sc.Tx("Geçersiz dağılım.", "Invalid split.");
-                if (polMt != null) polMt.text = sc.Tx("Geçersiz dağılım.", "Invalid split.");
-                if (shipBtn != null) shipBtn.interactable = false;
-                if (polBtn != null) polBtn.interactable = false;
-                return;
-            }
-
-            var sn = pv.GetDict("ship_now");
-            var po = pv.GetDict("polish");
-            if (stats != null)
-            {
-                stats.text = string.Format(
-                    sc.Tx("Uyum {0}/60 · Süre {1}g · CPU {2:+#;-#;0} / Isı {3:+#;-#;0} · Bug {4}",
-                          "Fit {0}/60 · Time {1}d · CPU {2:+#;-#;0} / Heat {3:+#;-#;0} · Bugs {4}"),
-                    po.GetInt("fit", 0), po.GetInt("dev_days", 0), po.GetInt("cpu_load", 0), po.GetInt("heat_load", 0), po.GetInt("bugs_initial", 0));
-                stats.color = Sea;
-            }
-            if (shipSc != null)
-            {
-                int sv = sn.GetInt("score", 0);
-                shipSc.text = $"{sv} / 100";
-                shipSc.color = ScoreColor(sv);
-            }
-            if (shipMt != null)
-            {
-                shipMt.text = string.Format(
-                    sc.Tx("${0} · {1}sa · Bug {2}\nKuyruk +{3} · Erken −{4}", "${0} · {1}h · Bugs {2}\nQueue +{3} · Rush −{4}"),
-                    sn.GetInt("cost", 0), sn.GetInt("hours", 0), sn.GetInt("bugs_remaining", 0), sn.GetInt("queue_added", 0), sn.GetInt("rush_penalty", 0));
-            }
-            if (polSc != null)
-            {
-                int pvScore = po.GetInt("score", 0);
-                polSc.text = $"{pvScore} / 100";
-                polSc.color = ScoreColor(pvScore);
-            }
-            if (polMt != null)
-            {
-                polMt.text = string.Format(
-                    sc.Tx("${0} · {1}sa · +{2}g QA\nBug {3}→{4} · Talep +{5}", "${0} · {1}h · +{2}d QA\nBugs {3}→{4} · Demand +{5}"),
-                    po.GetInt("cost", 0), po.GetInt("hours", 0), po.GetInt("polish_days", 0), po.GetInt("bugs_initial", 0), po.GetInt("bugs_remaining", 0), po.GetInt("demand_bonus", 0));
-            }
-            if (shipBtn != null)
-            {
-                var t = shipBtn.GetComponentInChildren<TextMeshProUGUI>();
-                if (t != null) t.text = string.Format(sc.Tx("Hemen (${0} · {1}sa)", "Ship Now (${0} · {1}h)"), sn.GetInt("cost", 0), sn.GetInt("hours", 0));
-                shipBtn.interactable = !qaBusy && live;
-            }
-            if (polBtn != null)
-            {
-                var t = polBtn.GetComponentInChildren<TextMeshProUGUI>();
-                if (t != null) t.text = string.Format(sc.Tx("Cila QA (${0} · {1}sa)", "Polish QA (${0} · {1}h)"), po.GetInt("cost", 0), po.GetInt("hours", 0));
-                polBtn.interactable = !qaBusy && live;
-            }
-        }
-
-        private static string FeatStats(Menu080 sc, Dictionary<string, object> f)
-        {
-            string txt = string.Format(
-                sc.Tx("${0} · {1}sa · +{2} Talep · {3}g · {4} Bug", "${0} · {1}h · +{2} Dem · {3}d · {4} Bug"),
-                f.GetInt("dev_cost", 0), f.GetInt("dev_hours", 0), f.GetInt("value", 0), f.GetInt("dev_days", 0), f.GetInt("bug_risk", 0));
-            int cpu = f.GetInt("cpu", 0);
-            int heat = f.GetInt("heat", 0);
-            if (cpu != 0) txt += $" · {cpu:+#;-#;0} CPU";
-            if (heat != 0) txt += string.Format(sc.Tx(" · {0:+#;-#;0} Isı", " · {0:+#;-#;0} Heat"), heat);
-            return txt;
-        }
-
-        private static Slider CreateSlider(Transform parent, string name, float x, float y, float w, float h, float initial, Action<float> onChanged)
-        {
-            var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            root.SetParent(parent, false);
-            MenuStyle071.Place(root, x, y, w, h);
-
-            var bg = UiHelpers.CreatePanel("Background", root, Hex("#E1E5EC"));
-            bg.anchorMin = new Vector2(0f, 0.35f);
-            bg.anchorMax = new Vector2(1f, 0.65f);
-            bg.offsetMin = Vector2.zero;
-            bg.offsetMax = Vector2.zero;
-
-            var fillArea = new GameObject("FillArea", typeof(RectTransform)).GetComponent<RectTransform>();
-            fillArea.SetParent(root, false);
-            fillArea.anchorMin = new Vector2(0f, 0.35f);
-            fillArea.anchorMax = new Vector2(1f, 0.65f);
-            fillArea.offsetMin = Vector2.zero;
-            fillArea.offsetMax = Vector2.zero;
-
-            var fill = UiHelpers.CreatePanel("Fill", fillArea, Hex("#2F6FD0"));
-            fill.anchorMin = Vector2.zero;
-            fill.anchorMax = Vector2.one;
-            fill.offsetMin = Vector2.zero;
-            fill.offsetMax = Vector2.zero;
-
-            var handleArea = new GameObject("HandleArea", typeof(RectTransform)).GetComponent<RectTransform>();
-            handleArea.SetParent(root, false);
-            handleArea.anchorMin = Vector2.zero;
-            handleArea.anchorMax = Vector2.one;
-            handleArea.offsetMin = new Vector2(6f, 0f);
-            handleArea.offsetMax = new Vector2(-6f, 0f);
-
-            var handle = UiHelpers.CreatePanel("Handle", handleArea, Hex("#F1F5F9"));
-            MenuStyle071.ApplyBoxBorder(handle.gameObject, Hex("#2F6FD0"), false);
-            handle.sizeDelta = new Vector2(14f, 0f);
-
-            var slider = root.gameObject.AddComponent<Slider>();
-            slider.minValue = 0f;
-            slider.maxValue = 100f;
-            slider.wholeNumbers = true;
-            slider.fillRect = fill;
-            slider.handleRect = handle;
-            slider.targetGraphic = handle.GetComponent<Image>();
-            slider.SetValueWithoutNotify(initial);
-            slider.onValueChanged.AddListener(v => onChanged?.Invoke(v));
-            return slider;
-        }
+        // ---------------------------------------------------------------- drawing
 
         public static void Draw(Menu080 sc, Transform parent)
         {
             if (sc == null || parent == null) return;
-            var snap = ProductStudio.Snapshot(sc.Sim.State);
+            var state = sc.Sim.State;
+            var snap = ProductStudio.Snapshot(state);
             var d = EnsureDraft(sc);
-            string pid = d.GetString("product", "booking");
-            var cat = ProductStudio.Catalog();
-            var liveProducts = snap.GetDict("live_products");
+            var pid = d.GetString("product", "booking");
+            var live = snap.GetDict("live_products").GetBool(pid, false);
+            var qa = snap.GetDict("qa_pending");
 
             var p = new GameObject("ProductStudioPanel", typeof(RectTransform)).GetComponent<RectTransform>();
             p.SetParent(parent, false);
             MenuStyle071.Place(p, 0, 0, 941, 576);
+            Line(sc, p, "StudioTitle", sc.Tx("Yeni sürüm hazırla", "Prepare a new version"), 24, 10, 560, 38, 26, MenuStyle071.Ink);
+            Line(sc, p, "StudioHours", string.Format(sc.Tx("Bugün kalan saatin: {0}", "Your hours left today: {0}"), sc.Sim.Time), 600, 14, 317, 30, 15, MenuStyle071.Muted, TextAlignmentOptions.Right);
 
-            Line(sc, p, "StudioTitle", sc.Tx("Ürün Geliştirme Stüdyosu", "Product Development Studio"), 24, 10, 660, 38, 26, MenuStyle071.Ink);
-
-            for (int i = 0; i < ProductStudio.Products.Count; i++)
+            for (var i = 0; i < ProductStudio.Products.Count; i++)
             {
-                string key = ProductStudio.Products[i];
-                bool live = liveProducts.GetBool(key, false);
-                string caption = ProductName(sc, key) + (!live ? " · " + sc.Tx("Kilitli", "Locked") : "");
-                string capKey = key;
-                var pb = Btn(sc, p, "StudioProd" + Cap(key), caption, () => SelectProduct(sc, capKey), 24 + i * 225, 55, 217, 36, key == pid);
-                var ptmp = pb.GetComponentInChildren<TextMeshProUGUI>();
-                if (ptmp != null) ptmp.fontSize = 13;
+                var key = ProductStudio.Products[i];
+                var caption = ProductPortfolioPanel.NameOf(sc, key) + (snap.GetDict("live_products").GetBool(key, false) ? "" : " · " + sc.Tx("Kilitli", "Locked"));
+                Btn(sc, p, "StudioProd_" + key, caption, () => SelectProduct(sc, key), 24 + i * 225, 55, 217, 36, key == pid);
             }
 
-            // Left column: 4 Weight sliders card
-            var wcard = MenuStyle071.Surface(p, 24, 99, 438, 222, Card);
-            wcard.name = "StudioWeightsCard";
-            Line(sc, wcard, "StudioWeightsTitle", sc.Tx("Ağırlık Profili", "Weight Profile"), 14, 7, 230, 24, 16, MenuStyle071.Ink);
-            var weights = d.GetDict("weights");
-            int total = ProductStudio.WeightsSum(weights);
-            var sumLbl = Line(sc, wcard, "StudioWeightSum", string.Format(sc.Tx("Toplam: %{0}", "Total: {0}%"), total), 250, 7, 174, 24, 15, total == 100 ? MenuStyle071.Lime : Danger, TextAlignmentOptions.Right);
+            Talks(sc, p, pid, d, live && qa.Count == 0);
+            Points(sc, p, d.GetDict("weights"));
+            Features(sc, p, d.GetList("features"));
+            Decision(sc, p, pid, d, snap, live, qa);
+            Report(sc, p, pid, snap.GetList("history").OfType<Dictionary<string, object>>().Where(h => h.GetString("product", "") == pid).ToList());
+        }
 
-            var axisLabels = cat.GetDict("axis_labels");
-            for (int i = 0; i < ProductStudio.Axes.Count; i++)
+        private static void Talks(Menu080 sc, Transform p, string pid, Dictionary<string, object> d, bool open)
+        {
+            var card = MenuStyle071.Surface(p, 24, 99, 438, 176, MenuStyle071.WorkCard);
+            card.name = "StudioTalksCard";
+            Line(sc, card, "StudioTalksTitle", sc.Tx("Müşteri ne istiyor?", "What do customers want?"), 14, 8, 240, 28, 16, MenuStyle071.Ink);
+            var known = CustomerTaste.Clues(sc.Sim.State, pid);
+            var market = CustomerTaste.Market(sc.Sim.State, pid);
+            if (known < CustomerTaste.ClueCount)
+                Btn(sc, card, "StudioInterview", sc.Tx("Müşteriyle görüş · 1 saat", "Talk to a customer · 1 h"), () => Interview(sc, pid), 232, 7, 192, 32, true).interactable = open && sc.Sim.Time >= CustomerTaste.InterviewHours;
+            else Line(sc, card, "StudioTalksDone", sc.Tx("Herkesle görüştün", "You talked to everyone"), 232, 8, 192, 28, 14, MenuStyle071.Muted, TextAlignmentOptions.Right);
+
+            var points = CustomerTaste.Points(pid, market);
+            var wanted = CustomerTaste.Wanted(pid, market);
+            var chosen = d.GetList("features").Select(f => f.ToString()).ToList();
+            for (var i = 0; i < CustomerTaste.ClueCount; i++)
             {
-                string ax = ProductStudio.Axes[i];
-                float ry = 38f + i * 33f;
-                var axDict = axisLabels.GetDict(ax);
-                Line(sc, wcard, "StudioAxisLbl_" + ax, sc.Tx(axDict.GetString("tr", ax), axDict.GetString("en", ax)), 14, ry, 170, 26, 14, MenuStyle071.Muted);
-                int curVal = weights.GetInt(ax, 0);
-                var valLbl = Line(sc, wcard, "StudioVal_" + ax, $"{curVal}%", 364, ry, 60, 26, 14, MenuStyle071.Ink, TextAlignmentOptions.Right);
-                string capAx = ax;
-                CreateSlider(wcard, "StudioSlider_" + ax, 188, ry + 2, 170, 22, curVal, v => SetAxis(v, sc, capAx, valLbl, sumLbl, p));
-            }
-
-            Btn(sc, wcard, "StudioPresetBalanced", sc.Tx("Dengeli 25%", "Balanced 25%"), () => ApplyPreset(sc, "balanced"), 14, 176, 128, 34);
-            Btn(sc, wcard, "StudioPresetIdeal", sc.Tx("Ürün İdeali", "Product Ideal"), () => ApplyPreset(sc, "ideal"), 149, 176, 134, 34, true);
-            Btn(sc, wcard, "StudioAutoBalance", sc.Tx("%100 Dengele", "Balance 100%"), () => ApplyPreset(sc, "auto"), 290, 176, 134, 34);
-
-            // Left column: 6 Feature Cards
-            var fcard = MenuStyle071.Surface(p, 24, 329, 438, 229, Card);
-            fcard.name = "StudioFeaturesCard";
-            Line(sc, fcard, "StudioFeaturesTitle", sc.Tx("Sürüm Özellik Kartları", "Release Feature Cards"), 14, 7, 400, 24, 16, MenuStyle071.Ink);
-            var chosen = d.GetList("features");
-            var catFeatures = cat.GetList("features");
-            for (int i = 0; i < catFeatures.Count; i++)
-            {
-                if (!(catFeatures[i] is Dictionary<string, object> f)) continue;
-                string fid = f.GetString("id", "");
-                int col = i % 2;
-                int row = i / 2;
-                bool selected = false;
-                for (int k = 0; k < chosen.Count; k++)
+                var row = MenuStyle071.Surface(card, 10, 44 + i * 43, 418, 39, MenuStyle071.WorkInset);
+                row.name = "StudioClue_" + i;
+                if (i >= known)
                 {
-                    if (chosen[k]?.ToString() == fid) { selected = true; break; }
+                    Line(sc, row, "StudioClueHidden_" + i, sc.Tx("?   Görüşünce öğreneceksin", "?   A talk will tell you"), 12, 6, 390, 27, 14, MenuStyle071.Muted);
+                    continue;
                 }
-                var tile = MenuStyle071.Surface(fcard, 14 + col * 209, 34 + row * 63, 200, 60, selected ? Hex("#CBE3D4") : CardInner);
-                tile.name = "StudioFeatTile_" + fid;
-                MenuStyle071.ApplyBoxBorder(tile.gameObject, selected ? Hex("#96C2A7") : Hex("#DDE2EA"), false);
-
-                string capFid = fid;
-                var togBtn = UiHelpers.CreateButton("StudioFeat_" + fid, tile, (selected ? "● " : "○ ") + sc.Tx(f.GetString("name_tr", fid), f.GetString("name_en", fid)), () => ToggleFeature(!selected, sc, capFid));
-                MenuStyle071.Place(togBtn.GetComponent<RectTransform>(), 4, 1, 192, 24);
-                MenuStyle071.ApplyButtonColors(togBtn, Color.clear, Hex("#1F243014"), Hex("#1F243024"), Color.clear, Color.clear, selected ? MenuStyle071.Lime : MenuStyle071.Ink, MenuStyle071.Muted, 13, false);
-                var tlbl = togBtn.GetComponentInChildren<TextMeshProUGUI>();
-                if (tlbl != null) tlbl.alignment = TextAlignmentOptions.Left;
-
-                var statLbl = Line(sc, tile, "StudioFeatStat_" + fid, FeatStats(sc, f), 8, 28, 186, 30, 10, Sea);
-                if (statLbl != null) statLbl.textWrappingMode = TextWrappingModes.Normal;
+                var (quote, clue) = i switch
+                {
+                    0 => (TopQuote(sc, CustomerTaste.Top(points)), string.Format(sc.Tx("En önemlisi {0}: en az {1} puan", "{0} matters most: at least {1} points"), AxisName(sc, CustomerTaste.Top(points)), points[CustomerTaste.Top(points)])),
+                    1 => (sc.Tx("“Bu ikisi olursa hemen alırız.”", "“With these two we would buy at once.”"), FeatureName(sc, wanted[1]) + " + " + FeatureName(sc, wanted[2])),
+                    _ => (sc.Tx("“Ona pek bakmıyoruz açıkçası.”", "“Frankly, we hardly look at that.”"), string.Format(sc.Tx("{0} için {1} puan yeter", "{1} point(s) are enough for {0}"), AxisName(sc, CustomerTaste.Low(points)), points[CustomerTaste.Low(points)])),
+                };
+                var follows = CustomerTaste.Follows(pid, market, i, d.GetDict("weights"), chosen);
+                Line(sc, row, "StudioQuote_" + i, quote, 12, 1, 300, 18, 12, MenuStyle071.Muted);
+                Line(sc, row, "StudioClueText_" + i, clue, 12, 18, 310, 20, 14, MenuStyle071.Ink);
+                Line(sc, row, "StudioClueState_" + i, follows ? sc.Tx("√ Planında", "√ In your plan") : sc.Tx("Planında yok", "Not planned"), 318, 8, 90, 23, 13, follows ? Good : MenuStyle071.Gold, TextAlignmentOptions.Right);
             }
+        }
 
-            // Right column: Preview & Decision Card
-            var pcard = MenuStyle071.Surface(p, 474, 99, 443, 251, Card);
-            pcard.name = "StudioPreviewCard";
-            Line(sc, pcard, "StudioPreviewTitle", sc.Tx("Lansman Önizleme ve Karar", "Launch Preview & Decision"), 14, 7, 415, 24, 16, MenuStyle071.Ink);
-            Line(sc, pcard, "StudioPreviewStats", "", 14, 34, 415, 24, 13, Sea);
+        private static void Points(Menu080 sc, Transform p, Dictionary<string, object> weights)
+        {
+            var card = MenuStyle071.Surface(p, 24, 283, 438, 168, MenuStyle071.WorkCard);
+            card.name = "StudioPointsCard";
+            var left = 10 - ProductStudio.WeightsSum(weights) / 10;
+            Line(sc, card, "StudioPointsTitle", sc.Tx("10 puanı dağıt", "Spread 10 points"), 14, 7, 230, 26, 16, MenuStyle071.Ink);
+            Line(sc, card, "StudioPointsLeft", left == 0 ? sc.Tx("Hepsi dağıtıldı", "All spent") : string.Format(sc.Tx("Kalan puan: {0}", "Points left: {0}"), left), 250, 7, 174, 26, 15, left == 0 ? Good : MenuStyle071.Gold, TextAlignmentOptions.Right);
+            for (var i = 0; i < ProductStudio.Axes.Count; i++)
+            {
+                var axis = ProductStudio.Axes[i];
+                var given = weights.GetInt(axis, 0) / 10;
+                var y = 38 + i * 31;
+                Line(sc, card, "StudioAxis_" + axis, AxisName(sc, i), 14, y, 110, 28, 15, MenuStyle071.Ink);
+                Btn(sc, card, "StudioLess_" + axis, "−", () => Move(sc, axis, -1), 128, y, 36, 28).interactable = given > 0;
+                for (var dot = 0; dot < 10; dot++)
+                {
+                    var mark = UiHelpers.CreatePanel("Dot", card, dot < given ? MenuStyle071.Accent : Hex("#DDE2EA"));
+                    MenuStyle071.ApplyRounded(mark.GetComponent<Image>());
+                    mark.GetComponent<Image>().raycastTarget = false;
+                    MenuStyle071.Place(mark, 174 + dot * 17, y + 8, 13, 13);
+                }
+                Btn(sc, card, "StudioMore_" + axis, "+", () => Move(sc, axis, 1), 350, y, 36, 28).interactable = left > 0;
+                Line(sc, card, "StudioGiven_" + axis, given.ToString(), 390, y, 34, 28, 17, MenuStyle071.Ink, TextAlignmentOptions.Right);
+            }
+        }
 
-            var shipBox = MenuStyle071.Surface(pcard, 14, 63, 203, 102, CardInner);
-            shipBox.name = "StudioShipBox";
-            Line(sc, shipBox, "StudioShipTitle", sc.Tx("Hemen Yayınla", "Ship Now"), 10, 6, 183, 22, 14, MenuStyle071.Ink);
-            Line(sc, shipBox, "StudioShipScore", "—", 10, 28, 183, 30, 22, MenuStyle071.Gold);
-            Wrap(sc, shipBox, "StudioShipMeta", "", 10, 60, 183, 38, 12, MenuStyle071.Muted);
+        private static void Features(Menu080 sc, Transform p, List<object> chosen)
+        {
+            var card = MenuStyle071.Surface(p, 474, 99, 443, 236, MenuStyle071.WorkCard);
+            card.name = "StudioFeaturesCard";
+            Line(sc, card, "StudioFeaturesTitle", sc.Tx("En fazla 3 özellik seç", "Pick up to 3 features"), 14, 8, 290, 26, 16, MenuStyle071.Ink);
+            Line(sc, card, "StudioFeaturesCount", $"{chosen.Count} / {CustomerTaste.FeatureLimit}", 330, 8, 99, 26, 16, MenuStyle071.Muted, TextAlignmentOptions.Right);
+            var all = ProductStudio.Catalog().GetList("features").OfType<Dictionary<string, object>>().ToList();
+            for (var i = 0; i < all.Count; i++)
+            {
+                var f = all[i];
+                var id = f.GetString("id", "");
+                var on = chosen.Any(x => x?.ToString() == id);
+                var tile = UiHelpers.CreateButton("StudioFeat_" + id, card, "", () => ToggleFeature(sc, id));
+                MenuStyle071.Place(tile.GetComponent<RectTransform>(), 12 + i % 2 * 212, 40 + i / 2 * 64, 206, 58);
+                MenuStyle071.ApplyButtonColors(tile, on ? Hex("#DCE8FA") : Color.white, Hex("#EEF3FB"), Hex("#DCE8FA"), Hex("#F1F3F7"), on ? MenuStyle071.Accent : MenuStyle071.Border, MenuStyle071.Ink, MenuStyle071.Muted, 14, false);
+                Line(sc, tile.transform, "StudioFeatName_" + id, (on ? "√ " : "") + FeatureName(sc, id), 12, 6, 186, 24, 15, MenuStyle071.Ink);
+                Line(sc, tile.transform, "StudioFeatCost_" + id, string.Format(sc.Tx("${0}  ·  {1} saat  ·  {2} hata riski", "${0}  ·  {1} h  ·  {2} bug risk"), f.GetInt("dev_cost", 0), f.GetInt("dev_hours", 0), f.GetInt("bug_risk", 0)), 12, 31, 188, 20, 13, MenuStyle071.Muted);
+            }
+        }
 
-            var polBox = MenuStyle071.Surface(pcard, 226, 63, 203, 102, CardInner);
-            polBox.name = "StudioPolishBox";
-            Line(sc, polBox, "StudioPolishTitle", sc.Tx("Cila Yap (QA)", "Polish (QA)"), 10, 6, 183, 22, 14, Sea);
-            Line(sc, polBox, "StudioPolishScore", "—", 10, 28, 183, 30, 22, MenuStyle071.Lime);
-            Wrap(sc, polBox, "StudioPolishMeta", "", 10, 60, 183, 38, 12, MenuStyle071.Muted);
-
-            var qa = snap.GetDict("qa_pending");
+        private static void Decision(Menu080 sc, Transform p, string pid, Dictionary<string, object> d, Dictionary<string, object> snap, bool live, Dictionary<string, object> qa)
+        {
+            var s = sc.Sim.State;
+            var today = sc.Sim.Office.GetInt("day", sc.Sim.Day);
+            var interest = ReleasePlan.Interest(s);
+            var daily = interest.Sum(i => i.people);
+            var why = string.Join(", ", interest.Select(i => $"{ReasonName(sc, i.reason)} {i.people}"));
+            var card = MenuStyle071.Surface(p, 474, 343, 443, 215, MenuStyle071.WorkCard);
+            card.name = "StudioDecisionCard";
             if (qa.Count > 0)
             {
-                var qaBar = MenuStyle071.Surface(pcard, 14, 173, 415, 66, Hex("#CBE3D4"));
-                qaBar.name = "StudioQAPendingBar";
-                Line(sc, qaBar, "StudioQATitle", string.Format(sc.Tx("QA Cila Sürüyor · {0}", "QA Polish Active · {0}"), ProductName(sc, qa.GetString("product", ""))), 12, 6, 391, 24, 15, MenuStyle071.Lime);
-                Line(sc, qaBar, "StudioQARemaining", string.Format(sc.Tx("Kalan: {0}/{1} iş günü · Tamamlanınca otomatik yayınlanır.", "Left: {0}/{1} workdays · Ships automatically when done."), qa.GetInt("days_left", 0), qa.GetInt("days_total", 1)), 12, 34, 391, 24, 13, MenuStyle071.Ink);
+                var left = qa.GetInt("days_left", 0);
+                Line(sc, card, "StudioDecisionTitle", sc.Tx("Yayın günü belli", "The release is planned"), 14, 8, 415, 26, 16, MenuStyle071.Ink);
+                var bar = MenuStyle071.Surface(card, 14, 42, 415, 92, Hex("#DCE8FA"));
+                bar.name = "StudioPlanned";
+                Line(sc, bar, "StudioPlannedDay", $"{ProductPortfolioPanel.NameOf(sc, qa.GetString("product", ""))}  ·  {DayName(sc, today + left)}, {OfficeClock.DateText(today + left, DisplayText.Locale == "en")}", 14, 8, 387, 28, 17, MenuStyle071.Ink);
+                Line(sc, bar, "StudioPlannedBugs", string.Format(sc.Tx("Kalan gün: {0}  ·  Ekip hataları ayıklıyor: {1} → {2}", "Days left: {0}  ·  Bugs being fixed: {1} → {2}"), left, qa.GetInt("bugs_initial", 0), qa.GetInt("bugs_remaining", 0)), 14, 36, 387, 24, 14, MenuStyle071.Muted);
+                Line(sc, bar, "StudioPlannedLine", string.Format(sc.Tx("Bekleme listesi: {0} kişi, günde +{1}", "Waiting list: {0}, +{1} a day"), ReleasePlan.Waiting(s, qa.GetString("product", "")), daily), 14, 60, 387, 24, 14, MenuStyle071.Muted);
+                Line(sc, card, "StudioPlannedWhy", string.Format(sc.Tx("Günlük ilgi: {0}", "Daily interest: {0}"), why), 14, 142, 415, 24, 14, MenuStyle071.Muted);
+                Line(sc, card, "StudioPlannedRoom", string.Format(sc.Tx("Sunucuda boş yer: {0}. Yer yoksa gelenler sırada bekler.", "Free server room: {0}. Without room they stay in line."), ReleasePlan.Room(s, qa.GetString("product", ""))), 14, 168, 415, 24, 14, MenuStyle071.Gold);
+                return;
             }
-            else
+
+            Line(sc, card, "StudioDecisionTitle", sc.Tx("Ne zaman yayınlayacaksın?", "When will you release it?"), 14, 8, 270, 26, 16, MenuStyle071.Ink);
+            Line(sc, card, "StudioWaiting", string.Format(sc.Tx("Bekleyen: {0} kişi", "Waiting: {0}"), ReleasePlan.Waiting(s, pid)), 284, 8, 145, 26, 14, MenuStyle071.Muted, TextAlignmentOptions.Right);
+            var days = ReleasePlan.Open(s, d.GetInt("days", 0)) ? d.GetInt("days", 0) : 0;
+            for (var i = 0; i <= ReleasePlan.MaxDays; i++)
             {
-                Btn(sc, pcard, "StudioShipNowBtn", sc.Tx("Hemen Yayınla", "Ship Now"), () => LaunchDecision(sc, "ship_now"), 14, 174, 203, 40);
-                Btn(sc, pcard, "StudioPolishBtn", sc.Tx("Cila Yap (QA)", "Polish (QA)"), () => LaunchDecision(sc, "polish"), 226, 174, 203, 40, true);
-                string note = sc.ManagementMenu.StudioNote ?? "";
-                Color noteCol = MenuStyle071.Gold;
-                if (string.IsNullOrEmpty(note) && !liveProducts.GetBool(pid, false))
-                {
-                    note = sc.Tx("Bu ürün hattını önce Ürün ve Aboneler'de başlat.", "Activate this product line in Product & Subscribers first.");
-                }
-                else if (string.IsNullOrEmpty(note))
-                {
-                    var q = snap.GetDict("quality").GetDict(pid);
-                    if (q.GetBool("has_release", false))
-                    {
-                        int eff = q.GetInt("effective_score", 0);
-                        if (q.GetInt("decay", 0) > 0)
-                        {
-                            note = string.Format(sc.Tx("Aktif: {0}/100 (Eskime −{1} → {2}) · Gelir ×{3:F2}", "Active: {0}/100 (Decay −{1} → {2}) · Rev ×{3:F2}"), q.GetInt("base_score", 0), q.GetInt("decay", 0), eff, q.GetDouble("revenue_mult", 1.0));
-                            noteCol = eff < 50 ? Danger : MenuStyle071.Gold;
-                        }
-                        else
-                        {
-                            note = string.Format(sc.Tx("Aktif sürüm: {0}/100 · Gelir ×{1:F2} · Talep {2:+#;-#;0}", "Active version: {0}/100 · Rev ×{1:F2} · Demand {2:+#;-#;0}"), eff, q.GetDouble("revenue_mult", 1.0), q.GetInt("demand_delta", 0));
-                            noteCol = eff >= 85 ? MenuStyle071.Lime : Sea;
-                        }
-                    }
-                    else noteCol = MenuStyle071.Muted;
-                }
-                Line(sc, pcard, "StudioNote", note, 14, 220, 415, 24, 13, noteCol);
+                var pick = i;
+                var name = i == 0 ? sc.Tx("Bugün", "Today") : i == 1 && ReleasePlan.Open(s, 1) ? sc.Tx("Yarın", "Tomorrow") : DayName(sc, today + i);
+                Btn(sc, card, "StudioDay_" + i, name, () => { EnsureDraft(sc)["days"] = pick; sc.ManagementMenu.StudioNote = ""; sc.Refresh(); }, 14 + i * 84, 38, 79, 36, i == days).interactable = ReleasePlan.Open(s, i);
             }
 
-            // Right column: Launch Score Card & History
-            var rcard = MenuStyle071.Surface(p, 474, 358, 443, 200, Card);
-            rcard.name = "StudioReportCard";
-            Line(sc, rcard, "StudioReportTitle", sc.Tx("Lansman Puan Kartı", "Launch Score Card"), 14, 7, 415, 24, 16, MenuStyle071.Ink);
-
-            var latest = snap.GetDict("latest");
-            if (latest.Count == 0)
+            var plan = ProductStudio.Estimate(pid, d.GetDict("weights"), d.GetList("features"), days == 0 ? "ship_now" : "polish", ProductStudio.CloudMods(s), CustomerTaste.Market(s, pid), days == 0 ? -1 : days);
+            var ready = plan.Count > 0;
+            var note = sc.ManagementMenu.StudioNote ?? "";
+            var color = MenuStyle071.Gold;
+            if (note == "" && !live) note = sc.Tx("Bu ürünü önce Aboneler sayfasından aç.", "Open this product on the Subscribers page first.");
+            else if (note == "" && !ready) note = ReasonText(sc, "weights_sum");
+            else if (note == "" && sc.Sim.Time < plan.GetInt("hours", 0)) note = ReasonText(sc, "time");
+            else if (note == "" && sc.Sim.Cash < plan.GetInt("cost", 0)) note = ReasonText(sc, "cash");
+            else if (note == "")
             {
-                Wrap(sc, rcard, "StudioLastEmpty", sc.Tx("Henüz stüdyo lansmanı yok. Yukarıdan profili ayarlayıp Hemen Yayınla veya Cila Yap (QA) seç.", "No studio launches yet. Configure a profile above and pick Ship Now or Polish (QA)."), 14, 38, 415, 58, 13, MenuStyle071.Muted);
+                color = MenuStyle071.Muted;
+                var q = snap.GetDict("quality").GetDict(pid);
+                note = days > 0 && sc.Sim.DailyWages() > 0 ? string.Format(sc.Tx("Ekibin günlük maaşı ${0}; beklerken de ödenir.", "Daily wages of ${0} go on while you wait."), sc.Sim.DailyWages())
+                    : q.GetBool("has_release", false) ? string.Format(sc.Tx("Yayındaki sürüm: {0}/100  ·  gelire etkisi %{1:+0;-0;0}", "Live version: {0}/100  ·  income effect {1:+0;-0;0}%"), q.GetInt("effective_score", 0), (q.GetDouble("revenue_mult", 1.0) - 1.0) * 100.0)
+                    : sc.Tx("Puanını yayından sonra müşteriler verecek.", "Customers will give the score after release.");
             }
-            else
+            if (ready)
             {
-                int scVal = latest.GetInt("score", 0);
-                Line(sc, rcard, "StudioLastScore", $"{scVal} / 100", 14, 32, 126, 36, 25, ScoreColor(scVal));
-                string decTxt = latest.GetString("decision", "") == "polish" ? sc.Tx("QA Cila", "QA Polish") : sc.Tx("Hemen", "Ship Now");
-                Line(sc, rcard, "StudioLastMeta", $"{ProductName(sc, latest.GetString("product", ""))} · {decTxt} · {sc.Tx("Gün", "Day")} {latest.GetInt("day", 1)}", 142, 37, 287, 26, 14, MenuStyle071.Ink);
-                var bd = latest.GetDict("breakdown");
-                Wrap(sc, rcard, "StudioLastBreakdown",
-                    string.Format(sc.Tx("Uyum +{0} · Özellik +{1} · Cila +{2} · Bug −{3} · Erken −{4} (Bug: {5}→{6})", "Fit +{0} · Feat +{1} · Polish +{2} · Bug −{3} · Rush −{4} (Bugs: {5}→{6})"),
-                        bd.GetInt("fit", 0), bd.GetInt("feature_value", 0), bd.GetInt("polish_bonus", 0), bd.GetInt("bug_penalty", 0), bd.GetInt("rush_penalty", 0), bd.GetInt("bugs_initial", 0), bd.GetInt("bugs_remaining", 0)),
-                    14, 68, 415, 36, 12, MenuStyle071.Muted);
-                Line(sc, rcard, "StudioLastEffects",
-                    string.Format(sc.Tx("Güven {0:+#;-#;0} · Memn. {1:+#;-#;0} · Kuyruk +{2} · Talep +{3}", "Trust {0:+#;-#;0} · Sat {1:+#;-#;0} · Queue +{2} · Leads +{3}"),
-                        latest.GetInt("trust_delta", 0), latest.GetInt("sat_delta", 0), latest.GetInt("queue_added", 0), latest.GetInt("leads_added", 0)),
-                    14, 104, 415, 22, 13, Sea);
+                Line(sc, card, "StudioDayBugs", days == 0
+                    ? string.Format(sc.Tx("{0} hata müşteriye gider. Aceleye gelen sürüm puan kaybeder.", "{0} bugs reach customers. A rushed version loses points."), plan.GetInt("bugs_remaining", 0))
+                    : string.Format(sc.Tx("{0} hatadan {1} kalır  ·  Bekleme listesine +{2} kişi", "{1} of {0} bugs stay  ·  +{2} on the waiting list"), plan.GetInt("bugs_initial", 0), plan.GetInt("bugs_remaining", 0), daily * days), 14, 82, 415, 24, 14, MenuStyle071.Ink);
+                Line(sc, card, "StudioDayWhy", string.Format(sc.Tx("Beklersen listeye günde +{0}: {1}", "Waiting adds +{0} a day: {1}"), daily, why), 14, 106, 415, 24, 14, MenuStyle071.Muted);
             }
+            Line(sc, card, "StudioNote", note, 14, 131, 415, 26, 14, color);
+            var go = Btn(sc, card, "StudioRelease", !ready ? "—" : string.Format(days == 0 ? sc.Tx("Bugün yayınla  ·  ${0}  ·  {1} saat", "Release today  ·  ${0}  ·  {1} h") : sc.Tx("Yayın gününü ayarla  ·  ${0}  ·  {1} saat", "Plan the release  ·  ${0}  ·  {1} h"),
+                plan.GetInt("cost", 0), plan.GetInt("hours", 0)), () => Decide(sc, days), 14, 164, 415, 40, true);
+            go.interactable = live && ready && sc.Sim.Cash >= plan.GetInt("cost", 0) && sc.Sim.Time >= plan.GetInt("hours", 0);
+        }
 
-            var hsr = UiHelpers.CreateScrollRect(rcard, "StudioHistoryScroll", 3f, null, false, true);
-            MenuStyle071.Place(hsr.GetComponent<RectTransform>(), 14, 130, 415, 60);
-            var hboxRt = hsr.content;
-
-            var hist = snap.GetList("history");
-            for (int idx = hist.Count - 1; idx >= 0; idx--)
+        /// <summary>The last release in the customers' eyes: the score and the one thing that was missing most.</summary>
+        private static void Report(Menu080 sc, Transform p, string pid, List<Dictionary<string, object>> history)
+        {
+            var card = MenuStyle071.Surface(p, 24, 459, 438, 99, MenuStyle071.WorkCard);
+            card.name = "StudioReportCard";
+            if (history.Count == 0)
             {
-                if (!(hist[idx] is Dictionary<string, object> h)) continue;
-                int hScore = h.GetInt("score", 0);
-                string dLbl = h.GetString("decision", "") == "polish" ? sc.Tx("Cila", "Polish") : sc.Tx("Hemen", "Rush");
-                int bugsRem = h.GetDict("breakdown").GetInt("bugs_remaining", 0);
-                var row = UiHelpers.CreateLabel($"StudioHist_{idx}", hboxRt,
-                    string.Format(sc.Tx("G{0} · {1} · {2} · {3}/100 (bug {4})", "D{0} · {1} · {2} · {3}/100 (bugs {4})"),
-                        h.GetInt("day", 1), ProductName(sc, h.GetString("product", "")), dLbl, hScore, bugsRem), 12);
-                row.color = ScoreColor(hScore);
-                row.rectTransform.sizeDelta = new Vector2(400f, 18f);
+                Line(sc, card, "StudioReportTitle", sc.Tx("Son sürüm", "Last version"), 14, 8, 300, 26, 16, MenuStyle071.Ink);
+                Line(sc, card, "StudioReportEmpty", sc.Tx("Henüz sürüm yayınlamadın.", "You have not released a version yet."), 14, 38, 410, 26, 14, MenuStyle071.Muted);
+                return;
             }
+            var last = history[history.Count - 1];
+            var score = last.GetInt("score", 0);
+            Line(sc, card, "StudioReportTitle", string.Format(sc.Tx("Son sürüm  ·  {0}/100", "Last version  ·  {0}/100"), score), 14, 8, 230, 26, 16, ScoreColor(score));
+            var older = history.Take(history.Count - 1).Reverse().Take(4).Select(h => h.GetInt("score", 0).ToString()).ToList();
+            if (older.Count > 0) Line(sc, card, "StudioReportOlder", sc.Tx("Önceki: ", "Before: ") + string.Join("  ", older), 244, 8, 180, 26, 14, MenuStyle071.Muted, TextAlignmentOptions.Right);
+            Line(sc, card, "StudioReportWhy", Why(sc, pid, last), 14, 37, 412, 26, 14, MenuStyle071.Ink);
+            Line(sc, card, "StudioReportEffect", string.Format(sc.Tx("Güven {0:+0;-0;0}  ·  Destek talebi +{1}  ·  Yeni başvuru +{2}", "Trust {0:+0;-0;0}  ·  Support requests +{1}  ·  New leads +{2}"),
+                last.GetInt("trust_delta", 0), last.GetInt("queue_added", 0), last.GetInt("leads_added", 0)), 14, 66, 412, 24, 14, MenuStyle071.Muted);
+        }
 
-            UpdatePreviewWidgets(sc, p, d);
+        internal static string Why(Menu080 sc, string pid, Dictionary<string, object> release)
+        {
+            var market = release.GetString("market", "");
+            if (market == "") return sc.Tx("Eski usulle hazırlanmış bir sürüm.", "A version prepared the old way.");
+            var wish = CustomerTaste.Points(pid, market);
+            var gaps = wish.Select((points, i) => points - release.GetDict("weights").GetInt(ProductStudio.Axes[i], 0) / 10).ToArray();
+            var worst = Array.IndexOf(gaps, gaps.Max());
+            var bugs = release.GetDict("breakdown").GetInt("bugs_remaining", 0);
+            if (gaps[worst] >= 2) return string.Format(sc.Tx("“{0} bekledik, yeterince bulamadık.”", "“We hoped for {0} and did not get enough.”"), AxisName(sc, worst));
+            var chosen = release.GetList("features").Select(f => f.ToString()).ToList();
+            var missing = CustomerTaste.Wanted(pid, market).FirstOrDefault(f => !chosen.Contains(f));
+            if (missing != null) return string.Format(sc.Tx("“{0} de olsaydı tam olurdu.”", "“{0} would have made it complete.”"), FeatureName(sc, missing));
+            if (bugs > 2) return string.Format(sc.Tx("“İstediğimiz bu, ama {0} hata bizi yordu.”", "“What we wanted, but {0} bugs wore us out.”"), bugs);
+            return sc.Tx("“Tam istediğimiz gibi olmuş.”", "“Exactly what we wanted.”");
         }
     }
 }

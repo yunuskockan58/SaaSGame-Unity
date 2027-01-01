@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using SaaSGame.Core;
 using SaaSGame.Core.Sim;
 using SaaSGame.UI;
+using System.Linq;
+using UnityEngine.UI;
 
 /// <summary>A company already running: live product, two subscribers, one employee at a desk and a stocked cabinet.</summary>
 public static class QaCompany
@@ -41,5 +43,31 @@ public static class QaCompany
         ModularRacks.StockOldCabinets(s.State);
         menu.SyncStudio();
         menu.Refresh();
+    }
+
+    /// <summary>Presses a button the player could press. False when it is missing or greyed out.</summary>
+    public static bool Click(Menu080 menu, string name)
+    {
+        var button = menu.Paper.GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == name);
+        if (button == null || !button.interactable) return false;
+        button.onClick.Invoke();
+        return true;
+    }
+
+    /// <summary>On the open product page: talks until the given number of clues is known, then plans what customers want.</summary>
+    public static void PrepareRelease(Menu080 menu, int clues)
+    {
+        var s = menu.Sim.State;
+        while (CustomerTaste.Clues(s, "booking") < clues && Click(menu, "StudioInterview")) { }
+        menu.Sim.Time = 8;
+        menu.Refresh();
+        var market = CustomerTaste.Market(s, "booking");
+        var wish = CustomerTaste.Points("booking", market);
+        foreach (var axis in ProductStudio.Axes)
+            while (Click(menu, "StudioLess_" + axis)) { }
+        for (var i = 0; i < wish.Length; i++)
+            for (var n = 0; n < wish[i]; n++) Click(menu, "StudioMore_" + ProductStudio.Axes[i]);
+        foreach (var id in CustomerTaste.Wanted("booking", market).Except(ProductStudioPanel.EnsureDraft(menu).GetList("features").Select(f => f.ToString())).ToList())
+            Click(menu, "StudioFeat_" + id);
     }
 }

@@ -76,6 +76,7 @@ namespace SaaSGame.UI
         [NonSerialized] public ProductSetup ProductSetup = new ProductSetup();
         [NonSerialized] public GarageLaunch Garage = new GarageLaunch();
         [NonSerialized] public BigLaunch Launch = new BigLaunch();
+        [NonSerialized] public ReleaseNews News = new ReleaseNews();
         public int BuildCategory = 0;
         [NonSerialized] public OfficeManagement ManagementMenu = new OfficeManagement();
 
@@ -566,7 +567,7 @@ namespace SaaSGame.UI
 
         /// <summary>The product setup, the garage launch or a launch report is on screen; the office clock waits.</summary>
         public bool LaunchPending() => (Stage == "play" || Stage == "company")
-            && (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this) || ProductPortfolio.Pending(Sim.State).Count > 0);
+            && (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this) || News.Active || ProductPortfolio.Pending(Sim.State).Count > 0);
 
         public void ContinueLaunch()
         {
@@ -657,10 +658,11 @@ namespace SaaSGame.UI
 
         public override void OnInput()
         {
-            if (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this))
+            if (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this) || News.Active)
             {
                 if (ProductSetup.IsOpen(this)) ProductSetup.Keys(this);
                 else if (Launch.Active(this)) Launch.Keys(this);
+                else if (News.Active) News.Keys(this);
                 else Garage.Keys(this);
                 InputHandled = true;
                 return;
@@ -3156,6 +3158,12 @@ namespace SaaSGame.UI
                 Launch.Tick(this, delta);
                 return;
             }
+            if (News.Active || News.Offer(this))
+            {
+                FreezeFounderStride();
+                if (Paper != null && Paper.Find(ReleaseNews.Panel) == null) Refresh();
+                return;
+            }
             if (LaunchPending())
             {
                 FreezeFounderStride();
@@ -3439,6 +3447,7 @@ namespace SaaSGame.UI
         public void ResetOffice()
         {
             Launch.Abort(this);
+            News.Forget();
             _savedCam.Clear();
             _buildUndoStack.Clear();
             LiveFeedbackRef?.ResetSession();
@@ -4061,6 +4070,7 @@ namespace SaaSGame.UI
             else if (ProductSetup.IsOpen(this)) ProductSetup.Draw(this);
             else if (Garage.Active(this)) Garage.Draw(this);
             else if (Launch.Active(this)) Launch.Draw(this);
+            else if (News.Active) News.Draw(this);
             else if (LaunchPending()) { if (!Launch.Waiting(this)) ProductPortfolioPanel.Launch(this); }
             else if (EventPending()) CompanyEventCard.Draw(this);
             else if (CrisisDrawerOpen) CrisisBanner.DrawOverlay(this);

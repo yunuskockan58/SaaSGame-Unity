@@ -1,6 +1,6 @@
 # Tasarım: kendi ürünün ve lansman günü
 
-Durum: 1., 2. ve 3. adım yapıldı; büyük lansman için oyuncunun denemesi bekleniyor (01.01.2027).
+Durum: 1., 2., 3. ve 4. adım yapıldı; oyuncunun denemesi bekleniyor (02.01.2027). "Toparlanma sürümü" hedefi henüz yapılmadı.
 
 ## Amaç
 Oyuncu "bir ürün açıldı" değil, "benim ürünüm yayına çıktı" desin. Ürün, ekip, sunucu ve para aynı anda sahneye çıksın.
@@ -62,7 +62,7 @@ VeriAkış, ÖdemeKapısı ve BulutDepo sonraki ürün türleri olarak kalır; o
 1. Ad, logo, kitle seçimi ve "Randevu" yazan yerlerin oyuncunun adını göstermesi.
 2. Garaj lansmanı: geri sayım, sayaç, tek karar, sevinme, sonuç. **Burada dur ve oyna.**
 3. Büyük lansman: ekip, sunucu yükü, üç karar.
-4. Hazırlık ekranı, müşteri görüşmesi, bekleme listesi.
+4. Hazırlık: a) görüşme, 10 puan, 3 özellik, kitlenin etkisi (yapıldı), b) lansman gününü seçme ve bekleme listesi (yapıldı).
 5. Afiş, ses, ince ayar.
 
 ## Kodda dikkat

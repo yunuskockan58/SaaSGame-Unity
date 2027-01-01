@@ -91,9 +91,9 @@ namespace SaaSGame.UI
 
         private static (string title, string wish) AudienceText(Menu080 sc, string audience) => audience switch
         {
-            "growing" => (sc.Tx("Büyüyen şirket", "Growing company"), sc.Tx("Hız ister. Yavaşlarsan başkasına bakar.", "Wants speed. Looks elsewhere if you are slow.")),
-            "corporate" => (sc.Tx("Kurumsal", "Corporate"), sc.Tx("Güvenlik ister. Geç karar verir, hata affetmez.", "Wants security. Decides late, forgives little.")),
-            _ => (sc.Tx("Küçük işletme", "Small business"), sc.Tx("Kolaylık ister. Çabuk karar verir, çok soru sorar.", "Wants simplicity. Decides fast, asks a lot.")),
+            "growing" => (sc.Tx("Büyüyen şirket", "Growing company"), sc.Tx("Hız ister. Ödemesi ve soruları ortalama.", "Wants speed. Average pay, average support.")),
+            "corporate" => (sc.Tx("Kurumsal", "Corporate"), sc.Tx("Güvenlik ister. %25 fazla öder, geç gelir, hata affetmez.", "Wants security. Pays 25% more, comes late, forgives little.")),
+            _ => (sc.Tx("Küçük işletme", "Small business"), sc.Tx("Kolaylık ister. Çabuk gelir, %10 az öder, çok soru sorar.", "Wants simplicity. Comes fast, pays 10% less, asks a lot.")),
         };
 
         /// <summary>Draws the saved logo. False while the player has not chosen one.</summary>

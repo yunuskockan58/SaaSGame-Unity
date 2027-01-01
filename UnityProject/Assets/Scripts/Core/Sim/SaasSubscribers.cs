@@ -154,6 +154,7 @@ namespace SaaSGame.Core.Sim
             double mult = MacroEconomy.SupportMultiplier(s);
             if (mult != 1.0 && total > 0)
                 total = Math.Max(1, (int)Math.Round(total * mult));
+            total = CustomerTaste.Support(s, total);
             if (!s.GetDict("product_studio").IsEmpty())
                 total += ProductStudio.QualityProfile(s, "booking").GetInt("support_delta", 0);
             return total;
@@ -195,6 +196,8 @@ namespace SaaSGame.Core.Sim
                 int studioD = ProductStudio.QualityProfile(s, "booking").GetInt("demand_delta", 0);
                 if (studioD != 0) count = Math.Max(0, count + studioD);
             }
+
+            count = CustomerTaste.Leads(s, count, day);
 
             string version = Ver(feature);
             string top = version == "v1.0" ? "starter" : ((version == "v2.0" && trust >= 80) ? "pro" : "business");
@@ -436,7 +439,7 @@ namespace SaaSGame.Core.Sim
 
             var keep = new List<object>();
             int gross = 0;
-            double studioMult = s.GetDict("product_studio").IsEmpty() ? 1.0 : ProductStudio.QualityProfile(s, "booking").GetDouble("revenue_mult", 1.0);
+            double studioMult = CustomerTaste.Price(s) * (s.GetDict("product_studio").IsEmpty() ? 1.0 : ProductStudio.QualityProfile(s, "booking").GetDouble("revenue_mult", 1.0));
             bool hasPrepaid = !s.GetDict("prepaid_contracts").IsEmpty();
             string policy = book.GetString("policy", "balanced");
             int trust = s.GetInt("trust", 0);
@@ -582,7 +585,7 @@ namespace SaaSGame.Core.Sim
             int satisfaction = 0;
             int risks = 0;
             bool hasPrepaid = !s.GetDict("prepaid_contracts").IsEmpty();
-            double studioMult = s.GetDict("product_studio").IsEmpty() ? 1.0 : ProductStudio.QualityProfile(s, "booking").GetDouble("revenue_mult", 1.0);
+            double studioMult = CustomerTaste.Price(s) * (s.GetDict("product_studio").IsEmpty() ? 1.0 : ProductStudio.QualityProfile(s, "booking").GetDouble("revenue_mult", 1.0));
             var outActive = outDict.GetList("active");
 
             foreach (var obj in outActive)
@@ -608,7 +611,7 @@ namespace SaaSGame.Core.Sim
             }
             foreach (var obj in outLeads)
                 if (obj is Dictionary<string, object> row)
-                    row["daily_fee"] = Quote(row, forecastTrust, feature, policy, matureBonus);
+                    row["daily_fee"] = (int)Math.Round(Quote(row, forecastTrust, feature, policy, matureBonus) * CustomerTaste.Price(s));
 
             var b2bRaw = book.GetDict("b2b");
             var b2bActive = b2bRaw.GetList("active").Select(x => x is Dictionary<string, object> d ? (object)d.Duplicate(true) : x).ToList();

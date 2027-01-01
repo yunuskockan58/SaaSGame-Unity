@@ -380,6 +380,30 @@ public static class CaptureUnityScreens
                 menu.ManagementMenu.OpenRoute(menu, route);
                 Shot("83_" + route);
             }
+            menu.ManagementMenu.OpenRoute(menu, "studio");
+            Shot("86_1_start");
+            QaCompany.PrepareRelease(menu, 2);
+            Shot("86_2_talks");
+            QaCompany.PrepareRelease(menu, 3);
+            Shot("86_3_plan");
+            QaCompany.Click(menu, "StudioRelease");
+            Shot("86_4_released");
+            QaCompany.Click(menu, "NewsClose");
+            menu.Sim.Time = 8;
+            menu.Sim.Cash = 4000;
+            QaCompany.PrepareRelease(menu, 3);
+            QaCompany.Click(menu, "StudioDay_3");
+            Shot("86_5_day");
+            QaCompany.Click(menu, "StudioRelease");
+            Shot("86_6_planned");
+            menu.Nav("play");
+            menu.OnTick(0.05f);
+            for (var i = 0; i < 3; i++) OfficeClock.NextDay(menu.Sim.State);
+            menu.OnTick(0.05f);
+            Shot("86_7_news");
+            QaCompany.Click(menu, "NewsClose");
+            menu.ManagementMenu.OpenRoute(menu, "studio");
+            Shot("86_8_after");
             Debug.Log($"[CAPTURE_OK] tight texts: {tight.Count} of {_measured}\n" + string.Join("\n", tight));
             foreach (var t in tight) Debug.Log("[CAPTURE_TIGHT] " + t);
         }

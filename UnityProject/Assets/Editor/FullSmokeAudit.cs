@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using SaaSGame.Adapters;
@@ -603,6 +604,50 @@ public static class FullSmokeAudit
                     Check(ProductPortfolio.Pending(sim.State).GetInt("score", -1) == Mathf.Clamp(start + LaunchDay.Points(sim.State), 0, 100), "Score is preparation plus decisions");
                     menu.Launch.Close(menu);
                     Check(!menu.LaunchPending() && menu.Paper.Find(BigLaunch.Panel) == null && menu.Crew.Staged.Count == 0 && menu.StudioSet.ShownLoad < 0f, "Office is back after launch day");
+                });
+
+            // 13e. Preparing a release: talks, ten points, three features, release
+            foreach (var audience in ProductIdentity.Audiences)
+                SafeStep($"Prepare a release ({audience})", () =>
+                {
+                    menu.Nav("title");
+                    QaCompany.Open(menu, profile);
+                    var sim = menu.Sim;
+                    ProductIdentity.Set(sim.State, "Makasla", 0, 0, "clinic", audience);
+                    menu.ManagementMenu.OpenRoute(menu, "studio");
+                    Check(menu.Paper.GetComponentsInChildren<Button>().All(b => b.name != "StudioPresetIdeal"), "No button gives the answer away");
+                    Check(!QaCompany.Click(menu, "StudioMore_ux"), "Ten points cannot be exceeded");
+                    Check(QaCompany.Click(menu, "StudioLess_ux") && !QaCompany.Click(menu, "StudioRelease"), "A release needs all ten points");
+                    for (var i = 0; i < 3; i++) Check(QaCompany.Click(menu, "StudioInterview"), $"Talk {i + 1}");
+                    Check(sim.Time == 5 && !QaCompany.Click(menu, "StudioInterview"), "Three talks cost three hours", $"time={sim.Time}");
+                    QaCompany.PrepareRelease(menu, 3);
+                    var draft = ProductStudioPanel.EnsureDraft(menu).GetList("features");
+                    Check(draft.Count == 3, "Three features chosen");
+                    foreach (var f in new[] { "mobile_ui", "two_factor", "live_reports", "open_api" }.Where(f => !draft.Contains(f)).Take(1)) QaCompany.Click(menu, "StudioFeat_" + f);
+                    Check(ProductStudioPanel.EnsureDraft(menu).GetList("features").Count == 3, "A fourth feature is refused");
+                    Check(!QaCompany.Click(menu, "StudioDay_4"), "No release on a Saturday");
+                    Check(QaCompany.Click(menu, "StudioRelease"), "Release goes out");
+                    Check(menu.News.Active && menu.LaunchPending() && menu.Paper.Find(ReleaseNews.Panel) != null, "The news card opens and the clock waits");
+                    Check(QaCompany.Click(menu, "NewsClose") && !menu.LaunchPending(), "The news card closes");
+                    var score = ProductStudio.Snapshot(sim.State).GetDict("latest").GetInt("score", 0);
+                    Check(score >= 45, "Listening pays off", $"score={score}");
+                    Check(CustomerTaste.Clues(sim.State, "booking") == 0, "Customers want something new next time");
+                    Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Game can be saved after the release");
+                    sim.Time = 8;
+                    sim.Cash = 5000;
+                    menu.Refresh();
+                    Check(QaCompany.Click(menu, "StudioDay_2") && QaCompany.Click(menu, "StudioRelease") && ProductStudio.HasPendingQa(sim.State) && !menu.News.Active, "A release can be planned two days ahead");
+                    menu.Nav("play");
+                    menu.OnTick(0.05f);
+                    for (var i = 0; i < 2; i++)
+                    {
+                        Check(OfficeClock.NextDay(sim.State), $"Day {i + 1} passes");
+                        Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Game can be saved while people wait");
+                    }
+                    menu.OnTick(0.05f);
+                    Check(menu.News.Active && ProductStudio.Snapshot(sim.State).GetDict("latest").GetInt("waiting", 0) > 0, "The planned version goes live with a waiting list");
+                    menu.News.Close(menu, true);
+                    Check(!menu.LaunchPending() && menu.Stage == "company", "The card leads to the leads");
                 });
 
             // 14. Pause & Settings & Slots & Return to Title

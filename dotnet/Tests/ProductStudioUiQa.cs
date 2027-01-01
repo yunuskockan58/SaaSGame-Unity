@@ -9,7 +9,7 @@ namespace SaaSGame.Tests
     public class ProductStudioUiQa
     {
         [Fact]
-        public void QaPolish_ValidatesWeightsRunsTwoWorkdaysAndLaunchesScore91()
+        public void QaPolish_ValidatesWeightsRunsTwoWorkdaysAndLaunches()
         {
             CoreHooks.EnsureInitialized();
             var s = new Shift { Cash = 2500 };
@@ -45,7 +45,7 @@ namespace SaaSGame.Tests
             Assert.True(ProductStudio.HasPendingQa(s.State));
             Assert.True(OfficeClock.NextDay(s.State));
             Assert.False(ProductStudio.HasPendingQa(s.State));
-            Assert.Equal(91, ProductStudio.Snapshot(s.State).GetDict("latest").GetInt("score", 0));
+            Assert.Equal(89, ProductStudio.Snapshot(s.State).GetDict("latest").GetInt("score", 0));
         }
     }
 }

@@ -1262,7 +1262,7 @@ namespace SaaSGame.UI
             foreach (var rowObj in next.GetList("requirements"))
             {
                 if (rowObj is Dictionary<string, object> row && !row.GetBool("met", false))
-                    lines.Add(row.GetString("text", ""));
+                    lines.Add(sc.Own(row.GetString("text", "")));
             }
             var liveText = lines.Count == 0 ? sc.Tx("Şirketini kendi yönünde büyüt.", "Grow your company your way.") : lines[0];
             if (lines.Count > 1)

@@ -72,6 +72,10 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 - Yayın sırasında çalışanların kapıya gönderilmesi kaldırıldı (`OfficeCrew.SyncInternal`).
 - "Kullanıcı" ve "sunucu doluluğu" sayıları yalnızca gösterim içindir.
 - Görüntüler: `CaptureUnityScreens.Showcase` (84_ ve 85_).
+- Sürüm hazırlığı: `UI/ProductStudioPanel.cs`, kurallar `Core/Sim/CustomerTaste.cs`. Müşteri beğenisi kitle + amaçtan doğar, her sürümde biraz kayar, rastgelelik yoktur. Sürüm kaydındaki `market` ("small:salon:0") puanı yeniden hesaplamaya yarar; bu alanı olmayan eski sürümler eski hesapla doğrulanır. Beklenen puan ekranda bilerek gösterilmez.
+- Yayın günü ve bekleme listesi: kurallar `Core/Sim/ReleasePlan.cs`, kart `UI/ReleaseNews.cs`. Bugün ya da en çok 4 gün sonra, hafta sonu hariç. Her gün hata azalır, listeye kişi eklenir (merak, güven 80+, reklam, son 7 gündeki fuar). Yayında listeden en çok 4 kişi başvurur; sunucuda yer yoksa ya da satış kapalıysa sırada kalır, diğerlerinin yarısı vazgeçer.
+- Kayıt alanları isteğe bağlıdır: `product_studio.waiting`, `qa_pending.days`, sürüm kaydında `days`, `waiting`, `wait_leads`. Eski kayıtlar geçerli kalır. Görüntüler: `CaptureUnityScreens.Launch` (86_1…86_8).
+- Kitlenin günlük etkisi (`CustomerTaste.Price/Support/Leads`): küçük işletme %10 az öder, destek x1,25, günde bir başvuru fazla; kurumsal %25 fazla öder, destek x0,75, iki günde bir başvuru, hata cezası iki kat. Yalnızca ilk ürünün abonelerine işler.
 
 ## Kamera ve duvarlar
 - Kamera: D sağa, A sola, E/Q ve orta tuşla sürükleme de doğru yöne. Yön hesabı `Office/OfficeCamera.cs` içinde `GroundAxes`.
@@ -91,7 +95,7 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 ## Yapılacaklar
 1. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
 2. Ofis görünümü: eklenecek yeni eşyalar.
-3. Lansman: büyük lansmanı oyna, sonra `TASARIM_LANSMAN.md` 4. adım (hazırlık ekranı, müşteri görüşmesi, bekleme listesi).
+3. Lansman: büyük lansmanı oyna, sonra `TASARIM_LANSMAN.md` 5. adım (afiş, ses, ince ayar). Kötü lansmandan sonra "toparlanma sürümü" hedefi henüz yok.
 4. Büyüme: departmanlar, dinlenme alanı.
 5. Çevre (yol, ağaç, binalar) en sona yakın.
 6. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
