@@ -48,8 +48,7 @@ namespace SaaSGame.UI
 
         private static string ProductName(Menu080 sc, string pid)
         {
-            var spec = ProductPortfolio.Catalog().GetDict(pid);
-            return sc.Tx(spec.GetString("name_tr", pid), spec.GetString("name_en", pid));
+            return ProductPortfolioPanel.NameOf(sc, pid);
         }
 
         private static string Cap(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);

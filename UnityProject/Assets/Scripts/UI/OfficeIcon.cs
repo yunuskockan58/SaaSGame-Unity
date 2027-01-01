@@ -414,6 +414,62 @@ namespace SaaSGame.UI
                     p.Path(new float[] { 24, 20, 24, 34 }, sky, sw);
                     p.Path(new float[] { 18, 28, 24, 34, 30, 28 }, sky, sw);
                     break;
+                case "logo_0": // scissors
+                    p.Ring(14, 36, 5, fg, sw);
+                    p.Ring(34, 36, 5, fg, sw);
+                    p.Line(17, 32, 32, 8, fg, sw);
+                    p.Line(31, 32, 16, 8, fg, sw);
+                    break;
+                case "logo_1": // fork and knife
+                    p.Path(new float[] { 12, 8, 12, 18, 16, 22, 20, 18, 20, 8 }, fg, sw);
+                    p.Line(16, 8, 16, 41, fg, sw);
+                    p.Path(new float[] { 32, 41, 32, 8, 37, 14, 37, 26, 32, 26 }, fg, sw);
+                    break;
+                case "logo_2": // medical cross
+                    p.OutlinePoly(new float[] { 19, 8, 29, 8, 29, 19, 40, 19, 40, 29, 29, 29, 29, 40, 19, 40, 19, 29, 8, 29, 8, 19, 19, 19 }, fg, sw, fill);
+                    break;
+                case "logo_3": // dumbbell
+                    p.StrokeRect(10, 14, 7, 20, fg, sw, 2, fill);
+                    p.StrokeRect(31, 14, 7, 20, fg, sw, 2, fill);
+                    p.Line(17, 24, 31, 24, fg, sw);
+                    p.Line(6, 20, 6, 28, fg, sw);
+                    p.Line(42, 20, 42, 28, fg, sw);
+                    break;
+                case "logo_4": // calendar with a tick
+                    p.StrokeRect(8, 11, 32, 29, fg, sw, 5, fill);
+                    p.Line(16, 7, 16, 14, fg, sw);
+                    p.Line(32, 7, 32, 14, fg, sw);
+                    p.Path(new float[] { 17, 27, 22, 32, 32, 21 }, fg, sw);
+                    break;
+                case "logo_5": // clock
+                    p.Ring(24, 24, 16, fg, sw);
+                    p.Path(new float[] { 24, 14, 24, 25, 31, 29 }, fg, sw);
+                    break;
+                case "logo_6": // star
+                    p.OutlinePoly(new float[] { 24, 7, 29, 18, 41, 19, 32, 27, 35, 39, 24, 33, 13, 39, 16, 27, 7, 19, 19, 18 }, fg, sw, fill);
+                    break;
+                case "logo_7": // lightning
+                    p.OutlinePoly(new float[] { 27, 6, 12, 27, 23, 27, 20, 42, 36, 20, 25, 20 }, fg, sw, fill);
+                    break;
+                case "logo_8": // speech bubble
+                    p.StrokeRect(7, 9, 34, 24, fg, sw, 7, fill);
+                    p.Path(new float[] { 15, 33, 15, 41, 24, 33 }, fg, sw);
+                    p.Dot(17, 21, 2, fg);
+                    p.Dot(24, 21, 2, fg);
+                    p.Dot(31, 21, 2, fg);
+                    break;
+                case "logo_9": // bell
+                    p.Path(new float[] { 10, 34, 14, 29, 14, 20, 18, 13, 24, 11, 30, 13, 34, 20, 34, 29, 38, 34, 10, 34 }, fg, sw);
+                    p.Line(24, 7, 24, 11, fg, sw);
+                    p.Line(21, 40, 27, 40, fg, sw);
+                    break;
+                case "logo_10": // leaf
+                    p.Path(new float[] { 11, 37, 11, 23, 18, 13, 38, 9, 36, 27, 27, 36, 14, 34 }, fg, sw);
+                    p.Line(9, 41, 28, 19, fg, sw);
+                    break;
+                case "logo_11": // heart
+                    p.OutlinePoly(new float[] { 24, 40, 9, 26, 7, 19, 10, 12, 17, 10, 24, 16, 31, 10, 38, 12, 41, 19, 39, 26 }, fg, sw, fill);
+                    break;
                 case "pause":
                     p.StrokeRect(14, 11, 7, 26, fg, sw, 2, fill);
                     p.StrokeRect(27, 11, 7, 26, fg, sw, 2, fill);

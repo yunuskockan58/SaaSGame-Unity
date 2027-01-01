@@ -74,7 +74,7 @@ namespace SaaSGame.UI
             DrawMode(sc, panel, d, true, 477);
 
             string hint = sc.Tx("Modeli gün başında seç. Tekliflerin etkisini kabulden önce karşılaştır.", "Choose the model at day start. Compare the impact before accepting.");
-            if (!available) hint = sc.Tx("DB hattı için Randevu v1.5 veya yedekleme seviyesi 1 gerekir.", "Unlock DB with Booking v1.5 or backup level 1.");
+            if (!available) hint = sc.Own(sc.Tx("DB hattı için Randevu v1.5 veya yedekleme seviyesi 1 gerekir.", "Unlock DB with Booking v1.5 or backup level 1."));
             else if (!canChangeMode) hint = sc.Tx("Bugünün işletme modeli sabit. Bir sonraki gün başında değiştir.", "Today's operating model is fixed. Switch at the start of the next day.");
             SubscriberPanel.Line(sc, panel, "ManagedModeRule", hint, 28, 195, 882, 25, 16, MenuStyle071.Muted);
 
@@ -96,7 +96,7 @@ namespace SaaSGame.UI
                 var empty = SubscriberPanel.MakeRow(list, "ManagedEmpty", 76);
                 string label = customers ? sc.Tx("Aktif hizmet sözleşmesi yok.", "No active service contracts.") : sc.Tx("Bekleyen DB başvurusu yok.", "No pending database leads.");
                 string detail = customers
-                    ? sc.Tx("İşletme/Pro Randevu aboneleri ve DB müşterileri kurumsal SLA seçebilir.", "Business/Pro Booking and DB customers are eligible for corporate SLA.")
+                    ? sc.Own(sc.Tx("İşletme/Pro Randevu aboneleri ve DB müşterileri kurumsal SLA seçebilir.", "Business/Pro Booking and DB customers are eligible for corporate SLA."))
                     : sc.Tx("Hizmet açıldığında, ikinci ekip gününden itibaren başvuruları burada görürsün.", "After unlocking DB, check here for leads from the second team day.");
                 SubscriberPanel.Line(sc, empty, "ManagedEmptyTitle", label, 15, 7, 835, 26, 18, MenuStyle071.Ink);
                 SubscriberPanel.Line(sc, empty, "ManagedEmptyDetail", detail, 15, 39, 835, 26, 15, MenuStyle071.Muted);
@@ -160,7 +160,7 @@ namespace SaaSGame.UI
         {
             var row = SubscriberPanel.MakeRow(list, $"ManagedCustomer{i}", 108);
             string id = r.GetString("id", "");
-            string kind = r.GetString("kind", "") == "db" ? "DB" : sc.Tx("Randevu", "Booking");
+            string kind = r.GetString("kind", "") == "db" ? "DB" : sc.Own(sc.Tx("Randevu", "Booking"));
             SubscriberPanel.Line(sc, row, $"ManagedName_{id}", $"{r.GetString("name", "")}  ·  {kind}", 13, 4, 493, 30, 19, MenuStyle071.Ink);
 
             bool sla = r.GetBool("sla", false);

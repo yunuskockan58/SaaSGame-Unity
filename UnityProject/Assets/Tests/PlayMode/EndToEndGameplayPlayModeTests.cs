@@ -176,6 +176,129 @@ namespace SaaSGame.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GarageLaunch_PlaysFromCountdownToResult_AndTheFounderCheers()
+        {
+            CallStatic(GameType("SaaSGame.UI.DisplayText"), "Change", "tr");
+            yield return SceneManager.LoadSceneAsync("Menu", LoadSceneMode.Single);
+            object menu = null;
+            for (var wait = 0f; wait < 5f; wait += Time.unscaledDeltaTime)
+            {
+                menu = UnityEngine.Object.FindAnyObjectByType(GameType("SaaSGame.UI.Menu080"));
+                if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
+                yield return null;
+            }
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "garage", false);
+            var sim = GetMember(menu, "Sim") as Shift;
+            sim.Offer(0);
+            OfficeClock.Start(sim.State, "client");
+            OfficeClock.Advance(sim.State, 300, true);
+            Call(GetMember(menu, "ProductSetup"), "Open", menu);
+            yield return null;
+            var field = FindChildComponent<TMP_InputField>(menu, "ProductNameField");
+            Assert.IsNotNull(field, "The setup screen should ask for a name");
+            field.ActivateInputField();
+            yield return null;
+            field.text = "Makasla";
+            ClickButton(menu, "LogoIcon4");
+            yield return null;
+            Assert.AreEqual("Makasla", FindChildComponent<TMP_InputField>(menu, "ProductNameField").text, "Picking a logo should keep the typed name");
+            ClickButton(menu, "SetupSave");
+            yield return null;
+            Assert.AreEqual("Makasla", ProductIdentity.Name(sim.State, false));
+            Assert.IsNull(FindButton(menu, "SetupSave"), "The setup screen should close");
+            OfficeClock.Advance(sim.State, 360, true);
+            Assert.AreEqual(5, sim.Phase);
+
+            var garage = GetMember(menu, "Garage");
+            string Step() => GetMember(garage, "Now").ToString();
+            for (var wait = 0f; wait < 6f && Step() != "Ready"; wait += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual("Ready", Step(), "The finished product should ask for its launch");
+            ClickButton(menu, "GaragePublish");
+            Transform hand = null, head = null;
+            foreach (var skin in (GetMember(menu, "FounderMesh") as GameObject).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                foreach (var bone in skin.bones)
+                {
+                    if (bone.name.StartsWith("HandR", StringComparison.Ordinal)) hand = bone;
+                    if (bone.name.StartsWith("Head", StringComparison.Ordinal)) head = bone;
+                }
+            var lowest = float.MaxValue;
+            var highest = float.MinValue;
+            for (var wait = 0f; wait < 20f && Step() != "Decide"; wait += Time.unscaledDeltaTime)
+            {
+                yield return null; // the pose drawn last frame: the next animation step has not run yet
+                var lift = hand.position.y - head.position.y;
+                if (Step() == "Wave") highest = Mathf.Max(highest, lift);
+                else lowest = Mathf.Min(lowest, lift);
+            }
+            Assert.AreEqual("Decide", Step());
+            Assert.Greater(highest, 0f, $"The founder should throw the arms up when the product goes live");
+            ClickButton(menu, "GarageRent");
+            for (var wait = 0f; wait < 10f && Step() != "Result"; wait += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual("Result", Step());
+            ClickButton(menu, "GarageDone");
+            yield return null;
+            Assert.AreEqual("None", Step());
+            Assert.AreEqual(3, sim.Phase);
+            Assert.AreEqual(2, sim.Load);
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchDay_GathersTheTeam_AsksThreeTimes_AndPutsEveryoneBack()
+        {
+            CallStatic(GameType("SaaSGame.UI.DisplayText"), "Change", "tr");
+            yield return SceneManager.LoadSceneAsync("Menu", LoadSceneMode.Single);
+            object menu = null;
+            for (var wait = 0f; wait < 5f; wait += Time.unscaledDeltaTime)
+            {
+                menu = UnityEngine.Object.FindAnyObjectByType(GameType("SaaSGame.UI.Menu080"));
+                if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
+                yield return null;
+            }
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "E2ECloud", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            var sim = GetMember(menu, "Sim") as Shift;
+            sim.Cash = 5000;
+            sim.Office["speed"] = 4;
+            var crew = GetMember(menu, "Crew");
+            var records = GetMember(crew, "Records") as List<Dictionary<string, object>>;
+            for (var wait = 0f; wait < 40f; wait += Time.unscaledDeltaTime)
+            {
+                records = GetMember(crew, "Records") as List<Dictionary<string, object>>;
+                if (records.Exists(r => r.GetString("mode", "") == "work")) break;
+                yield return null;
+            }
+            var who = records.FindIndex(r => r.GetString("mode", "") == "work");
+            Assert.GreaterOrEqual(who, 0, "Someone should be at work before the launch");
+            var minute = sim.Office.GetDouble("minute", 0.0);
+            var body = (GetMember(crew, "People") as List<GameObject>)[who].transform;
+            var desk = body.localPosition;
+            Assert.IsTrue(ProductPortfolio.Activate(sim.State, "logpulse").GetBool("ok", false));
+
+            var launch = GetMember(menu, "Launch");
+            string Step() => GetMember(launch, "Now").ToString();
+            yield return null;
+            yield return null;
+            Assert.AreEqual("Ready", Step());
+            for (var wait = 0f; wait < 6f; wait += Time.unscaledDeltaTime) yield return null;
+            Assert.IsTrue(body.gameObject.activeInHierarchy, "Employees should stay for the launch");
+            Assert.Greater(Vector3.Distance(body.localPosition, desk), 0.3f, "Employees should walk to the founder");
+            ClickButton(menu, "LaunchPublish");
+            foreach (var button in new[] { "Launch_rent", "Launch_announce", "Launch_founder" })
+            {
+                for (var wait = 0f; wait < 15f && Step() != "Decide"; wait += Time.unscaledDeltaTime) yield return null;
+                Assert.AreEqual("Decide", Step());
+                ClickButton(menu, button);
+                yield return null;
+            }
+            for (var wait = 0f; wait < 10f && Step() != "Result"; wait += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual("Result", Step());
+            ClickButton(menu, "LaunchDone");
+            yield return null;
+            Assert.AreEqual("None", Step());
+            Assert.Less(Vector3.Distance(body.localPosition, desk), 0.6f, "Employees should be back at their desk");
+            Assert.Less(sim.Office.GetDouble("minute", 0.0) - minute, 30.0, "The office clock should wait during the launch");
+        }
+
+        [UnityTest]
         public IEnumerator FullGameplayLoop_TitleToSettings_RunsEndToEndWithZeroErrorsOrLeaks()
         {
             var dt = GameType("SaaSGame.UI.DisplayText");

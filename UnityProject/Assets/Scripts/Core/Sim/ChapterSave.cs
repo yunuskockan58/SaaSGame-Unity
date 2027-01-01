@@ -71,7 +71,7 @@ namespace SaaSGame.Core.Sim
             "subscribers", "company_events", "board_log", "cash_days", "asset_usage_archive",
             "bank_loans", "product_studio", "vps_hosting", "prepaid_contracts", "modular_racks",
             "annual_fairs", "tech_evolution", "annual_report", "office_style", "macro_economy",
-            "crisis_director", "insolvency"
+            "crisis_director", "insolvency", ProductIdentity.Key
         };
         private static readonly HashSet<string> ValidPhases = BuildValidPhases();
         private static HashSet<string> BuildValidPhases()
@@ -229,6 +229,7 @@ namespace SaaSGame.Core.Sim
             foreach (var optKey in new[] { "staff_books", "staff_builds", "salary_bridge", "studio", "hires", "hr", "roster", "office" })
                 if (s.ContainsKey(optKey)) extra++;
             if (s.ContainsKey("founder")) { extra++; if (!FounderSetupValid(s["founder"])) return new Dictionary<string, object>(); }
+            if (s.ContainsKey(ProductIdentity.Key)) { extra++; if (!ProductIdentity.Valid(s[ProductIdentity.Key])) return new Dictionary<string, object>(); }
             if (s.Count != Fields.Count + extra) return new Dictionary<string, object>();
 
             var studioCharges = new Dictionary<string, object>();
@@ -763,6 +764,7 @@ namespace SaaSGame.Core.Sim
             obj["asset_usage_archive"] = s.ContainsKey("asset_usage_archive") ? s["asset_usage_archive"] : new Dictionary<string, object>();
             obj["calendar_collections"] = s.ContainsKey("calendar_collections") ? s["calendar_collections"] : new Dictionary<string, object>();
             obj["founder"] = s.ContainsKey("founder") ? s["founder"] : new Dictionary<string, object>();
+            obj[ProductIdentity.Key] = s.ContainsKey(ProductIdentity.Key) ? s[ProductIdentity.Key] : new Dictionary<string, object>();
             obj["continued"] = s.ContainsKey("continued") ? s["continued"] : new Dictionary<string, object>();
             obj["team"] = s.ContainsKey("team") ? s["team"] : new Dictionary<string, object>();
             obj["hosts"] = s.ContainsKey("hosts") ? s["hosts"] : new Dictionary<string, object>();
@@ -851,7 +853,7 @@ namespace SaaSGame.Core.Sim
                 "ceo_policies", "subscribers", "company_events",
                 "board_log", "board_invoice", "management", "hosts", "team",
                 "continued", "staff_builds", "staff_books", "salary_bridge",
-                "hires", "roster", "hr", "studio", "founder", "calendar_collections"
+                "hires", "roster", "hr", "studio", "founder", "calendar_collections", ProductIdentity.Key
             })
             {
                 if (IsNonEmpty(state, optKey)) s[optKey] = state[optKey];

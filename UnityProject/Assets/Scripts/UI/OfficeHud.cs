@@ -530,7 +530,7 @@ namespace SaaSGame.UI
             {
                 "client" => s.Selected == 0 ? sc.Tx("Mahalle sitesi", "Local website") : sc.Tx("Klinik randevu uygulaması", "Clinic booking app"),
                 "custom" => sc.Tx("Özel randevu işi", "Custom booking app"),
-                "product" => sc.Tx("Randevu ürünü", "Booking product"),
+                "product" => sc.Own(sc.Tx("Randevu ürünü", "Booking product")),
                 "support" => sc.Tx("Müşteri desteği", "Customer support"),
                 "feature" => sc.Tx("Yeni özellik", "New feature"),
                 _ => "",
@@ -861,12 +861,12 @@ namespace SaaSGame.UI
                             : sc.Tx("Teslim edildi   ·   +$", "Delivered   ·   +$") + s.Invoice;
                         subtitle = sc.Tx("Özel iş 3 sa · İptal %20 ($68) · Nakit yetmezse −5 güven", "Custom job 3 h · Cancel 20% ($68) · Shortfall costs 5 trust");
                         actions.Add(("CustomJob", sc.Tx("Özel iş   +$340", "Custom job   +$340"), () => sc.Order("custom"), false));
-                        actions.Add(("ProductJob", sc.Tx("Randevu v1.0 geliştir   −$180", "Build Booking v1.0   −$180"), () => sc.Order("product"), s.Cash < 180));
+                        actions.Add(("ProductJob", sc.Tx("Kendi ürününü kur   −$180", "Build your own product   −$180"), () => sc.ProductSetup.Open(sc), s.Cash < 180));
                         break;
                     case 5:
-                        title = sc.Tx("Randevu ürünün hazır", "Your booking product is ready");
+                        title = string.Format(sc.Tx("{0} yayına hazır", "{0} is ready to launch"), ProductPortfolioPanel.NameOf(sc, "booking"));
                         subtitle = sc.Tx("Kurulum ödendi. İlk müşteri bekliyor.", "Setup paid. Your first customer is waiting.");
-                        actions.Add(("Activate", sc.Tx("İlk aboneliği başlat   +$250", "Start first subscription   +$250"), () => sc.OfficeAction("activate"), false));
+                        actions.Add(("Activate", sc.Tx("Lansmana geç   +$250", "Go to launch   +$250"), () => sc.Garage.Open(sc), false));
                         break;
                     case 6:
                         title = sc.Tx("Sunucu dolu   ·   1/1", "Server full   ·   1/1");
@@ -1188,7 +1188,7 @@ namespace SaaSGame.UI
                     return new[]
                     {
                         sc.Tx("Büyüme yolunu seç", "Choose how to grow"),
-                        sc.Tx("Randevu v1.0 geliştir veya özel işlerle sermaye biriktir.", "Build Booking v1.0 or take on more client work to grow your cash."),
+                        sc.Tx("Kendi ürününü kur veya özel işlerle sermaye biriktir.", "Build your own product or take on more client work to grow your cash."),
                         sc.Tx("İki yolu da incele", "Explore both paths"),
                     };
                 case "staff":
@@ -1290,6 +1290,8 @@ namespace SaaSGame.UI
                 ScenarioPanel.Hud(sc, y);
                 return;
             }
+            if (sc.Sim.Phase == 5 && sc.Stage == "play")
+                sc.Btn("GarageCall", string.Format(sc.Tx("{0} yayına hazır   ·   Lansmana geç", "{0} is ready   ·   Go to launch"), ProductPortfolioPanel.NameOf(sc, "booking")), () => sc.Garage.Open(sc), 430, 112, 420, 46, true);
             var mode = FounderGuide.Mode(sc.Sim.State);
             if (!sc.DisplayPrefsGuideVisible || mode == "hidden") return;
             var g = FounderGuide.Snapshot(sc.Sim.State);
@@ -1332,7 +1334,8 @@ namespace SaaSGame.UI
             var fp = sc.Sim.FeaturePoints();
             var ver = fp >= 6 ? "v2.0" : (fp >= 3 ? "v1.5" : "v1.0");
             var versionText = $"{ProductPortfolioPanel.NameOf(sc, pid)}  {ver}";
-            sc.ManagementMenu.BoardLine(sc, card, "ProductJourneyVersion", versionText, 14, y + 4, (int)card.sizeDelta.x - 84, 22, 12, TextSec);
+            var logo = pid == "booking" && ProductSetup.Logo(sc, card, 14, y + 4, 21) ? 27 : 0;
+            sc.ManagementMenu.BoardLine(sc, card, "ProductJourneyVersion", versionText, 14 + logo, y + 4, (int)card.sizeDelta.x - 84 - logo, 22, 12, TextSec);
             var count = sc.Put($"{fp} / 6", (int)card.sizeDelta.x - 70, y + 4, 56, 22, 12, Emerald, card);
             count.alignment = TextAlignmentOptions.Right;
             var segW = Mathf.FloorToInt((card.sizeDelta.x - 48f) / 6f);

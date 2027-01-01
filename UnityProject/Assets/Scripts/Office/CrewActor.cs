@@ -250,6 +250,15 @@ namespace SaaSGame.Office
             }
         }
 
+        /// <summary>Only the current gesture, for a body that keeps its own clothes and face: the founder.</summary>
+        public void Overlay(float seconds)
+        {
+            if (Act == CrewAct.None || Bone("Head") == null) return;
+            _actTime += seconds;
+            if (_actTime >= _actLength) { Act = CrewAct.None; return; }
+            Gesture(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_actTime / 0.45f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_actLength - _actTime) / 0.45f)));
+        }
+
         private void Posture(in CrewMoment now)
         {
             if (now.Lounging) return;

@@ -174,7 +174,8 @@ namespace SaaSGame.UI
             p.SetParent(parent, false);
             MenuStyle071.Place(p, 0, 0, 941, 576);
 
-            Line(sc, p, "SaaSTitle", sc.Tx("SaaS Ürün & Aboneler", "SaaS Product & Subscribers"), 26, 12, 620, 43, 29, MenuStyle071.Ink);
+            Line(sc, p, "SaaSTitle", sc.Tx("SaaS Ürün & Aboneler", "SaaS Product & Subscribers"), ProductSetup.Logo(sc, p, 26, 13, 40) ? 78 : 26, 12, 620, 43, 29, MenuStyle071.Ink);
+            if (sc.Sim.Product) Btn(sc, p, "ProductIdentityEdit", sc.Tx("Ad ve logo", "Name and logo"), () => sc.ProductSetup.Open(sc), 736, 14, 179);
             ProductPortfolioPanel.Tabs(sc, p, view);
 
             int occupancy = d.GetInt("occupancy", 0);
@@ -187,7 +188,7 @@ namespace SaaSGame.UI
             var k = MenuStyle071.Surface(p, 26, 109, 888, 79, Card);
             Metric(sc, k, "SaaSVersion", sc.Tx("Ürün sürümü", "Product version"), d.GetString("version", "v1.0"), 15, 174, Sea);
             Metric(sc, k, "SaaSCount", sc.Tx("Abone / Kapasite", "Subscribers / Capacity"), $"{occupancy} / {capacity}", 201, 190, MenuStyle071.Ink);
-            Metric(sc, k, "SaaSRevenue", sc.Tx("Randevu · tahmini brüt", "Booking · est. gross"), $"${totalRev}", 415, 200, MenuStyle071.Lime);
+            Metric(sc, k, "SaaSRevenue", sc.Own(sc.Tx("Randevu · tahmini brüt", "Booking · est. gross")), $"${totalRev}", 415, 200, MenuStyle071.Lime);
             Metric(sc, k, "SaaSSatisfaction", sc.Tx("Ortalama memnuniyet", "Average satisfaction"), occupancy > 0 ? $"{d.GetInt("average_satisfaction", 0)} / 100" : "—", 643, 225, MenuStyle071.Ink);
 
             Line(sc, p, "SaaSPricingLabel", sc.Tx("Fiyat stratejisi", "Pricing strategy"), 27, 190, 177, 42, 19, Sea);

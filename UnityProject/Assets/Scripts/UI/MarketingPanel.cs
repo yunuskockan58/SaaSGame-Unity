@@ -63,7 +63,7 @@ namespace SaaSGame.UI
             sc.Refresh();
         }
 
-        private static string Totals(List<object> leads)
+        private static string Totals(Menu080 sc, List<object> leads)
         {
             int booking = 0, db = 0;
             for (int i = 0; i < leads.Count; i++)
@@ -73,7 +73,7 @@ namespace SaaSGame.UI
                 if (kind == "db") db++;
                 else if (kind == "booking") booking++;
             }
-            return FormatPrintf(DisplayText.L("%d Randevu · %d Yönetilen DB"), booking, db);
+            return sc.Own(FormatPrintf(DisplayText.L("%d Randevu · %d Yönetilen DB"), booking, db));
         }
 
         private static string FormatPrintf(string fmt, params object[] args)
@@ -119,7 +119,7 @@ namespace SaaSGame.UI
             var title = Line(sc, tile, tag + "State", state, 150, 4, 276, 26, 16, accent);
             if (title != null) title.alignment = TextAlignmentOptions.Right;
 
-            string segment = DisplayText.L(swift ? "KOBİ · Randevu ve VeriAkış" : "Kurumsal · ÖdemeKapısı ve Yönetilen DB");
+            string segment = sc.Own(DisplayText.L(swift ? "KOBİ · Randevu ve VeriAkış" : "Kurumsal · ÖdemeKapısı ve Yönetilen DB"));
             string detail = DisplayText.L(swift ? "Düşük fiyat, daha sık kesinti" : "Yüksek güvenilirlik ve güçlü SLA");
             if (days > 0)
             {
@@ -218,10 +218,10 @@ namespace SaaSGame.UI
                 SubscriberPanel.Btn(sc, panel, "MarketingPoachDrop", sc.Tx("Ayrılmasına İzin Ver", "Let Leave"), () => Poach(sc, "decline"), 730, 2, 150);
             }
 
-            Line(sc, panel, "MarketingCurrent", $"{DisplayText.L("Bugün gelen: %s").Replace("%s", Totals(leads))}    |    {sources}", 14, 35, 855, 23, 16, MenuStyle071.Ink);
+            Line(sc, panel, "MarketingCurrent", $"{DisplayText.L("Bugün gelen: %s").Replace("%s", Totals(sc, leads))}    |    {sources}", 14, 35, 855, 23, 16, MenuStyle071.Ink);
             int prevDay = d.GetInt("previous_day", 0);
             string previous = prevDay > 0
-                ? FormatPrintf(DisplayText.L("Gün %d sonucu: %s"), prevDay, Totals(d.GetList("previous_leads")))
+                ? FormatPrintf(DisplayText.L("Gün %d sonucu: %s"), prevDay, Totals(sc, d.GetList("previous_leads")))
                 : DisplayText.L("Önceki gün: henüz sonuç yok");
             Line(sc, panel, "MarketingPrevious", previous, 14, 62, 855, 23, 16, MenuStyle071.Ink);
             Line(sc, panel, "MarketingAcceptance", DisplayText.L("Fırsat satış değildir. Başvuruları Ürün ve aboneler veya Hizmetler ve SLA ekranında değerlendir."), 14, 91, 855, 25, 15, MenuStyle071.Muted);
@@ -238,7 +238,7 @@ namespace SaaSGame.UI
             Line(sc, tile, "MarketingName" + tag, DisplayText.L(Names.TryGetValue(id, out var nm) ? nm : id), 12, 1, 302, 26, 18, MenuStyle071.Ink);
             Line(sc, tile, "MarketingCost" + tag, DisplayText.L("$%d/gün").Replace("%d", c.GetInt("cost", 0).ToString()), 316, 2, 113, 23, 16, MenuStyle071.Gold);
 
-            var desc = MenuStyle071.Label(tile, DisplayText.L(Descriptions.TryGetValue(id, out var ds) ? ds : ""), 13, MenuStyle071.Muted);
+            var desc = MenuStyle071.Label(tile, sc.Own(DisplayText.L(Descriptions.TryGetValue(id, out var ds) ? ds : "")), 13, MenuStyle071.Muted);
             desc.name = "MarketingDescription" + tag;
             desc.textWrappingMode = TextWrappingModes.Normal;
             MenuStyle071.Place(desc.rectTransform, 12, 29, 414, 40);

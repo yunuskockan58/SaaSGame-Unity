@@ -855,7 +855,7 @@ namespace SaaSGame.UI
             var state = ProductJourney.Product(sc.Sim.State);
             if (!state.GetBool("available", false)) return;
             var badge = Box(p, "JobsProductLabel", x, y, 292, 36, MenuStyle071.Hex("#CBE3D4"), MenuStyle071.Hex("#96C2A7"));
-            var title = ProductJourney.Label(state, DisplayText.Locale);
+            var title = sc.Own(ProductJourney.Label(state, DisplayText.Locale));
             var tip = ProductJourney.NextBenefit(sc.Sim.State, DisplayText.Locale);
             if (sc.Sim.SelectedProduct() != "booking")
             {
@@ -1029,7 +1029,7 @@ namespace SaaSGame.UI
             for (var i = 0; i < state.Actions.Count; i++)
             {
                 var a = state.Actions[i];
-                var needsResume = a.Id == "DeskJob" || a.Id == "StopJob" || a.Id == "CustomJob" || a.Id == "ProductJob" || a.Id == "Support" || a.Id == "Feature";
+                var needsResume = a.Id == "DeskJob" || a.Id == "StopJob" || a.Id == "CustomJob" || a.Id == "ProductJob" || a.Id == "Activate" || a.Id == "Support" || a.Id == "Feature";
                 Action cb = needsResume ? () => ResumeAction(sc, a.Callback) : a.Callback;
                 var b = sc.Btn(a.Id, a.Label, cb, 28 + (i % 2) * 448, 205 + (i / 2) * 66, 432, 53, i == 0 && !a.Disabled, p);
                 b.interactable = !a.Disabled && !(blocked && (a.Id == "ProductJob" || a.Id == "CustomJob" || a.Id == "Support" || a.Id == "Feature"));
@@ -1179,8 +1179,8 @@ namespace SaaSGame.UI
                 {
                     var kind = i == 0 ? "custom" : "product";
                     var id = i == 0 ? "CustomJob" : "ProductJob";
-                    var title = i == 0 ? sc.Tx("Özel iş   +$340", "Custom job   +$340") : sc.Tx("Randevu v1.0 geliştir   −$180", "Build Booking v1.0   −$180");
-                    var b = sc.Btn(id, title, () => ResumeAction(sc, () => sc.Order(kind)), 28 + i * 448, 455, 432, 45, false, p);
+                    var title = i == 0 ? sc.Tx("Özel iş   +$340", "Custom job   +$340") : sc.Tx("Kendi ürününü kur   −$180", "Build your own product   −$180");
+                    var b = sc.Btn(id, title, () => ResumeAction(sc, () => { if (kind == "product") sc.ProductSetup.Open(sc); else sc.Order(kind); }), 28 + i * 448, 455, 432, 45, false, p);
                     b.interactable = !(!ready || sc.GettingUp || (i == 1 && s.Cash < 180));
                     var rule = sc.Put(sc.OfficeHudRef.TermsLabel(sc, kind), 28 + i * 448, 504, 432, 24, 15, MenuStyle071.Gold, p);
                     rule.name = id + "DeadlineTerms";

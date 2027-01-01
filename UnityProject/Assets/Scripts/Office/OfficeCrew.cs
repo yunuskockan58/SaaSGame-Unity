@@ -616,6 +616,20 @@ namespace SaaSGame.Office
             return _pendingStepCadence;
         }
 
+        /// <summary>People a launch has called together. Their bodies are posed by <see cref="LaunchCrew"/> meanwhile.</summary>
+        [NonSerialized] public readonly HashSet<int> Staged = new HashSet<int>();
+
+        public void Unstage()
+        {
+            foreach (var kind in Staged)
+            {
+                if (kind >= VisualValid.Count) continue;
+                VisualValid[kind] = false;
+                VisualDuties[kind] = "";
+            }
+            Staged.Clear();
+        }
+
         public Vector3 GetVisualPos(int kind)
         {
             if (kind >= 0 && kind < VisualValid.Count && VisualValid[kind])
@@ -1076,7 +1090,7 @@ namespace SaaSGame.Office
                     else if (w.GetDict("nav").GetInt("revision", -1) != Revision)
                         w["mode"] = "walking";
                 }
-                if (ProductPortfolio.Pending(sim.State).Count > 0 || sim.Phase == 7
+                if (sim.Phase == 7
                     || (CalendarLedger.IsWeekend(day) && !OfficeClock.OnOvertime(sim.State, Members[i].GetString("id", ""), "weekend")))
                 {
                     Release(i);
@@ -1681,6 +1695,7 @@ namespace SaaSGame.Office
 
         private void DrawWorker(int kind, float delta, bool snap)
         {
+            if (Staged.Contains(kind)) return;
             var body = People[kind];
             var w = Records[kind];
             var logical = new Vector3((float)w.GetDouble("x", 0), 0f, (float)w.GetDouble("z", 0));

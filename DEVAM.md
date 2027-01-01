@@ -1,11 +1,11 @@
 # Kaldığımız yer (01.01.2027)
 
-Son iş: raf raf sunucu dolapları. Ondan önce: ofis zenginleştirmesi (geniş pencere, tablo, halı, kitaplık, mutfak, tuvalet). Ondan önce: çalışanların canlandırılması (farklı görünüm, jestler, ruh hali balonları). Ondan önce kamera yönleri, duvar ölçüleri, pencere/kapı önizlemesi ve duvar kliması düzeldi.
+Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce: raf raf sunucu dolapları, ofis zenginleştirmesi (geniş pencere, tablo, halı, kitaplık, mutfak, tuvalet). Ondan önce: çalışanların canlandırılması (farklı görünüm, jestler, ruh hali balonları). Ondan önce kamera yönleri, duvar ölçüleri, pencere/kapı önizlemesi ve duvar kliması düzeldi.
 
 ## Doğrulama durumu (Windows, Unity 6000.6.10f1)
-- .NET çekirdek testleri: 256/256
-- Unity EditMode: 42/42, PlayMode: 3/3 (uçtan uca oynanış, araç çubuğu ve panelde fare tıklaması, duvarı gösterince o duvarın seçilmesi)
-- Full Smoke Audit: 109 kontrol geçti, çalışma hatası 0.
+- .NET çekirdek testleri: 267/267 (sırayla çalışır, bkz. `dotnet/Tests/TestOrder.cs`)
+- Unity EditMode: 42/42, PlayMode: 5/5 (uçtan uca oynanış, garaj lansmanı, lansman günü, araç çubuğu ve panelde fare tıklaması, duvarı gösterince o duvarın seçilmesi)
+- Full Smoke Audit: 171 kontrol geçti, çalışma hatası 0.
 - Bütün panel sayfalarının görüntüsü alındı: 1600×900 Türkçe ve 1280×720 İngilizce. Kesilen yazı yok.
 - Denenmedi: oyunu bir insanın fareyle baştan sona oynaması.
 
@@ -55,6 +55,24 @@ Son iş: raf raf sunucu dolapları. Ondan önce: ofis zenginleştirmesi (geniş 
 - Eski kayıtlar: kayıtta `rack_servers` yoksa yüklenirken boş dolaplara ücretsiz sunucu konur (`ModularRacks.StockOldCabinets`); müşterisi açıkta kalacaksa dolu dolaplar da tamamlanır. "Kriz Devralma" da sunuculu dolapla başlar.
 - Kayıt denetimi içinde sunucu olmayan kat planını yeniden oynattığı için dolabı dolu sayar; bu yalnızca üst sınırdır.
 
+## Kendi ürünün ve garaj lansmanı
+- Tasarımın 1., 2. ve 3. adımı yapıldı (`TASARIM_LANSMAN.md`). Garaj lansmanını oyuncu beğendi.
+- Kimlik: `Core/Sim/ProductIdentity.cs`, kayıt alanı `product_identity` (ad, simge, renk, tür, kitle). Alan yoksa eski ad "Randevu" görünür. İçinde "Randevu" geçen yeni metinler `sc.Own(...)` ile sarılmalı.
+- Kurma ekranı: `UI/ProductSetup.cs`. İş panelindeki "Kendi ürününü kur" ile açılır; yayından sonra "Aboneler" sayfasındaki "Ad ve logo" düğmesi yalnızca ad ve logoyu değiştirir.
+- Lansman: `UI/GarageLaunch.cs`. Ürün bitince kendiliğinden açılır; "Sonra" denirse ofiste "Lansmana geç" düğmesi kalır. Para hesabı değişmedi: yalnızca `Activate` ve `CapacityDecision` çağrılır. Yarıda kaydedilen oyun karar anından sürer.
+- Kurucu, çalışanların hareketlerini `Office/FounderGesture.cs` ile yapar.
+- Tür yalnızca yorumları ve önerilen adı değiştirir; kitle seçiminin oyuna etkisi henüz yok (4. adım). Logo çalışan ekranlarında ve ofis duvarında henüz yok.
+- Görüntüler: `CaptureUnityScreens.Launch`.
+
+## Büyük lansman günü
+- v1.5, v2.0 ve VeriAkış, ÖdemeKapısı, BulutDepo yayınlarında kendiliğinden açılır. İlk ürünün v1.0'ı garaj lansmanında kalır. Ürün stüdyosu sürümlerinde henüz yok.
+- Kurallar `Core/Sim/LaunchDay.cs`: hazırlık (sunucu, hatalar, destek) lansman başında bir kez not edilir, rastgelelik yoktur. Seçimler bekleyen raporun içinde `launch` alanında durur; yarıda kaydedilen oyun sıradaki karardan sürer. Puan = hazırlık + kararlar, 80 sınırı ödülü verir ya da geri alır.
+- Karar tutarları: yer kiralama $120, ekip yemeği $60. Süre (20 sn) dolarsa veya "Ekibe bırak" denirse ekip para harcamayan temkinli yolu seçer.
+- Sahne `UI/BigLaunch.cs`, toplanan ekip `Office/LaunchCrew.cs`. Yalnız bedenler yürür, çalışan kayıtları değişmez. Sunucu ışıkları `StudioScene.ShownLoad` ile yükü gösterir.
+- Yayın sırasında çalışanların kapıya gönderilmesi kaldırıldı (`OfficeCrew.SyncInternal`).
+- "Kullanıcı" ve "sunucu doluluğu" sayıları yalnızca gösterim içindir.
+- Görüntüler: `CaptureUnityScreens.Showcase` (84_ ve 85_).
+
 ## Kamera ve duvarlar
 - Kamera: D sağa, A sola, E/Q ve orta tuşla sürükleme de doğru yöne. Yön hesabı `Office/OfficeCamera.cs` içinde `GroundAxes`.
 - Bütün duvar ölçüleri tek yerde: `Office/WallView.cs` (duvar 2,40 m, kapı 1,74 m, karakter yaklaşık 1,35 m).
@@ -73,9 +91,10 @@ Son iş: raf raf sunucu dolapları. Ondan önce: ofis zenginleştirmesi (geniş 
 ## Yapılacaklar
 1. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
 2. Ofis görünümü: eklenecek yeni eşyalar.
-3. Büyüme: departmanlar, dinlenme alanı.
-4. Çevre (yol, ağaç, binalar) en sona yakın.
-5. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
+3. Lansman: büyük lansmanı oyna, sonra `TASARIM_LANSMAN.md` 4. adım (hazırlık ekranı, müşteri görüşmesi, bekleme listesi).
+4. Büyüme: departmanlar, dinlenme alanı.
+5. Çevre (yol, ağaç, binalar) en sona yakın.
+6. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
 
 ## Görüntü sistemi (dal: art/modern-office)
 - URP 17.6 ve Linear renk kullanılıyor. Ayarlar: `Assets/Settings`; yeniden kurmak için `SaaSGame > Graphics > Apply Graphics Settings`.

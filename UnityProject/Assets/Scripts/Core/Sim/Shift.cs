@@ -59,6 +59,7 @@ namespace SaaSGame.Core.Sim
             SetDefault("asset_usage_archive", () => new Dictionary<string, object>());
             SetDefault("calendar_collections", () => new Dictionary<string, object>());
             SetDefault("founder", () => new Dictionary<string, object>());
+            SetDefault(ProductIdentity.Key, () => new Dictionary<string, object>());
             SetDefault("hires", () => new Dictionary<string, object>());
             SetDefault("roster", () => new List<object>());
             SetDefault("hr", () => new Dictionary<string, object>());

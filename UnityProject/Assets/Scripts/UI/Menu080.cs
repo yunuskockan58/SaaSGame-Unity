@@ -73,6 +73,9 @@ namespace SaaSGame.UI
         public OfficeCrew Crew;
         [NonSerialized] public OfficeHud OfficeHudRef = new OfficeHud();
         [NonSerialized] public QuickInspector Quick = new QuickInspector();
+        [NonSerialized] public ProductSetup ProductSetup = new ProductSetup();
+        [NonSerialized] public GarageLaunch Garage = new GarageLaunch();
+        [NonSerialized] public BigLaunch Launch = new BigLaunch();
         public int BuildCategory = 0;
         [NonSerialized] public OfficeManagement ManagementMenu = new OfficeManagement();
 
@@ -566,7 +569,12 @@ namespace SaaSGame.UI
             Nav("play");
         }
 
-        public bool LaunchPending() => (Stage == "play" || Stage == "company") && ProductPortfolio.Pending(Sim.State).Count > 0;
+        /// <summary>The player's product name in place of the old fixed one.</summary>
+        public string Own(string text) => ProductIdentity.Fill(Sim.State, text);
+
+        /// <summary>The product setup, the garage launch or a launch report is on screen; the office clock waits.</summary>
+        public bool LaunchPending() => (Stage == "play" || Stage == "company")
+            && (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this) || ProductPortfolio.Pending(Sim.State).Count > 0);
 
         public void ContinueLaunch()
         {
@@ -679,6 +687,14 @@ namespace SaaSGame.UI
                 {
                     InputHandled = true;
                 }
+                return;
+            }
+            if (ProductSetup.IsOpen(this) || Garage.Active(this) || Launch.Active(this))
+            {
+                if (ProductSetup.IsOpen(this)) ProductSetup.Keys(this);
+                else if (Launch.Active(this)) Launch.Keys(this);
+                else Garage.Keys(this);
+                InputHandled = true;
                 return;
             }
             if (LaunchPending() && !Input.GetKeyDown(KeyCode.F5) && !Input.GetKeyDown(KeyCode.F9))
@@ -3162,6 +3178,22 @@ namespace SaaSGame.UI
                 if (Paper != null && Paper.Find("ScenarioResult") == null) Refresh();
                 return;
             }
+            if (ProductSetup.IsOpen(this))
+            {
+                FreezeFounderStride();
+                if (Paper != null && Paper.Find(ProductSetup.Panel) == null) Refresh();
+                return;
+            }
+            if (Garage.Active(this) || Garage.Resume(this) || Garage.Offer(this))
+            {
+                Garage.Tick(this, delta);
+                return;
+            }
+            if (Launch.Active(this) || Launch.Offer(this))
+            {
+                Launch.Tick(this, delta);
+                return;
+            }
             if (LaunchPending())
             {
                 FreezeFounderStride();
@@ -3444,6 +3476,7 @@ namespace SaaSGame.UI
 
         public void ResetOffice()
         {
+            Launch.Abort(this);
             _savedCam.Clear();
             _buildUndoStack.Clear();
             LiveFeedbackRef?.ResetSession();
@@ -4071,7 +4104,10 @@ namespace SaaSGame.UI
             SyncLiveFeedback();
             if (BankruptcyPending()) BankruptcyOverlay.Draw(this);
             else if (ScenarioPending()) ScenarioPanel.Result(this);
-            else if (LaunchPending()) ProductPortfolioPanel.Launch(this);
+            else if (ProductSetup.IsOpen(this)) ProductSetup.Draw(this);
+            else if (Garage.Active(this)) Garage.Draw(this);
+            else if (Launch.Active(this)) Launch.Draw(this);
+            else if (LaunchPending()) { if (!Launch.Waiting(this)) ProductPortfolioPanel.Launch(this); }
             else if (EventPending()) CompanyEventCard.Draw(this);
             else if (CrisisDrawerOpen) CrisisBanner.DrawOverlay(this);
         }

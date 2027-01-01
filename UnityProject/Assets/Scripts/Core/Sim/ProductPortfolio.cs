@@ -751,6 +751,7 @@ namespace SaaSGame.Core.Sim
                 if (at < reqAt) return false;
                 int score = r.GetInt("score");
                 int rDay = r.GetInt("day");
+                if (!LaunchDay.Valid(r)) return false;
                 if (r.GetValueOrDefault("bonus") is not bool bonus || bonus != (score >= 80)) return false;
                 if (!Integer(r.GetValueOrDefault("organic_due"), 0, 1000001) || r.GetInt("organic_due") != (bonus ? rDay + 1 : 0)) return false;
                 if (r.GetValueOrDefault("organic_id") is not string orgId || (!bonus && orgId != "")) return false;

@@ -67,7 +67,7 @@ namespace SaaSGame.UI
 
             SubscriberPanel.Line(sc, p, "DatacenterTitle", DisplayText.L("Canlı sistem odası"), 26, 10, 336, 45, 30, MenuStyle071.Ink);
             SubscriberPanel.Btn(sc, p, "OpenInfrastructure", DisplayText.L("Ağ koruması"), () => sc.ManagementMenu.OpenInfrastructure(sc), 736, 13, 179);
-            SubscriberPanel.Line(sc, p, "DatacenterIntro", DisplayText.L("Randevu ve Yönetilen DB aynı yerel kapasiteyi paylaşır."), 27, 56, 886, 27, 17, MenuStyle071.Muted);
+            SubscriberPanel.Line(sc, p, "DatacenterIntro", sc.Own(DisplayText.L("Randevu ve Yönetilen DB aynı yerel kapasiteyi paylaşır.")), 27, 56, 886, 27, 17, MenuStyle071.Muted);
 
             string zone = d.GetString("zone", "cool");
             double temp = d.GetDouble("temperature", 22.0);
@@ -96,7 +96,7 @@ namespace SaaSGame.UI
             SubscriberPanel.Line(sc, local, "DatacenterRackLocations", string.Format(sc.Tx("Açık ofiste {0}, ayrı odada {1}", "In open office {0}, in separate room {1}"), d.GetInt("open_racks", 0), d.GetInt("isolated_racks", 0)), 14, 61, 405, 23, 16, MenuStyle071.Muted);
             SubscriberPanel.Line(sc, local, "DatacenterCapacity", string.Format(sc.Tx("Kullanılabilir yuva: {0} / {1}", "Usable slots: {0} / {1}"), d.GetInt("local_capacity", 0), d.GetInt("nominal_capacity", 0)), 14, 86, 405, 25, 17, SubscriberPanel.Sea);
             SubscriberPanel.Line(sc, local, "DatacenterAC", string.Format(sc.Tx("Klima: {0}  (açık ofis {1}, ayrı oda {2})", "Coolers: {0}  (open office {1}, separate room {2})"), d.GetInt("ac", 0), d.GetInt("open_ac", 0), d.GetInt("isolated_ac", 0)), 14, 113, 405, 25, 16, MenuStyle071.Ink);
-            SubscriberPanel.Line(sc, local, "DatacenterLoad", string.Format(sc.Tx("Yerelde çalışan: Randevu {0}/{1}  ·  DB {2}/{3}", "Running locally: Booking {0}/{1}  ·  DB {2}/{3}"), d.GetInt("local_booking", 0), d.GetInt("booking_load", 0), d.GetInt("local_db", 0), d.GetInt("db_load", 0)), 14, 139, 405, 25, 16, MenuStyle071.Ink);
+            SubscriberPanel.Line(sc, local, "DatacenterLoad", string.Format(sc.Own(sc.Tx("Yerelde çalışan: Randevu {0}/{1}  ·  DB {2}/{3}", "Running locally: Booking {0}/{1}  ·  DB {2}/{3}")), d.GetInt("local_booking", 0), d.GetInt("booking_load", 0), d.GetInt("local_db", 0), d.GetInt("db_load", 0)), 14, 139, 405, 25, 16, MenuStyle071.Ink);
             SubscriberPanel.Line(sc, local, "DatacenterPower", DisplayText.L("Güç ve soğutma: $%d / gün").Replace("%d", d.GetInt("power_cost", 0).ToString()), 14, 165, 405, 27, 17, MenuStyle071.Gold);
             SubscriberPanel.Line(sc, local, "DatacenterSavings", DisplayText.L("Bugünkü DB lisans tasarrufu: $%d").Replace("%d", d.GetInt("savings", 0).ToString()), 14, 193, 405, 26, 16, SubscriberPanel.Sea);
 

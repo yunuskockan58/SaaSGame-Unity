@@ -1939,6 +1939,11 @@ namespace SaaSGame.Office
                 }
 
                 var n = Mathf.Clamp(1 + Mathf.CeilToInt(5f * (float)reading.GetDouble("load", 0.0)), 1, 6);
+                if (ShownLoad >= 0f && mode != "off" && mode != "fault")
+                {
+                    mode = ShownLoad >= 0.99f ? "fault" : ShownLoad > 0.8f ? "warning" : "normal";
+                    n = Mathf.Clamp(1 + Mathf.CeilToInt(5f * ShownLoad), 1, 6);
+                }
                 if (mode == "off") n = 0;
                 if (mode == "fault") n = 6;
                 if (_rackStates.TryGetValue(id, out var prevState) && prevState.mode == mode && prevState.segments == n)
@@ -1963,6 +1968,9 @@ namespace SaaSGame.Office
                 }
             }
         }
+
+        /// <summary>0..1 while a launch shows its own traffic on the cabinets, negative otherwise.</summary>
+        [NonSerialized] public float ShownLoad = -1f;
 
         public void Signals(Dictionary<string, object> d, Vector3 actor, bool immediate = true)
         {

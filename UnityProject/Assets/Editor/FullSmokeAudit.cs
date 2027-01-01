@@ -42,6 +42,12 @@ public static class FullSmokeAudit
         }
     }
 
+    private static string SavedCopy(Dictionary<string, object> state)
+    {
+        var prefix = System.IO.Path.Combine(Application.temporaryCachePath, "audit-launch-");
+        return ChapterSave.SaveFrom(state, prefix) ? prefix + "0.json" : "";
+    }
+
     private static void SafeStep(string name, Action act)
     {
         try
@@ -519,6 +525,86 @@ public static class FullSmokeAudit
                 var gDist = Vector3.Distance(gStart, menu.Person.transform.position);
                 Check(gDist > 0.5f, "Garage founder actually moved > 0.5m", $"dist={gDist:F2}m from={gStart} to={menu.Person.transform.position}");
             });
+
+            // 13c. The player's own product: setup screen, garage launch, one decision, report
+            foreach (var rent in new[] { true, false })
+                SafeStep($"Garage launch (rent={rent})", () =>
+                {
+                    menu.Nav("title");
+                    menu.BeginOffice(profile, "garage", false);
+                    var sim = menu.Sim;
+                    sim.Offer(0);
+                    Check(OfficeClock.Start(sim.State, "client"), "First client job starts");
+                    OfficeClock.Advance(sim.State, 300, true);
+                    Check(sim.Phase == 2, "Client job delivered", $"phase={sim.Phase}");
+                    menu.ProductSetup.Open(menu);
+                    Check(menu.Paper.Find(ProductSetup.Panel) != null && menu.LaunchPending(), "Setup screen opens and the clock waits");
+                    menu.ProductSetup.Close(menu);
+                    Check(!menu.LaunchPending() && !ProductIdentity.Chosen(sim.State), "Setup can be cancelled");
+                    menu.ProductSetup.Open(menu);
+                    menu.Paper.GetComponentInChildren<TMPro.TMP_InputField>().text = "Makasla";
+                    menu.ProductSetup.Save(menu);
+                    Check(ProductPortfolioPanel.NameOf(menu, "booking") == "Makasla", "Product carries the player's name");
+                    Check(sim.Office.GetString("job", "") == "product", "Setup starts the product job");
+                    OfficeClock.Advance(sim.State, 360, true);
+                    Check(sim.Phase == 5, "Product is built", $"phase={sim.Phase}");
+                    var cash = sim.Cash;
+                    var view = menu.Orbit.TargetSize;
+                    menu.Garage.Open(menu);
+                    Check(menu.Garage.Now == GarageLaunch.Step.Ready && sim.Phase == 5, "Launch waits for the player");
+                    menu.Garage.Publish(menu);
+                    for (var i = 0; i < 200 && menu.Garage.Now != GarageLaunch.Step.Decide; i++) menu.OnTick(0.05f);
+                    Check(menu.Garage.Now == GarageLaunch.Step.Decide && sim.Cash == cash + 250, "Countdown and wave lead to the decision", $"step={menu.Garage.Now}");
+                    Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Game can be saved during the launch");
+                    if (rent) menu.Garage.Decide(menu, true);
+                    for (var i = 0; i < 500 && menu.Garage.Now != GarageLaunch.Step.Result; i++) menu.OnTick(0.05f);
+                    Check(menu.Garage.Now == GarageLaunch.Step.Result && sim.Phase == 3, "Launch ends with a result", $"step={menu.Garage.Now}");
+                    Check(sim.Cash == cash + (rent ? 290 : 250) && sim.Load == (rent ? 2 : 1), "Launch money and customers", $"cash={cash}->{sim.Cash} load={sim.Load}");
+                    menu.Garage.Close(menu);
+                    Check(!menu.LaunchPending() && menu.Paper.Find(GarageLaunch.Panel) == null, "Office is back after the launch");
+                    Check(Mathf.Approximately(menu.Orbit.TargetSize, view), "Camera goes back to where it was");
+                });
+
+            // 13d. The launch day of a further product: three decisions, by hand and left to the team, resumed from the middle
+            foreach (var way in new[] { "play", "team", "resume" })
+                SafeStep($"Launch day ({way})", () =>
+                {
+                    menu.Nav("title");
+                    menu.BeginOffice(profile, "turnaround", false);
+                    var sim = menu.Sim;
+                    if (menu.ScenarioPending()) menu.ContinueScenario();
+                    sim.Cash = 5000;
+                    Check(ProductPortfolio.Activate(sim.State, "logpulse").GetBool("ok", false), "A second product can be released");
+                    menu.OnTick(0.05f);
+                    Check(menu.Launch.Now == BigLaunch.Step.Ready && menu.Paper.Find(BigLaunch.Panel) != null, "Launch day opens by itself", $"step={menu.Launch.Now}");
+                    Check(menu.Paper.Find("ProductLaunchOverlay") == null, "The old report card stays away");
+                    var cash = sim.Cash;
+                    var start = LaunchDay.Base(sim.State);
+                    if (way == "team") menu.Launch.LeaveToTeam(menu);
+                    else
+                    {
+                        menu.Launch.Publish(menu);
+                        foreach (var option in new[] { "rent", "announce", "" })
+                        {
+                            for (var i = 0; i < 400 && menu.Launch.Now != BigLaunch.Step.Decide; i++) menu.OnTick(0.05f);
+                            Check(menu.Launch.Now == BigLaunch.Step.Decide, $"Decision comes up ({option})", $"step={menu.Launch.Now}");
+                            if (option != "") menu.Launch.Decide(menu, option);
+                            if (way == "resume" && option == "rent")
+                            {
+                                Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Launch day can be saved halfway");
+                                menu.Launch.Abort(menu);
+                                menu.OnTick(0.05f);
+                                Check(menu.Launch.Now == BigLaunch.Step.Decide && LaunchDay.Next(sim.State) == "bugs", "It continues at the next decision");
+                            }
+                        }
+                    }
+                    for (var i = 0; i < 700 && menu.Launch.Now != BigLaunch.Step.Result; i++) menu.OnTick(0.05f);
+                    Check(menu.Launch.Now == BigLaunch.Step.Result, "Launch day ends with a result", $"step={menu.Launch.Now}");
+                    Check(sim.Cash == cash - (way == "team" ? 0 : LaunchDay.RentCost), "Only the chosen option costs money", $"{cash}->{sim.Cash}");
+                    Check(ProductPortfolio.Pending(sim.State).GetInt("score", -1) == Mathf.Clamp(start + LaunchDay.Points(sim.State), 0, 100), "Score is preparation plus decisions");
+                    menu.Launch.Close(menu);
+                    Check(!menu.LaunchPending() && menu.Paper.Find(BigLaunch.Panel) == null && menu.Crew.Staged.Count == 0 && menu.StudioSet.ShownLoad < 0f, "Office is back after launch day");
+                });
 
             // 14. Pause & Settings & Slots & Return to Title
             SafeStep("Nav('pause')", () => menu.Nav("pause"));

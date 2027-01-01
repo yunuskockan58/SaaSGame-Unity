@@ -33,6 +33,7 @@ namespace SaaSGame.UI
 
         public static string NameOf(Menu080 sc, string key)
         {
+            if (key == "booking") return ProductIdentity.Name(sc.Sim.State, DisplayText.Locale != "tr");
             var spec = ProductPortfolio.Catalog().GetDict(key);
             return sc.Tx(spec.GetString("name_tr", key), spec.GetString("name_en", key));
         }
@@ -173,7 +174,7 @@ namespace SaaSGame.UI
                 _ => sc.Tx("Canlı SaaS; Randevu v1.5 ile indirimli kurulum", "Live SaaS; discounted setup at Booking v1.5"),
             };
             int setup = r.GetInt("setup", 0);
-            Line(sc, p, "ProductRequirements", string.Format(sc.Tx("Önkoşul: {0}   ·   Tek seferlik kurulum: ${1}", "Prerequisite: {0}   ·   One-time setup: ${1}"), req, setup), 26, 237, 865, 30, 18, MenuStyle071.Ink);
+            Line(sc, p, "ProductRequirements", string.Format(sc.Tx("Önkoşul: {0}   ·   Tek seferlik kurulum: ${1}", "Prerequisite: {0}   ·   One-time setup: ${1}"), sc.Own(req), setup), 26, 237, 865, 30, 18, MenuStyle071.Ink);
 
             if (!active)
             {

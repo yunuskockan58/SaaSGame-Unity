@@ -109,7 +109,7 @@ namespace SaaSGame.UI
             var card = MenuStyle071.Surface(page, 400, 105, 515, 434, PanelBg);
             Line(sc, card, "GrowthDetailTier", string.Format(DisplayText.L("SEVİYE %d").Replace("%d", "{0}"), detail.GetInt("tier", 1)), 18, 9, 480, 26, 14, Sea);
             Line(sc, card, "GrowthDetailTitle", detail.GetString("title", ""), 18, 38, 479, 40, 25, MenuStyle071.Ink);
-            var summary = MenuStyle071.Label(card, detail.GetString("summary", ""), 16, MenuStyle071.Muted);
+            var summary = MenuStyle071.Label(card, sc.Own(detail.GetString("summary", "")), 16, MenuStyle071.Muted);
             summary.name = "GrowthDetailSummary";
             summary.textWrappingMode = TextWrappingModes.Normal;
             summary.overflowMode = TextOverflowModes.Ellipsis;
@@ -133,7 +133,7 @@ namespace SaaSGame.UI
             {
                 if (!(reqs[i] is Dictionary<string, object> req)) continue;
                 bool met = req.GetBool("met", false);
-                var line = MenuStyle071.Label(rows, (met ? "√" : "○") + "   " + req.GetString("text", ""), 16, met ? Sea : MenuStyle071.Ink);
+                var line = MenuStyle071.Label(rows, (met ? "√" : "○") + "   " + sc.Own(req.GetString("text", "")), 16, met ? Sea : MenuStyle071.Ink);
                 line.name = $"GrowthRequirement{i}";
                 line.textWrappingMode = TextWrappingModes.Normal;
                 var csf = line.gameObject.AddComponent<ContentSizeFitter>();

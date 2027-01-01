@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SaaSGame.Adapters;
 using SaaSGame.Core;
 using SaaSGame.Core.Office;
@@ -301,6 +302,94 @@ public static class CaptureUnityScreens
         }
     }
 
+    /// <summary>Setup screen and every moment of the garage launch, in a small one-desk office.</summary>
+    public static void Launch()
+    {
+        Directory.CreateDirectory(OutDir);
+        var prevLocale = DisplayText.Locale;
+        _measured = 0;
+        var tight = new SortedSet<string>(StringComparer.Ordinal);
+        try
+        {
+            DisplayText.Change(Switch("-shotLang", "tr"));
+            EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
+            var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
+            menu.OnReady();
+            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", false);
+            var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
+            void Shot(string name)
+            {
+                if (menu.Garage.Active(menu))
+                {
+                    for (var i = 0; i < 60; i++) menu.Orbit.Tick(menu.IsoCamera, 0.1f, menu.Data());
+                    menu.FounderAnimator.enabled = false; // otherwise the render poses the body again and hides the gesture
+                    menu.FounderAnimator.Update(0.01f);
+                    // Editor shots all fall in one frame, so the body has to be told to follow its bones again.
+                    foreach (var skin in menu.FounderMesh.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.forceMatrixRecalculationPerRender = true;
+                    if (menu.FounderMesh.TryGetComponent<FounderGesture>(out var gesture)) gesture.Advance(0.9f);
+                }
+                Capture(menu, canvas, menu.IsoCamera, name + ".png");
+                CollectTight(menu.Paper, name, tight);
+            }
+
+            var sim = menu.Sim;
+            sim.Offer(0);
+            OfficeClock.Start(sim.State, "client");
+            OfficeClock.Advance(sim.State, 300, true);
+            menu.Refresh();
+            Shot("70_choose");
+            menu.ProductSetup.Open(menu);
+            Shot("71_setup_empty");
+            ProductIdentity.Set(sim.State, "Şehrin Kuaförleri", 0, 3, "salon", "growing");
+            menu.ProductSetup.Close(menu);
+            menu.ProductSetup.Open(menu);
+            Shot("72_setup_long");
+            menu.ProductSetup.Save(menu);
+            menu.OfficeHudRef.JobPopupOpen = true;
+            menu.Refresh();
+            Shot("73_building");
+            menu.OfficeHudRef.JobPopupOpen = false;
+            OfficeClock.Advance(sim.State, 360, true);
+            menu.StopDesk();
+            menu.Refresh();
+            Shot("74_ready_office");
+            menu.Garage.Open(menu);
+            Shot("75_ready");
+            menu.Garage.Publish(menu);
+            menu.Garage.Preview(menu, GarageLaunch.Step.Count, 1.2f);
+            Shot("76_count");
+            menu.Garage.Preview(menu, GarageLaunch.Step.Wave, 3.6f);
+            FounderGesture.Play(menu.FounderMesh, CrewAct.Cheer, 3f);
+            Shot("77_wave");
+            menu.Garage.Preview(menu, GarageLaunch.Step.Decide, 5f);
+            FounderGesture.Play(menu.FounderMesh, CrewAct.Think, 9f);
+            Shot("78_decide");
+            menu.Garage.Decide(menu, true);
+            Shot("79_after");
+            menu.Garage.Preview(menu, GarageLaunch.Step.Result, 0f, true);
+            Shot("80_result");
+            menu.Garage.Close(menu);
+            Shot("81_office");
+            menu.ProductSetup.Open(menu);
+            Shot("82_edit");
+            menu.ProductSetup.Close(menu);
+            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            ProductIdentity.Set(menu.Sim.State, "Şehrin Kuaförleri", 0, 3, "salon", "growing");
+            foreach (var route in new[] { "jobs", "subscribers", "managed", "marketing", "studio", "datacenter", "milestones" })
+            {
+                menu.ManagementMenu.OpenRoute(menu, route);
+                Shot("83_" + route);
+            }
+            Debug.Log($"[CAPTURE_OK] tight texts: {tight.Count} of {_measured}\n" + string.Join("\n", tight));
+            foreach (var t in tight) Debug.Log("[CAPTURE_TIGHT] " + t);
+        }
+        finally
+        {
+            DisplayText.Change(string.IsNullOrEmpty(prevLocale) ? "tr" : prevLocale);
+            EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
+        }
+    }
+
     private static int _measured;
 
     private static void CollectTight(Transform root, string page, ISet<string> found)
@@ -406,6 +495,7 @@ public static class CaptureUnityScreens
         }
         Racks(menu);
         Team(menu);
+        LaunchDayShots(menu);
         EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
     }
 
@@ -449,6 +539,65 @@ public static class CaptureUnityScreens
     }
 
     /// <summary>The same office with a hired team, a few hours into the day, one worry each.</summary>
+    private static void LaunchDayShots(Menu080 menu)
+    {
+        DisplayText.Change(Switch("-shotLang", "tr"));
+        _measured = 0;
+        var tight = new SortedSet<string>(StringComparer.Ordinal);
+        var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
+        var sim = menu.Sim;
+        void Run(float seconds) { for (var t = 0f; t < seconds; t += 0.05f) menu.OnTick(0.05f); }
+        void Shot(string name)
+        {
+            for (var i = 0; i < 60; i++) menu.Orbit.Tick(menu.IsoCamera, 0.1f, menu.Data());
+            menu.StudioSet.Signals(menu.Data(), Vector3.zero);
+            menu.FounderAnimator.enabled = false;
+            menu.FounderAnimator.Update(0.01f);
+            foreach (var skin in menu.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.forceMatrixRecalculationPerRender = true;
+            if (menu.FounderMesh.TryGetComponent<FounderGesture>(out var gesture)) gesture.Advance(1f);
+            Capture(menu, canvas, menu.IsoCamera, name + ".png");
+            CollectTight(menu.Paper, name, tight);
+        }
+        void Until(BigLaunch.Step step) { for (var i = 0; i < 900 && menu.Launch.Now != step; i++) menu.OnTick(0.05f); }
+
+        sim.Phase = 8; sim.Product = true; sim.Cash = 20000; sim.Trust = 82; sim.Load = 2; sim.Capacity = 2;
+        ProductIdentity.Set(sim.State, "Şehrin Kuaförleri", 0, 3, "salon", "growing");
+        SaasSubscribers.OpenDay(sim.State);
+        ProductPortfolio.InheritBooking(sim.State);
+        foreach (var id in sim.Studio.GetDict("items").Where(kv => kv.Value is Dictionary<string, object> row && row.GetString("kind", "") == "rack").Select(kv => kv.Key).ToList())
+            foreach (var part in new[] { "server_1u", "server_2u", "switch_1u" }) ModularRacks.InstallModule(sim.State, id, part);
+        menu.SyncStudio();
+        menu.Nav("play");
+        for (var round = 0; round < 2; round++)
+        {
+            sim.Queue = round == 0 ? 0 : 9;
+            var before = sim.State.GetInt("feature", 0);
+            sim.State["feature"] = round == 0 ? 3 : 6;
+            ProductPortfolio.ObserveBooking(sim.State, before, true);
+            menu.OnTick(0.05f);
+            Debug.Log($"[LAUNCHDAY] round {round} step {menu.Launch.Now} staged {menu.Crew.Staged.Count} people {menu.Crew.Records.Count} "
+                + string.Join(" ", LaunchDay.Moments.Select(m => m + "=" + LaunchDay.Ready(sim.State, m))));
+            var tag = (round == 0 ? "84_" : "85_");
+            Run(4f); Shot(tag + "1_ready");
+            menu.Launch.Publish(menu);
+            Run(1.3f); Shot(tag + "2_count");
+            Until(BigLaunch.Step.Wave); Run(1.5f); Shot(tag + "3_wave");
+            var k = 0;
+            foreach (var option in round == 0 ? new[] { "hold", "fix", "team" } : new[] { "hold", "announce", "founder" })
+            {
+                Until(BigLaunch.Step.Decide); Run(1f); Shot($"{tag}{4 + k * 2}_ask");
+                menu.Launch.Decide(menu, option);
+                Run(1.5f); Shot($"{tag}{5 + k++ * 2}_then");
+            }
+            Until(BigLaunch.Step.Result); Run(0.5f); Shot(tag + "99_result");
+            menu.Launch.Close(menu);
+            menu.OnTick(0.05f);
+            Shot(tag + "99_zoffice");
+        }
+        Debug.Log($"[CAPTURE_OK] launch day tight texts: {tight.Count} of {_measured}");
+        foreach (var t in tight) Debug.Log("[CAPTURE_TIGHT] " + t);
+    }
+
     private static void Team(Menu080 menu)
     {
         var sim = menu.Sim;
