@@ -100,7 +100,7 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 3. Lansman: büyük lansmanı oyna, sonra `TASARIM_LANSMAN.md` 5. adım (afiş, ses, ince ayar).
 4. Büyüme: departmanlar, dinlenme alanı.
 5. Çevre (yol, ağaç, binalar) en sona yakın.
-6. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
+6. Cilalı Windows sürümü en son (simge, açılış ekranı). Deneme sürümü hazır, aşağıya bak.
 
 ## Görüntü sistemi (dal: art/modern-office)
 - URP 17.6 ve Linear renk kullanılıyor. Ayarlar: `Assets/Settings`; yeniden kurmak için `SaaSGame > Graphics > Apply Graphics Settings`.
@@ -109,3 +109,10 @@ Son iş: kendi ürünün, garaj lansmanı ve büyük lansman günü. Ondan önce
 - Oyunu açmak: `SaaSGame > Oyunu Başlat`. Örnek ofis görüntüsü: `SaaSGame > QA > Capture Showcase`.
 - Build alınırken shader'lar kodla bulunduğu için (`Shader.Find`) "Always Included Shaders" listesine URP Lit, Particles/Lit ve glTF shader'ları eklenmeli.
 - `headset` ve `lamp` satıştan kalktı ama kuralları çekirdekte duruyor: kayıtlar eski satın almaları yeniden oynatarak doğrulanıyor (`Core/Sim/RetiredEquipment.cs`).
+
+## Windows deneme sürümü
+- Unity'de `SaaSGame > Windows Sürümünü Hazırla` ya da `BuildGame.Windows` (`-buildOut <klasör>`). Çıktı `Build/SaaSGame/SaaSGame.exe`; `Build/` Git'e girmez. Masaüstünde "SaaSGame (deneme)" kısayolu var. Kod değişince sürüm yeniden hazırlanmalı.
+- `Assets/Data` JSON'ları sürümün `SaaSGame_Data/Data` klasörüne kopyalanır; oyun yolu `JsonHelper.DataFolder` ile bulur.
+- Çalışırken üretilen malzemelerin (saydam cam, kabartma, ışıma) gölgelendirici türleri hazırlık sırasında geçici `Resources/ShaderKeep` ile korunur. Yeni anahtar kelime kullanan malzeme eklenirse `BuildGame.KeepShaders` listesine de eklenmeli; yoksa yalnızca sürümde bozuk görünür.
+- Sınama: `SaaSGame.exe -batchmode -selfCheck <klasör>` ekranları gezer, kaydedip yükler, görüntü bırakır; çıkış kodu hata sayısıdır (`UI/SelfCheck.cs`).
+- Sürümün kayıtları `LocalLow/SaaSGame/SaaSGame`, Unity'dekiler `LocalLow/DefaultCompany/UnityProject` klasöründedir; birbirlerini görmezler.

@@ -1197,7 +1197,7 @@ namespace SaaSGame.UI
 
         private static void NeedDesk(Menu080 sc, Transform p)
         {
-            sc.Put(sc.Tx("Kurucu için boş bir istasyon gerekiyor.", "The founder needs a free workstation."), 28, 476, 540, 46, 18, MenuStyle071.Gold, p);
+            sc.Put(sc.Tx("Kurucu için boş bir istasyon gerekiyor.", "The founder needs a free workstation."), 300, 476, 300, 46, 16, MenuStyle071.Gold, p);
             sc.Btn("VisitShop", sc.Tx("Mağazaya git", "Open shop"), () => sc.Section(2), 605, 476, 305, 46, true, p);
         }
 

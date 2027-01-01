@@ -53,8 +53,16 @@ namespace SaaSGame.Core
     /// <summary>JSON utility for parsing and serializing dictionaries/lists.</summary>
     public static class JsonHelper
     {
+        /// <summary>Folder holding "Data" in the finished game; the editor and the tests find it on their own.</summary>
+        public static string DataFolder = "";
+
         public static string ResolveDataPath(string relativePath)
         {
+            if (DataFolder != "")
+            {
+                var shipped = Path.Combine(DataFolder, relativePath);
+                if (File.Exists(shipped)) return shipped;
+            }
             if (File.Exists(relativePath)) return relativePath;
             var unityAssets = Path.Combine("Assets", relativePath);
             if (File.Exists(unityAssets)) return unityAssets;

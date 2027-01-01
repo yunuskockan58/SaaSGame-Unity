@@ -24,6 +24,7 @@ public static class CaptureUnityScreens
         return at >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
     }
 
+    private static float _aspect = 16f / 9f;
     private static int UiWidth => int.Parse(Switch("-shotWidth", "1600"));
     private static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", Switch("-shotDir", "Screens")));
 
@@ -315,8 +316,16 @@ public static class CaptureUnityScreens
             EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
             var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
             menu.OnReady();
-            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, false);
             var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
+            foreach (var (name, aspect) in new[] { ("69_founder", 16f / 9f), ("69_founder_wide", 1474f / 686f) })
+            {
+                _aspect = aspect;
+                menu.Nav("create");
+                Capture(menu, canvas, menu.CreationCam, name + ".png");
+                CollectTight(menu.Paper, name, tight);
+            }
+            _aspect = 16f / 9f;
+            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, false);
             void Shot(string name)
             {
                 if (menu.Garage.Active(menu))
@@ -861,7 +870,7 @@ public static class CaptureUnityScreens
     private static void Capture(Menu080 menu, Canvas canvas, Camera cam, string fileName)
     {
         if (cam == null) return;
-        int w = canvas != null ? UiWidth : 1920, h = canvas != null ? UiWidth * 9 / 16 : 1080;
+        int w = canvas != null ? UiWidth : 1920, h = canvas != null ? Mathf.RoundToInt(UiWidth / _aspect) : 1080;
         var image = Shoot(cam, w, h);
         if (canvas != null) LayInterface(menu, canvas, image, w, h);
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);

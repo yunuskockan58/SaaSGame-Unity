@@ -20,13 +20,6 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        private static readonly string[] StartCopy =
-        {
-            "Boş yeşil arsa · $5.000 başlangıç nakdi",
-            "Duvarlarını kendi çiz, alanını ($2/m²/ay) istediğin kadar büyüt.",
-            "İlk sözleşmeni seç ve şirketini kendi hızında kur.",
-        };
-
         public static readonly Color[] Colors =
         {
             Hex("#258b81"),
@@ -118,44 +111,12 @@ namespace SaaSGame.UI
 
         private static TMP_Dropdown CreateDropdown(Transform parent, string id, string[] options, float x, float y, float w, float h)
         {
-            var dd = UiHelpers.CreateDropdown(parent, id, options, MenuStyle071.GlassSoft, MenuStyle071.Border, Hex("#1F2430"), 14);
+            var dd = UiHelpers.CreateDropdown(parent, id, options, MenuStyle071.GlassSoft, MenuStyle071.Border, Hex("#1F2430"), 16);
             MenuStyle071.ApplyBoxBorder(dd.gameObject, MenuStyle071.Border, true);
             MenuStyle071.Place(dd.GetComponent<RectTransform>(), x, y, w, h);
             dd.SetValueWithoutNotify(0);
             dd.RefreshShownValue();
             return dd;
-        }
-
-        private static void DrawStart(Menu080 sc, TextMeshProUGUI info)
-        {
-            var panel = MenuStyle071.Surface(sc.Paper, 784, 34, 470, 652, Hex("#FAFBFCF7"));
-            sc.Put(DisplayText.L("Başlangıç"), 22, 14, 430, 47, 26, MenuStyle071.Ink, panel);
-
-            string title = sc.Tx("Sıfırdan Başlangıç", "Fresh Start");
-            string difficulty = sc.Tx("Boş Yeşil Arsa", "Empty Green Lot");
-
-            var cardBtn = UiHelpers.CreateButton("StartCard", panel, "", () =>
-            {
-                if (info != null) info.text = "";
-            });
-            var cardRt = cardBtn.GetComponent<RectTransform>();
-            MenuStyle071.Place(cardRt, 17, 76, 436, 210);
-            MenuStyle071.ApplyButtonColors(cardBtn, Hex("#CBE3D4"), Hex("#E8ECF3"), Hex("#CBE3D4"), MenuStyle071.GlassSoft, Hex("#2F6FD0"), Hex("#1F2430"), MenuStyle071.Muted, 14, false);
-
-            sc.ManagementMenu.BoardLine(sc, cardRt, "StartName0", title, 15, 12, 292, 31, 22, Hex("#1F2430"));
-            var price = sc.ManagementMenu.BoardLine(sc, cardRt, "StartCash0", $"${CompanyStart.Cash}", 304, 12, 115, 31, 21, Hex("#14532D"));
-            if (price != null) price.alignment = TextAlignmentOptions.Right;
-            sc.ManagementMenu.BoardLine(sc, cardRt, "StartMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
-            for (int j = 0; j < StartCopy.Length; j++)
-            {
-                sc.ManagementMenu.BoardLine(sc, cardRt, $"StartCopy0_{j}", DisplayText.L(StartCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#414A5C"));
-            }
-
-            var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#FFFFFF"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipTitle", sc.Tx("Tek Tip Alan Gideri · 4 Bölme Türü", "Uniform Area Rent · 4 Partition Types"), 16, 12, 404, 26, 16, Hex("#14532D"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine0", sc.Tx("• Kapalı her 1 m² = $2 / ay kira", "• Every enclosed 1 m² = $2 / month rent"), 16, 46, 404, 24, 14, Hex("#1F2430"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#414A5C"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#414A5C"));
         }
 
         public static void Draw(Menu080 sc)
@@ -173,6 +134,8 @@ namespace SaaSGame.UI
                 sc.Person.transform.position = new Vector3(0.3f, 0f, 1.5f);
                 sc.Person.transform.rotation = Quaternion.Euler(0f, 0.2f * Mathf.Rad2Deg, 0f);
                 Vector3 focus = sc.Person.transform.position + new Vector3(-0.08f, 0.91f, 0f);
+                // The card covers the left half, so the founder stands in the middle of the free right half.
+                focus += new Vector3(1.02f, 0f, 0f);
                 sc.CreationCam.transform.position = focus + new Vector3(0f, 0.25f, 2.3f);
                 sc.CreationCam.fieldOfView = 56f;
                 sc.CreationCam.transform.LookAt(focus);
@@ -180,22 +143,24 @@ namespace SaaSGame.UI
             }
             if (sc.FounderAnimator != null) sc.FounderAnimator.Play("Idle");
 
-            var panel = MenuStyle071.Surface(sc.Paper, 26, 34, 526, 652, Hex("#FAFBFCF7"));
-            sc.Put(sc.Tx("YENİ ŞİRKET", "NEW COMPANY"), 30, 22, 460, 29, 16, MenuStyle071.Lime, panel);
-            sc.Put(sc.Tx("Kurucunu oluştur", "Create your founder"), 30, 59, 470, 54, 34, MenuStyle071.Ink, panel);
+            var panel = MenuStyle071.Surface(sc.Paper, 64, 42, 526, 636, Hex("#FAFBFCF7"));
+            panel.name = "FounderCard";
+            UiDensity.Keep(panel);
+            sc.Put(sc.Tx("YENİ ŞİRKET", "NEW COMPANY"), 30, 20, 460, 26, 15, MenuStyle071.Lime, panel);
+            sc.Put(sc.Tx("Kurucunu oluştur", "Create your founder"), 30, 44, 470, 48, 32, MenuStyle071.Ink, panel);
 
-            var company = Field(sc, panel, sc.Tx("Şirket adı", "Company name"), "CompanyName", 124);
-            var founder = Field(sc, panel, sc.Tx("Kurucunun adı", "Founder name"), "FounderName", 213);
+            var company = Field(sc, panel, sc.Tx("Şirket adı", "Company name"), "CompanyName", 104);
+            var founder = Field(sc, panel, sc.Tx("Kurucunun adı", "Founder name"), "FounderName", 188);
 
-            sc.Put(sc.Tx("Uzmanlık", "Specialty"), 30, 308, 460, 25, 15, MenuStyle071.Muted, panel);
+            sc.Put(sc.Tx("Uzmanlık", "Specialty"), 30, 272, 460, 25, 15, MenuStyle071.Muted, panel);
             var skill = CreateDropdown(panel, "Specialty", new[]
             {
                 sc.Tx("Danışman  ·  Müşteri işleri +%15", "Consultant  ·  Client jobs +15%"),
                 sc.Tx("Yazılımcı  ·  Ürün ve özellikler +%25", "Developer  ·  Product and features +25%"),
                 sc.Tx("Sistemci  ·  Destek +%35", "Systems  ·  Support +35%"),
-            }, 30, 338, 466, 44);
+            }, 30, 300, 466, 46);
 
-            sc.Put(sc.Tx("Ceket rengi", "Jacket colour"), 30, 404, 460, 25, 15, MenuStyle071.Muted, panel);
+            sc.Put(sc.Tx("Ceket rengi", "Jacket colour"), 30, 358, 460, 25, 15, MenuStyle071.Muted, panel);
             int selectedColor = 0;
             var swatchButtons = new Button[Colors.Length];
             void UpdateSwatches()
@@ -205,6 +170,8 @@ namespace SaaSGame.UI
                     if (swatchButtons[k] == null) continue;
                     bool sel = k == selectedColor;
                     MenuStyle071.ApplyBoxBorder(swatchButtons[k].gameObject, sel ? Hex("#2F6FD0") : Hex("#D3D9E3"), false);
+                    var mark = swatchButtons[k].GetComponentInChildren<TextMeshProUGUI>();
+                    if (mark != null) mark.text = sel ? "√" : "";
                 }
             }
             for (int i = 0; i < Colors.Length; i++)
@@ -217,19 +184,25 @@ namespace SaaSGame.UI
                     UpdateSwatches();
                 });
                 sw.GetComponent<Image>().color = Colors[i];
-                MenuStyle071.Place(sw.GetComponent<RectTransform>(), 30 + i * 119, 435, 109, 46);
+                var mark = sw.GetComponentInChildren<TextMeshProUGUI>();
+                if (mark != null) { mark.color = Color.white; mark.fontSize = 22; }
+                MenuStyle071.Place(sw.GetComponent<RectTransform>(), 30 + i * 119, 386, 109, 42);
                 swatchButtons[i] = sw;
             }
             Paint(sc, 0);
             UpdateSwatches();
 
-            var info = sc.Put("", 30, 508, 477, 29, 16, MenuStyle071.Gold, panel);
-            DrawStart(sc, info);
+            var start = MenuStyle071.Surface(panel, 30, 446, 466, 68, Hex("#E6F1EA"));
+            start.name = "StartCard";
+            sc.ManagementMenu.BoardLine(sc, start, "StartCash", string.Format(sc.Tx("${0} ve boş bir arsayla başlıyorsun.", "You start with ${0} and an empty lot."), CompanyStart.Cash), 16, 8, 434, 28, 17, Hex("#14532D"));
+            sc.ManagementMenu.BoardLine(sc, start, "StartText", sc.Tx("Ofisini kendin çizer, ilk işini kendin seçersin.", "Draw your own office and pick your first job."), 16, 36, 434, 24, 15, Hex("#414A5C"));
+
+            var info = sc.Put("", 30, 522, 466, 28, 16, MenuStyle071.Gold, panel);
 
             company.onValueChanged.AddListener(_ => info.text = "");
             founder.onValueChanged.AddListener(_ => info.text = "");
 
-            sc.Btn("Back", sc.Tx("Geri", "Back"), () => sc.Nav("title"), 30, 565, 111, 53, false, panel);
+            sc.Btn("Back", sc.Tx("Geri", "Back"), () => sc.Nav("title"), 30, 558, 111, 53, false, panel);
             sc.Btn("Found", sc.Tx("Şirketi kur", "Found company"), () =>
             {
                 var profile = new Dictionary<string, object>
@@ -245,7 +218,7 @@ namespace SaaSGame.UI
                     return;
                 }
                 sc.BeginOffice(profile, true);
-            }, 155, 565, 341, 53, true, panel);
+            }, 155, 558, 341, 53, true, panel);
 
             company.Select();
             company.ActivateInputField();

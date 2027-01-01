@@ -37,6 +37,7 @@ namespace SaaSGame.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void BindSaveRoot()
         {
+            SaaSGame.Core.JsonHelper.DataFolder = Application.dataPath; // before any rule reads its file
             SaaSGame.Core.Sim.ChapterSave.SaveRoot = Application.persistentDataPath;
         }
 
