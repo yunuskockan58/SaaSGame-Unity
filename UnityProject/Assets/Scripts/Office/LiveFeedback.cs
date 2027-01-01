@@ -21,13 +21,18 @@ namespace SaaSGame.Office
 
         public static readonly Dictionary<string, string> IconColors = new Dictionary<string, string>
         {
-            ["coffee"] = "#e9b17d",
-            ["sofa"] = "#a7dcbb",
-            ["snack"] = "#91d4ec",
-            ["tired"] = "#f2d086",
-            ["stress"] = "#f2a798",
-            ["deskless"] = "#9cd9f0",
-            ["delivered"] = "#bfe8a8",
+            ["coffee"] = "#8a5a33",
+            ["sofa"] = "#2f8f5b",
+            ["snack"] = "#2b7fb8",
+            ["talk"] = "#2f6fdb",
+            ["happy"] = "#e0486a",
+            ["tired"] = "#6b5bd0",
+            ["stress"] = "#d23b3b",
+            ["hungry"] = "#d9822b",
+            ["heat"] = "#e2542c",
+            ["noise"] = "#c98a00",
+            ["deskless"] = "#5a6b80",
+            ["delivered"] = "#1f9d61",
         };
 
         [NonSerialized] public List<Dictionary<string, object>> Notices = new List<Dictionary<string, object>>();
@@ -214,24 +219,6 @@ namespace SaaSGame.Office
             return events;
         }
 
-        public static string BadgeFor(Dictionary<string, object> w, bool hasSeat, bool delivered = false)
-        {
-            if (w == null) return "";
-            var mode = w.GetString("mode", "away");
-            var goal = w.GetString("goal", "rest");
-            if (mode == "away" || goal == "exit") return "";
-            if (delivered) return "delivered";
-            if (mode == "break" && goal == "coffee") return "coffee";
-            if (mode == "break" && (goal == "sofa" || goal == "snack") && !string.IsNullOrEmpty(w.GetString("social_id", "")))
-                return goal;
-            var needs = w.GetDict("needs");
-            if (needs.GetDouble("stress", 0.0) >= 76.0) return "stress";
-            if (needs.GetDouble("energy", 100.0) <= 28.0) return "tired";
-            if (!hasSeat && mode == "idle" && (goal == "rest" || goal == "aisle" || goal == "window"))
-                return "deskless";
-            return "";
-        }
-
         private void OnDeliveryCompleted(int index) => _deliveryTtl[index] = 2.4f;
 
         private void HideBadges()
@@ -331,6 +318,41 @@ namespace SaaSGame.Office
                     d = Mathf.Min(d, DistToSeg(px, sy, 38f, 20f, 38f, 26f));
                     d = Mathf.Min(d, DistToSeg(px, sy, 25f, 26f, 25f, 20f));
                     break;
+                case "talk":
+                    foreach (var x in new[] { 21f, 32f, 43f }) d = Mathf.Min(d, Mathf.Sqrt((px - x) * (px - x) + (sy - 30f) * (sy - 30f)) - 2.4f);
+                    break;
+                case "happy":
+                    // A filled heart: two round lobes and a point.
+                    var hx = Mathf.Abs(px - 32f);
+                    d = Mathf.Min(d, Mathf.Sqrt((hx - 6.5f) * (hx - 6.5f) + (sy - 24.5f) * (sy - 24.5f)) - 7f);
+                    if (sy >= 24.5f) d = Mathf.Min(d, (hx * 1.15f + sy - 43f) * 0.7f);
+                    break;
+                case "hungry":
+                    foreach (var x in new[] { 20f, 24f, 28f }) d = Mathf.Min(d, DistToSeg(px, sy, x, 17f, x, 25f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 20f, 26f, 28f, 26f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 24f, 26f, 24f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 40f, 17f, 40f, 43f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 40f, 17f, 44f, 23f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 44f, 23f, 44f, 31f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 44f, 31f, 40f, 31f));
+                    break;
+                case "heat":
+                    d = Mathf.Min(d, Mathf.Sqrt((px - 32f) * (px - 32f) + (sy - 39f) * (sy - 39f)) - 4f);
+                    d = Mathf.Min(d, DistToSeg(px, sy, 32f, 20f, 32f, 38f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 18f, 44f, 18f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 25f, 44f, 25f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 39f, 32f, 44f, 32f));
+                    break;
+                case "noise":
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 26f, 17f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 26f, 22f, 26f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 17f, 34f, 22f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 22f, 26f, 30f, 19f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 22f, 34f, 30f, 41f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 30f, 19f, 30f, 41f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 37f, 26f, 37f, 34f));
+                    d = Mathf.Min(d, DistToSeg(px, sy, 44f, 21f, 44f, 39f));
+                    break;
                 case "delivered":
                     d = Mathf.Min(d, DistToSeg(px, sy, 17f, 32f, 27f, 42f));
                     d = Mathf.Min(d, DistToSeg(px, sy, 27f, 42f, 47f, 20f));
@@ -351,9 +373,9 @@ namespace SaaSGame.Office
         private Sprite GetBadgeSprite(string kind)
         {
             if (_spritesCache.TryGetValue(kind, out var cached) && cached != null) return cached;
-            var hex = IconColors.TryGetValue(kind, out var c) ? c : "#e3ebea";
+            var hex = IconColors.TryGetValue(kind, out var c) ? c : "#5a6b80";
             ColorUtility.TryParseHtmlString(hex, out var inkColor);
-            ColorUtility.TryParseHtmlString("#122932", out var bgColor);
+            ColorUtility.TryParseHtmlString("#ffffff", out var bgColor);
 
             const int size = 64;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
@@ -379,8 +401,8 @@ namespace SaaSGame.Office
                         else
                         {
                             var iconD = IconDistance(kind, px, sy);
-                            col = iconD <= 1.95f
-                                ? Color.Lerp(inkColor, bgColor, Mathf.Clamp01((iconD - 1.35f) / 0.6f))
+                            col = iconD <= 2.5f
+                                ? Color.Lerp(inkColor, bgColor, Mathf.Clamp01((iconD - 1.75f) / 0.75f))
                                 : bgColor;
                         }
                         if (boxSdf > 0f)
@@ -428,27 +450,27 @@ namespace SaaSGame.Office
             {
                 var actor = crew.People[i];
                 if (actor == null || !actor.activeInHierarchy) continue;
-                var hasSeat = i < crew.Seats.Count && float.IsFinite(crew.Seats[i].x);
                 var rec = crew.Records[i];
-                var state = BadgeFor(rec, hasSeat, _deliveryTtl.ContainsKey(i));
+                var state = crew.Bubble(i, _deliveryTtl.ContainsKey(i));
                 if (string.IsNullOrEmpty(state)) continue;
 
                 var mode = rec.GetString("mode", "away");
-                var anchor = actor.transform.position + Vector3.up * (mode == "work" || state == "sofa" ? 1.72f : 2.02f);
+                var anchor = actor.transform.position + Vector3.up * (mode == "work" || state == "sofa" ? 1.46f : 1.66f);
                 var vp = cam.WorldToViewportPoint(anchor);
                 if (vp.z <= 0f || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f) continue;
 
                 if (!_badges.TryGetValue(i, out var sr) || sr == null)
                 {
                     var go = new GameObject($"OfficeStatusBadge{i}");
-                    go.transform.SetParent(transform, false);
+                    // Not under the canvas: its scale would shrink the bubble with the window.
+                    go.transform.SetParent(crew.transform, false);
                     sr = go.AddComponent<SpriteRenderer>();
                     _badges[i] = sr;
                 }
                 sr.sprite = GetBadgeSprite(state);
                 sr.transform.position = anchor;
                 sr.transform.rotation = cam.transform.rotation;
-                var scale = Mathf.Clamp(cam.orthographicSize * 29f / 720f, 0.2f, 1.5f);
+                var scale = Mathf.Clamp(cam.orthographicSize * 0.085f, 0.2f, 0.75f);
                 sr.transform.localScale = Vector3.one * scale;
                 sr.gameObject.SetActive(true);
                 next[i] = new Dictionary<string, object>

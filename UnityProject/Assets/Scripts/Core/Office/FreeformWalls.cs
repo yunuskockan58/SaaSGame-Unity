@@ -109,6 +109,12 @@ namespace SaaSGame.Core.Office
             return new Dictionary<string, object> { { "orient", orient }, { "x", x }, { "y", y } };
         }
 
+        /// <summary>Key of the wall piece between two neighbouring corner points.</summary>
+        public static string EdgeFromPoints(Int2 a, Int2 b)
+        {
+            return a.Y == b.Y ? $"h:{Math.Min(a.X, b.X)},{a.Y}" : $"v:{a.X},{Math.Min(a.Y, b.Y)}";
+        }
+
         public static List<Int2> EdgeEndpoints(string key)
         {
             var p = ParseEdge(key);

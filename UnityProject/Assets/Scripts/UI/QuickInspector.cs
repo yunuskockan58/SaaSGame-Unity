@@ -24,10 +24,10 @@ namespace SaaSGame.UI
         public static readonly Vector3 Entry = new Vector3(0f, 0f, 2.64f);
         public static readonly Color Glass = MenuStyle071.Hex("#FFFFFFF2");
         public static readonly Color GlassSheet = MenuStyle071.Hex("#FAFBFCF7");
-        public static readonly Color GlassSoft = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color GlassSoft = MenuStyle071.Hex("#FFFFFF");
         public static readonly Color Hairline = MenuStyle071.Hex("#D3D9E3");
         public static readonly Color TextPri = MenuStyle071.Hex("#1F2430");
-        public static readonly Color TextSec = MenuStyle071.Hex("#5B6475");
+        public static readonly Color TextSec = MenuStyle071.Hex("#414A5C");
         public static readonly Color Emerald = MenuStyle071.Hex("#14532D");
         public static readonly Color Amber = MenuStyle071.Hex("#78350F");
         public static readonly Color Coral = MenuStyle071.Hex("#881337");
@@ -148,6 +148,7 @@ namespace SaaSGame.UI
         private static RectTransform GlassCard(Transform parent, int x, int y, int w, int h, Color fill, string name = "QuickCard")
         {
             var rt = UiHelpers.CreatePanel(name, parent, fill);
+            MenuStyle071.ApplyRounded(rt.GetComponent<Image>());
             MenuStyle071.Place(rt, x, y, w, h);
             var outline = rt.gameObject.AddComponent<Outline>();
             outline.effectColor = Hairline;
@@ -179,10 +180,12 @@ namespace SaaSGame.UI
             var hOff = k switch
             {
                 "rack" => 1.15f,
-                "ac" => 1.35f,
+                "ac" => item.GetInt("tier", 0) == 0 ? WallView.AcY + 0.15f : 0.70f,
                 "pc" => 0.92f,
                 "sofa" => 0.55f,
                 "snack" => 0.95f,
+                "kitchen" => 1.20f,
+                "toilet" => 1.90f,
                 "meeting" => 0.80f,
                 "ops_kiosk" => 1.12f,
                 _ => 0.85f,
@@ -365,7 +368,7 @@ namespace SaaSGame.UI
         public void OpenSocial(Menu080 sc, string id)
         {
             var kind = sc.Data().GetDict("items").GetDict(id).GetString("kind", "");
-            if (kind != "sofa" && kind != "snack" && kind != "meeting" && kind != "ops_kiosk") return;
+            if (!StudioNavigation.SocialKind(kind) && kind != "ops_kiosk") return;
             Clear();
             SocialId = id;
             sc.SelectedItem = id;
@@ -376,6 +379,8 @@ namespace SaaSGame.UI
         {
             "sofa" => sc.Tx("Önünü açık bırak: çalışan burada oturarak enerji toplar ve stres atar.", "Leave the front clear: staff sit here to recover energy and ease stress."),
             "snack" => sc.Tx("Önünü açık bırak: aç çalışan su ve atıştırmalık için mola verebilir.", "Leave the front clear: hungry staff can stop here for a drink and a snack."),
+            "kitchen" => sc.Tx("Önünü açık bırak: aç çalışan burada yemek yer; açlık atıştırmalıktan hızlı geçer.", "Leave the front clear: hungry staff eat here, and it eases hunger faster than a snack."),
+            "toilet" => sc.Tx("Kapısının önünü açık bırak: çalışanlar günde birkaç kez kullanır, stresleri azalır.", "Leave the door clear: staff use it a few times a day and it lowers their stress."),
             "ops_kiosk" => sc.Tx("Önünü açık bırak: destek kuyruğu 3'ü aşınca erişebilen çalışanların kuyruk stresi azalır.", "Leave the front clear: staff with access gain less queue-related stress when the support backlog exceeds 3."),
             "meeting" => sc.Tx("Erişilebilir masa, Analiz ve Tasarımı hızlandırır; birden çok masa bonusu katlamaz.", "An accessible table speeds up Analysis and Design; extra tables do not stack."),
             _ => "",
@@ -402,6 +407,8 @@ namespace SaaSGame.UI
             {
                 "sofa" => sc.Tx("Oturarak dinlenmek enerjiyi artırır.\nStres normal moladan hızlı azalır.", "Resting here restores energy.\nStress falls faster than on a normal break."),
                 "snack" => sc.Tx("Kısa mola açlığı azaltır ve motivasyonu\ndestekler. Öğle arasını beklemek gerekmez.", "Short breaks ease hunger and support\nmorale without waiting for lunch."),
+                "kitchen" => sc.Tx("Yemek molası açlığı hızlı giderir ve\nmotivasyonu destekler. Öğlen de kullanılır.", "A meal eases hunger fast and supports\nmorale. Staff also come here at lunch."),
+                "toilet" => sc.Tx("Kısa bir mola stresi azaltır.\nIşık kırmızıysa içerisi doludur.", "A short visit lowers stress.\nA red light means it is in use."),
                 "ops_kiosk" => PlacementTip(sc, k),
                 "meeting" => sc.Tx("Analiz ve Tasarım daha hızlı ilerler.\nDiğer aşamaların hızı değişmez.", "Analysis and Design progress faster.\nOther stages keep their normal pace."),
                 _ => "",
@@ -410,6 +417,8 @@ namespace SaaSGame.UI
             {
                 "sofa" => sc.Tx("1 kişilik · Dinlenirken üretim yok", "1 seat · No production while resting"),
                 "snack" => sc.Tx("1 kişilik · Mola sırasında üretim yok", "1 serving point · No production on break"),
+                "kitchen" => sc.Tx("1 kişilik · Yemek sırasında üretim yok", "1 place · No production during a meal"),
+                "toilet" => sc.Tx("1 kişilik · İçerideyken üretim yok", "1 person · No production while inside"),
                 "ops_kiosk" => sc.Tx("Etki istasyon erişimine bağlıdır · Birikmez", "Requires station access · Does not stack"),
                 "meeting" => MeetingLine(sc, false),
                 _ => "",
@@ -466,7 +475,7 @@ namespace SaaSGame.UI
                 {
                     var w = sc.Crew.Records[i];
                     var mode = w.GetString("mode", "");
-                    if (w.GetString("social_id", "") != SocialId || w.GetString("goal", "") != kind || (mode != "walking" && mode != "break"))
+                    if (w.GetString("social_id", "") != SocialId || w.GetString("goal", "") != StudioNavigation.SocialGoal(kind) || (mode != "walking" && mode != "break"))
                         continue;
                     var who = i < sc.Crew.Members.Count ? sc.Crew.Members[i].GetString("name", "") : "";
                     use = (mode == "walking" ? sc.Tx("Yolda: ", "On the way: ") : sc.Tx("Kullanıyor: ", "In use: ")) + who;
@@ -636,7 +645,7 @@ namespace SaaSGame.UI
                 MenuStyle071.Hex("#E1E5EC99"),
                 hot ? HeadLip : Hairline,
                 hot ? OnPrimary : TextPri,
-                MenuStyle071.Hex("#64748B"),
+                MenuStyle071.Hex("#566177"),
                 13,
                 true);
             var lbl = b.GetComponentInChildren<TextMeshProUGUI>();

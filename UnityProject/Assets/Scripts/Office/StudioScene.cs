@@ -56,8 +56,14 @@ namespace SaaSGame.Office
         [NonSerialized] public StudioHardware Hardware = new StudioHardware();
         [NonSerialized] public Dictionary<string, object> Previous = new Dictionary<string, object>();
         [NonSerialized] public string StructureKey = "";
+        [NonSerialized] public readonly WallView Walls = new WallView();
+        [NonSerialized] private Transform _wallRoot;
+        [NonSerialized] private readonly Dictionary<string, (WallView.Piece wall, Vector3 lowered)> _hangers = new Dictionary<string, (WallView.Piece, Vector3)>();
+        [NonSerialized] private Dictionary<string, object> _drawn = new Dictionary<string, object>();
+        [NonSerialized] private bool _openLot;
+        [NonSerialized] private readonly HashSet<CoreV2Int> _roomCells = new HashSet<CoreV2Int>();
         [NonSerialized] public string FixtureSignature = "";
-        [NonSerialized] public string ModularRackSig = "";
+        [NonSerialized] private readonly Dictionary<string, string> _rackUnitSigs = new Dictionary<string, string>();
         [NonSerialized] public string GridScope = "";
         [NonSerialized] public string FloorTilesSig = "";
         [NonSerialized] public string GhostKey = "";
@@ -81,7 +87,6 @@ namespace SaaSGame.Office
         [NonSerialized] private readonly Dictionary<Renderer, string> _shellStyleRoles = new Dictionary<Renderer, string>();
         [NonSerialized] private readonly Dictionary<Renderer, string> _shellEdgeByRenderer = new Dictionary<Renderer, string>();
         [NonSerialized] private readonly Dictionary<Renderer, string> _shellRoomByRenderer = new Dictionary<Renderer, string>();
-        [NonSerialized] private readonly Dictionary<Renderer, string> _fixtureBackingFor = new Dictionary<Renderer, string>();
         [NonSerialized] private readonly Dictionary<Mesh, Vector3[]> _pickFacesCache = new Dictionary<Mesh, Vector3[]>();
 
         [NonSerialized] private float _nextHardwareSampleTime;
@@ -121,6 +126,7 @@ namespace SaaSGame.Office
             public int HCount;
             public int VCount;
             public readonly HashSet<string> Types = new HashSet<string>();
+            public readonly List<WallView.Piece> Walls = new List<WallView.Piece>();
             public WallPillarSpec Best;
         }
 
@@ -211,7 +217,7 @@ namespace SaaSGame.Office
                 _excludePickRenderers.Add(r);
         }
 
-        private void MarkShellMetadata(GameObject go, string styleRole = "", string edgeKey = "", string roomId = "", string fixtureBacking = "", bool isFloor = false)
+        private void MarkShellMetadata(GameObject go, string styleRole = "", string edgeKey = "", string roomId = "", bool isFloor = false)
         {
             if (go == null) return;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
@@ -219,7 +225,6 @@ namespace SaaSGame.Office
                 if (!string.IsNullOrEmpty(styleRole)) _shellStyleRoles[r] = styleRole;
                 if (!string.IsNullOrEmpty(edgeKey)) _shellEdgeByRenderer[r] = edgeKey;
                 if (!string.IsNullOrEmpty(roomId)) _shellRoomByRenderer[r] = roomId;
-                if (!string.IsNullOrEmpty(fixtureBacking)) _fixtureBackingFor[r] = fixtureBacking;
                 if (isFloor) _shellFloorRenderers.Add(r);
             }
         }
@@ -229,7 +234,6 @@ namespace SaaSGame.Office
             _shellStyleRoles.Clear();
             _shellEdgeByRenderer.Clear();
             _shellRoomByRenderer.Clear();
-            _fixtureBackingFor.Clear();
             _shellFloorRenderers.Clear();
         }
 
@@ -292,7 +296,7 @@ namespace SaaSGame.Office
             if (node == null) return;
             if (!string.IsNullOrEmpty(_currentOwnedDrawId))
             {
-                node.transform.localPosition = new Vector3(0f, 0.89f, 0.16f);
+                node.transform.localPosition = new Vector3(0f, 0.847f, 0.267f);
                 InstallPanel(_currentOwnedDrawId, node);
             }
             else
@@ -535,16 +539,169 @@ namespace SaaSGame.Office
             };
         }
 
+        private Transform WallRoot => _wallRoot != null ? _wallRoot : Shell.transform;
+
+        private GameObject WallNode(string name, Action draw)
+        {
+            var node = NodeHelpers.CreateNode3D(name, Shell.transform);
+            _wallRoot = node.transform;
+            draw();
+            _wallRoot = null;
+            return node;
+        }
+
+        /// <summary>A wall in both heights. Glass stays standing between two indoor spaces: one can see through it.</summary>
+        private WallView.Piece StandingWall(Vector3 a, Vector3 b, WallPillarSpec ps, bool glass, string edgeKey, string roomId, Action tall, bool window = false)
+        {
+            var alongX = Mathf.Abs(a.x - b.x) >= Mathf.Abs(a.z - b.z);
+            var (negative, positive, negativeFloor, positiveFloor) = WallSides(a, b, alongX);
+            if (glass && negativeFloor && positiveFloor) negative = positive = false;
+            var tallNode = WallNode("WallStanding", tall);
+            var lowNode = WallNode("WallLowered", () =>
+            {
+                var len = alongX ? Mathf.Abs(a.x - b.x) : Mathf.Abs(a.z - b.z);
+                var at = (a + b) * 0.5f;
+                const float h = WallView.LowHeight;
+                var body = Box(at + Vector3.up * (h * 0.5f), WallBoxSize(alongX, len, h, ps.T), ps.Body, WallRoot);
+                body.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(ps.Body, 0f, Mathf.Clamp01(1f - ps.Rough));
+                MarkShellMetadata(body, ps.Role, edgeKey, roomId);
+                var capC = window ? Hex("#9CC7DC") : ps.Cap;
+                var cap = Box(at + Vector3.up * h, WallBoxSize(alongX, len, 0.03f, ps.CapT), capC, WallRoot);
+                cap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(capC, 0f, Mathf.Clamp01(1f - ps.CapRough));
+                MarkShellMetadata(cap, window ? "" : ps.CapRole, edgeKey, roomId);
+            });
+            return Walls.Add(tallNode, lowNode, alongX, negative, positive);
+        }
+
+        /// <summary>A door in both heights: lowered, only its threshold and two short posts stay.</summary>
+        private WallView.Piece StandingDoor(Vector3 at, bool alongX, float width, string edgeKey, string roomId, Action tall)
+        {
+            var half = (alongX ? Vector3.right : Vector3.forward) * (width * 0.5f);
+            var (negative, positive, _, _) = WallSides(at - half, at + half, alongX);
+            var tallNode = WallNode("DoorStanding", tall);
+            var lowNode = WallNode("DoorLowered", () =>
+            {
+                var dark = Hex("#34383F");
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var post = Box(at + half * side * 1.12f + Vector3.up * 0.11f, new Vector3(0.07f, 0.22f, 0.07f), dark, WallRoot);
+                    MarkShellMetadata(post, "", edgeKey, roomId);
+                }
+                var sill = Box(at + Vector3.up * 0.014f, WallBoxSize(alongX, width, 0.022f, 0.14f), Hex("#C6CBD1"), WallRoot);
+                sill.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                MarkShellMetadata(sill, "", edgeKey, roomId);
+            });
+            return Walls.Add(tallNode, lowNode, alongX, negative, positive);
+        }
+
+        private void StandingPost(Vector3 at, WallPillarSpec ps, string roomId, List<WallView.Piece> walls)
+        {
+            Walls.AddPost(
+                WallNode("PostStanding", () => DrawWallPillar(at, WallView.Height, ps, roomId)),
+                WallNode("PostLowered", () => DrawWallPillar(at, WallView.LowHeight, ps, roomId)),
+                walls);
+        }
+
+        /// <summary>What lies on the two sides of a wall: a closed room, and floor at all (not the outdoors).</summary>
+        private (bool roomNegative, bool roomPositive, bool floorNegative, bool floorPositive) WallSides(Vector3 a, Vector3 b, bool alongX)
+        {
+            var cs = CellSize();
+            var origin = GroundUnity(0f, 0f);
+            var line = Mathf.RoundToInt(((alongX ? a.z : a.x) - (alongX ? origin.z : origin.x)) / cs);
+            var lo = ((alongX ? Mathf.Min(a.x, b.x) : Mathf.Min(a.z, b.z)) - (alongX ? origin.x : origin.z)) / cs;
+            var hi = ((alongX ? Mathf.Max(a.x, b.x) : Mathf.Max(a.z, b.z)) - (alongX ? origin.x : origin.z)) / cs;
+            bool roomNegative = false, roomPositive = false, floorNegative = false, floorPositive = false;
+            for (var i = Mathf.FloorToInt(lo + 0.01f); i < hi - 0.01f; i++)
+            {
+                var negative = alongX ? new CoreV2Int(i, line - 1) : new CoreV2Int(line - 1, i);
+                var positive = alongX ? new CoreV2Int(i, line) : new CoreV2Int(line, i);
+                roomNegative |= _roomCells.Contains(negative);
+                roomPositive |= _roomCells.Contains(positive);
+                floorNegative |= _roomCells.Contains(negative) || (!_openLot && StudioLayout.WorkFloor(_drawn, negative));
+                floorPositive |= _roomCells.Contains(positive) || (!_openLot && StudioLayout.WorkFloor(_drawn, positive));
+            }
+            return (roomNegative, roomPositive, floorNegative, floorPositive);
+        }
+
+        /// <summary>A hanging AC or lamp comes down onto the curb while the wall that carries it is lowered, so it stays visible and clickable.</summary>
+        private void AddHanger(Dictionary<string, object> d, string id, Dictionary<string, object> e)
+        {
+            var side = EquipmentRules.WallSide(d, e);
+            if (side == Int2.Zero) return;
+            var cell = new Int2(StudioLayout.Footprint(e).Position.X, StudioLayout.Footprint(e).Position.Y);
+            var alongX = side.Y != 0;
+            var toWall = new Vector3(side.X, 0f, side.Y);
+            var half = (alongX ? Vector3.right : Vector3.forward) * (CellSize() * 0.5f);
+            var edge = Center(e) + toWall * (CellSize() * 0.5f);
+            var (negative, positive, negativeFloor, positiveFloor) = WallSides(edge - half, edge + half, alongX);
+            var wall = d.GetDict("walls").GetDict(FreeformWalls.EdgeBetween(cell, cell + side));
+            if (wall.Count > 0 && FreeformWalls.WallTypeFor(wall) == "office_glass" && negativeFloor && positiveFloor) negative = positive = false;
+            if (!_openLot && !StudioLayout.WorkFloor(d, cell + side))
+            {
+                negative = side.X > 0 || side.Y > 0;
+                positive = !negative;
+            }
+            var ac = StudioLayout.WallAc(e);
+            var down = WallView.LowHeight + 0.015f - (ac ? WallView.AcY : e.GetString("kind", "") == "painting" ? WallView.PaintingY : WallView.LampY - 0.12f);
+            _hangers[id] = (Walls.Add(null, null, alongX, negative, positive), toWall * (ac ? 0.142f : 0.03f) + Vector3.up * down);
+        }
+
+        private void PlaceHangers()
+        {
+            foreach (var kv in _hangers)
+                if (Objects.TryGetValue(kv.Key, out var item) && item != null)
+                    item.transform.localPosition = kv.Value.wall.Lowered ? kv.Value.lowered : Vector3.zero;
+        }
+
+        /// <summary>The garage shell stands a little outside the floor grid: how far its wall is from the edge of the last cell.</summary>
+        private static float OuterWallGap(Dictionary<string, object> d, Int2 cell, Int2 side)
+        {
+            if (d.GetBool("empty_lot", false) || StudioLayout.WorkFloor(d, cell + side)) return 0f;
+            if (side.X < 0 && cell.Y < 0) return 0.30f;
+            return side.Y < 0 && cell.Y < -1 ? 0.61f : 0f;
+        }
+
+        private void CollectRoomCells(Dictionary<string, object> d)
+        {
+            _drawn = d;
+            _openLot = d.GetBool("empty_lot", false);
+            _roomCells.Clear();
+            _roomCells.UnionWith(RoomCells(d));
+        }
+
+        /// <summary>Every floor cell that lies inside a closed room.</summary>
+        public static HashSet<CoreV2Int> RoomCells(Dictionary<string, object> d)
+        {
+            var cells = new HashSet<CoreV2Int>();
+            foreach (var rm in StudioLayout.AllRooms(d))
+            {
+                var r = StudioLayout.Rect(rm.GetList("rect"));
+                for (var x = r.Position.X; x < r.End.X; x++)
+                    for (var y = r.Position.Y; y < r.End.Y; y++)
+                        cells.Add(new CoreV2Int(x, y));
+            }
+            foreach (var rm in FreeformWalls.DetectRooms(d, typeof(StudioLayout)))
+                foreach (var c in ExtractRoomCells(rm)) cells.Add(c);
+            return cells;
+        }
+
+        /// <summary>Turns the cutaway towards the camera.</summary>
+        public void SetWallView(bool pov, Vector3 toCamera)
+        {
+            Walls.Look(pov, toCamera);
+            PlaceHangers();
+        }
+
         private void DrawWallPillar(Vector3 pt, float wallH, WallPillarSpec ps, string roomId = "")
         {
             var t = ps.T + 0.002f;
             var capT = ps.CapT + 0.002f;
-            var body = Box(pt + Vector3.up * (wallH * 0.5f), new Vector3(t, wallH, t), ps.Body, Shell.transform);
+            var body = Box(pt + Vector3.up * (wallH * 0.5f), new Vector3(t, wallH, t), ps.Body, WallRoot);
             body.name = "WallPillar";
             body.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(ps.Body, 0f, Mathf.Clamp01(1f - ps.Rough));
             MarkShellMetadata(body, ps.Role, "", roomId);
 
-            var cap = Box(pt + Vector3.up * (wallH - 0.014f), new Vector3(capT, 0.056f, capT), ps.Cap, Shell.transform);
+            var cap = Box(pt + Vector3.up * (wallH - 0.014f), new Vector3(capT, 0.056f, capT), ps.Cap, WallRoot);
             cap.name = "WallPillarCap";
             cap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(ps.Cap, 0f, Mathf.Clamp01(1f - ps.CapRough));
             MarkShellMetadata(cap, ps.CapRole, "", roomId);
@@ -564,7 +721,10 @@ namespace SaaSGame.Office
             MarkExcludePick(bb);
         }
 
-        private void DrawWindowWallSeg(Vector3 a, Vector3 b, float wallH, Color c, string kind = "server", string wallType = "", string edgeKey = "", string roomId = "")
+        private static float WindowWidth(float segLen) => Mathf.Max(0.16f, segLen - 0.10f);
+
+        private void DrawWindowWallSeg(Vector3 a, Vector3 b, float wallH, Color c, string kind = "server", string wallType = "", string edgeKey = "", string roomId = "",
+            bool joinA = false, bool joinB = false)
         {
             var dx = Mathf.Abs(a.x - b.x);
             var dz = Mathf.Abs(a.z - b.z);
@@ -602,16 +762,25 @@ namespace SaaSGame.Office
                 bodyRough = 0.86f; capRough = 0.62f; bodyRole = "office_room_wall"; capRole = "office_room_cap";
             }
 
-            var winNode = NodeHelpers.CreateNode3D("WindowWallSeg", Shell.transform);
+            var winNode = NodeHelpers.CreateNode3D("WindowWallSeg", WallRoot);
             winNode.transform.localPosition = center;
             winNode.transform.localRotation = Quaternion.AngleAxis(horiz ? 0f : 90f, Vector3.up);
 
-            var winBot = wallH * 0.36f;
-            var winTop = wallH * 0.80f;
+            // Neighbouring windows share one opening: the glass runs on past the joint, with only a thin bar there.
+            var wide = joinA || joinB;
+            var aIsLeft = Vector3.Dot(winNode.transform.localRotation * Vector3.right, a - center) < 0f;
+            var joinLeft = aIsLeft ? joinA : joinB;
+            var joinRight = aIsLeft ? joinB : joinA;
+            var winBot = wide ? WallView.WideWindowBottom : WallView.WindowBottom;
+            var winTop = wide ? WallView.WideWindowTop : WallView.WindowTop;
             var winH = winTop - winBot;
             var winMidY = (winBot + winTop) * 0.5f;
-            var winW = Mathf.Min(segLen * 0.68f, Mathf.Max(0.16f, segLen - 0.14f));
+            var winW = WindowWidth(segLen);
             var pierW = (segLen - winW) * 0.5f;
+            var left = joinLeft ? -segLen * 0.5f : -winW * 0.5f;
+            var right = joinRight ? segLen * 0.5f : winW * 0.5f;
+            var winMidX = (left + right) * 0.5f;
+            winW = right - left;
 
             var bodyMat = GetOpaqueMaterial(bodyC, 0f, Mathf.Clamp01(1f - bodyRough));
             var capMat = GetOpaqueMaterial(capC, 0f, Mathf.Clamp01(1f - capRough));
@@ -637,7 +806,8 @@ namespace SaaSGame.Office
             {
                 foreach (var sx in new[] { -1f, 1f })
                 {
-                    var pier = Box(new Vector3(sx * (winW * 0.5f + pierW * 0.5f), winMidY, 0f), new Vector3(pierW, winH, t), bodyC, winNode.transform);
+                    if (sx < 0f ? joinLeft : joinRight) continue;
+                    var pier = Box(new Vector3(sx * (segLen * 0.5f - pierW * 0.5f), winMidY, 0f), new Vector3(pierW, winH, t), bodyC, winNode.transform);
                     pier.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
                     MarkShellMetadata(pier, bodyRole, edgeKey, roomId);
                 }
@@ -647,16 +817,19 @@ namespace SaaSGame.Office
             var frameD = t + 0.012f;
             const float ft = 0.026f;
             var frameC = Hex("#34383F");
-            var fBot = Box(new Vector3(0f, winBot + ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
-            var fTop = Box(new Vector3(0f, winTop - ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
+            var fBot = Box(new Vector3(winMidX, winBot + ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
+            var fTop = Box(new Vector3(winMidX, winTop - ft * 0.5f, 0f), new Vector3(winW, ft, frameD), frameC, winNode.transform);
             var innerH = Mathf.Max(0.04f, winH - ft * 2f);
-            var fLeft = Box(new Vector3(-winW * 0.5f + ft * 0.5f, winMidY, 0f), new Vector3(ft, innerH, frameD), frameC, winNode.transform);
-            var fRight = Box(new Vector3(winW * 0.5f - ft * 0.5f, winMidY, 0f), new Vector3(ft, innerH, frameD), frameC, winNode.transform);
+            // At a joint each half draws half of the bar between the panes.
+            var leftBar = joinLeft ? ft * 0.4f : ft;
+            var rightBar = joinRight ? ft * 0.4f : ft;
+            var fLeft = Box(new Vector3(left + leftBar * 0.5f, winMidY, 0f), new Vector3(leftBar, innerH, frameD), frameC, winNode.transform);
+            var fRight = Box(new Vector3(right - rightBar * 0.5f, winMidY, 0f), new Vector3(rightBar, innerH, frameD), frameC, winNode.transform);
             foreach (var fp in new[] { fBot, fTop, fLeft, fRight }) MarkShellMetadata(fp, "", edgeKey, roomId);
 
-            var innerW = Mathf.Max(0.04f, winW - ft * 2f);
+            var innerW = Mathf.Max(0.04f, winW - leftBar - rightBar);
             var paneColor = new Color(0.80f, 0.90f, 0.95f, 0.16f);
-            var pane = Box(new Vector3(0f, winMidY, 0f), new Vector3(innerW, innerH, 0.018f), paneColor, winNode.transform);
+            var pane = Box(new Vector3(winMidX + (leftBar - rightBar) * 0.5f, winMidY, 0f), new Vector3(innerW, innerH, 0.018f), paneColor, winNode.transform);
             pane.name = "WindowGlassPane";
             var paneR = pane.GetComponent<MeshRenderer>();
             paneR.sharedMaterial = GetTransparentMaterial(paneColor, 0f, 0.92f);
@@ -664,7 +837,19 @@ namespace SaaSGame.Office
             MarkShellMetadata(pane, "", edgeKey, roomId);
         }
 
-        private void WallSeg(Vector3 a, Vector3 b, float h, Color c, string mountedItem = "", string kind = "server", string wallType = "", string edgeKey = "", string roomId = "")
+        /// <summary>True when the window on this edge runs on into the window past the given corner point: same line, same wall, no other wall meeting there.</summary>
+        private static bool WindowJoins(Dictionary<string, object> walls, Dictionary<string, object> wall, CoreV2Int at, CoreV2Int other)
+        {
+            var step = at - other;
+            var next = FreeformWalls.EdgeFromPoints(at, at + step);
+            if (!walls.TryGetValue(next, out var raw) || raw is not Dictionary<string, object> w) return false;
+            if (!w.GetBool("window", false) || w.GetBool("door", false) || FreeformWalls.WallTypeFor(w) != FreeformWalls.WallTypeFor(wall)
+                || w.GetString("kind", "") != wall.GetString("kind", "") || w.ContainsKey("type") != wall.ContainsKey("type")) return false;
+            var side = new CoreV2Int(step.Y, step.X);
+            return !walls.ContainsKey(FreeformWalls.EdgeFromPoints(at, at + side)) && !walls.ContainsKey(FreeformWalls.EdgeFromPoints(at, at - side));
+        }
+
+        private void WallSeg(Vector3 a, Vector3 b, float h, Color c, string kind = "server", string wallType = "", string edgeKey = "", string roomId = "")
         {
             if (Vector3.Distance(a, b) < 0.025f) return;
             var dx = Mathf.Abs(a.x - b.x);
@@ -676,105 +861,101 @@ namespace SaaSGame.Office
             if (wallType == "office_glass")
             {
                 var glassColor = new Color(0.78f, 0.88f, 0.93f, 0.17f);
-                var glassPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h - 0.06f, 0.036f), glassColor, Shell.transform);
+                var glassPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h - 0.06f, 0.036f), glassColor, WallRoot);
                 glassPanel.name = "office_room_glass";
                 var gr = glassPanel.GetComponent<MeshRenderer>();
                 gr.sharedMaterial = GetTransparentMaterial(glassColor, 0f, 0.88f);
                 gr.shadowCastingMode = ShadowCastingMode.Off;
-                MarkShellMetadata(glassPanel, "office_room_glass", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(glassPanel, "office_room_glass", edgeKey, roomId);
 
-                var gcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.085f), Hex("#2B2F35"), Shell.transform);
+                var gcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.085f), Hex("#2B2F35"), WallRoot);
                 gcap.name = "office_room_cap";
                 gcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#2B2F35"), 0f, 0.55f);
-                MarkShellMetadata(gcap, "office_room_cap", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(gcap, "office_room_cap", edgeKey, roomId);
                 return;
             }
 
             if (wallType == "office_half_glass")
             {
                 var lowerH = h * 0.50f;
-                var lower = Box(center + Vector3.up * (lowerH * 0.5f), WallBoxSize(horiz, segLen, lowerH, 0.085f), Hex("#EDEFF0"), Shell.transform);
+                var lower = Box(center + Vector3.up * (lowerH * 0.5f), WallBoxSize(horiz, segLen, lowerH, 0.085f), Hex("#EDEFF0"), WallRoot);
                 lower.name = "office_room_wall";
                 lower.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#EDEFF0"), 0f, 0.20f);
-                MarkShellMetadata(lower, "office_room_wall", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(lower, "office_room_wall", edgeKey, roomId);
 
                 var upperH = Mathf.Max(0.06f, h - lowerH - 0.05f);
                 var upperColor = new Color(0.80f, 0.89f, 0.93f, 0.18f);
-                var upper = Box(center + Vector3.up * (lowerH + upperH * 0.5f), WallBoxSize(horiz, segLen, upperH, 0.036f), upperColor, Shell.transform);
+                var upper = Box(center + Vector3.up * (lowerH + upperH * 0.5f), WallBoxSize(horiz, segLen, upperH, 0.036f), upperColor, WallRoot);
                 upper.name = "office_room_glass";
                 var ur = upper.GetComponent<MeshRenderer>();
                 ur.sharedMaterial = GetTransparentMaterial(upperColor, 0f, 0.86f);
                 ur.shadowCastingMode = ShadowCastingMode.Off;
-                MarkShellMetadata(upper, "office_room_glass", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(upper, "office_room_glass", edgeKey, roomId);
 
-                var hcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#34383F"), Shell.transform);
+                var hcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#34383F"), WallRoot);
                 hcap.name = "office_room_cap";
                 hcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#34383F"), 0f, 0.48f);
-                MarkShellMetadata(hcap, "office_room_cap", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(hcap, "office_room_cap", edgeKey, roomId);
 
-                if (string.IsNullOrEmpty(mountedItem))
-                    AddBaseboard(Shell.transform, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
+                AddBaseboard(WallRoot, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
                 return;
             }
 
             if (wallType == "office_std")
             {
-                var stdPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.085f), Hex("#F1F1EF"), Shell.transform);
+                var stdPanel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.085f), Hex("#F1F1EF"), WallRoot);
                 stdPanel.name = "office_room_wall";
                 stdPanel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#F1F1EF"), 0f, 0.12f);
-                MarkShellMetadata(stdPanel, "office_room_wall", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(stdPanel, "office_room_wall", edgeKey, roomId);
 
-                var scap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), Shell.transform);
+                var scap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), WallRoot);
                 scap.name = "office_room_cap";
                 scap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#E3E6E8"), 0f, 0.38f);
-                MarkShellMetadata(scap, "office_room_cap", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(scap, "office_room_cap", edgeKey, roomId);
 
-                if (string.IsNullOrEmpty(mountedItem))
-                    AddBaseboard(Shell.transform, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
+                AddBaseboard(WallRoot, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
                 return;
             }
 
             if (kind == "office")
             {
                 var baseH = Mathf.Min(h, 0.88f);
-                var basePanel = Box(center + Vector3.up * (baseH * 0.5f), WallBoxSize(horiz, segLen, baseH, 0.085f), c, Shell.transform);
+                var basePanel = Box(center + Vector3.up * (baseH * 0.5f), WallBoxSize(horiz, segLen, baseH, 0.085f), c, WallRoot);
                 basePanel.name = "office_room_wall";
                 basePanel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(c, 0f, 0.14f);
-                MarkShellMetadata(basePanel, "office_room_wall", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(basePanel, "office_room_wall", edgeKey, roomId);
 
                 if (h > baseH + 0.12f)
                 {
                     var glassH = h - baseH - 0.06f;
                     var gCol = new Color(0.82f, 0.90f, 0.93f, 0.18f);
-                    var glass = Box(center + Vector3.up * (baseH + glassH * 0.5f), WallBoxSize(horiz, segLen, glassH, 0.036f), gCol, Shell.transform);
+                    var glass = Box(center + Vector3.up * (baseH + glassH * 0.5f), WallBoxSize(horiz, segLen, glassH, 0.036f), gCol, WallRoot);
                     var gr = glass.GetComponent<MeshRenderer>();
                     gr.sharedMaterial = GetTransparentMaterial(gCol, 0f, 0.86f);
                     gr.shadowCastingMode = ShadowCastingMode.Off;
-                    MarkShellMetadata(glass, "", edgeKey, roomId, mountedItem);
+                    MarkShellMetadata(glass, "", edgeKey, roomId);
                 }
 
-                var cap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), Shell.transform);
+                var cap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.105f), Hex("#E3E6E8"), WallRoot);
                 cap.name = "office_room_cap";
                 cap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#E3E6E8"), 0f, 0.38f);
-                MarkShellMetadata(cap, "office_room_cap", edgeKey, roomId, mountedItem);
+                MarkShellMetadata(cap, "office_room_cap", edgeKey, roomId);
 
-                if (string.IsNullOrEmpty(mountedItem))
-                    AddBaseboard(Shell.transform, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
+                AddBaseboard(WallRoot, center + Vector3.up * 0.0475f, horiz, segLen, 0.085f, kind, wallType);
                 return;
             }
 
-            var panel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.105f), c, Shell.transform);
+            var panel = Box(center + Vector3.up * (h * 0.5f), WallBoxSize(horiz, segLen, h, 0.105f), c, WallRoot);
             panel.name = "room_wall";
             panel.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(c, 0f, 0.14f);
-            MarkShellMetadata(panel, "room_wall", edgeKey, roomId, mountedItem);
+            MarkShellMetadata(panel, "room_wall", edgeKey, roomId);
 
-            var rcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.125f), Hex("#5B8DC4"), Shell.transform);
+            var rcap = Box(center + Vector3.up * (h - 0.015f), WallBoxSize(horiz, segLen, 0.055f, 0.125f), Hex("#5B8DC4"), WallRoot);
             rcap.name = "room_wall_cap";
             rcap.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(Hex("#5B8DC4"), 0f, 0.42f);
-            MarkShellMetadata(rcap, "room_wall_cap", edgeKey, roomId, mountedItem);
+            MarkShellMetadata(rcap, "room_wall_cap", edgeKey, roomId);
 
-            if (string.IsNullOrEmpty(mountedItem))
-                AddBaseboard(Shell.transform, center + Vector3.up * 0.0475f, horiz, segLen, 0.105f, kind, wallType);
+            AddBaseboard(WallRoot, center + Vector3.up * 0.0475f, horiz, segLen, 0.105f, kind, wallType);
         }
 
         private static (Vector3 pos, float yaw) DoorTransform(Vector3 door, float gap, string side)
@@ -804,7 +985,7 @@ namespace SaaSGame.Office
             var isGlassDoor = dtId == "glass";
             if (isGlassDoor) slabC.a = 0.58f;
 
-            var doorFrame = NodeHelpers.CreateNode3D("DoorFrame", Shell.transform);
+            var doorFrame = NodeHelpers.CreateNode3D("DoorFrame", WallRoot);
             doorFrame.transform.localPosition = pos;
             doorFrame.transform.localRotation = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg, Vector3.up);
 
@@ -868,7 +1049,7 @@ namespace SaaSGame.Office
             return curLeaf;
         }
 
-        private void DrawSingleRoom(Dictionary<string, object> rm, bool full)
+        private void DrawSingleRoom(Dictionary<string, object> rm)
         {
             var room = StudioLayout.Rect(rm.GetList("rect"));
             if (!room.HasArea()) return;
@@ -878,7 +1059,7 @@ namespace SaaSGame.Office
             var dc = StudioLayout.RoomDoor(rm);
             var door = GroundUnity(dc.X, dc.Y);
             var color = kind == "office" ? OfficeRoomWallColor() : RoomWallColor();
-            var wallH = full ? 2.15f : 1.65f;
+            const float wallH = WallView.Height;
             var cs = CellSize();
 
             var floorCenter = GroundUnity(room.Position.X + room.Size.X * 0.5f, room.Position.Y + room.Size.Y * 0.5f);
@@ -886,17 +1067,19 @@ namespace SaaSGame.Office
             var slab = Box(floorCenter + Vector3.up * 0.010f, new Vector3(room.Size.X * cs - 0.14f, 0.020f, room.Size.Y * cs - 0.14f), floorColor, Shell.transform);
             slab.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             slab.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(floorColor, 0f, 0.12f);
-            MarkShellMetadata(slab, kind == "office" ? "office_room_floor" : "room_floor", "", rid, "", true);
+            MarkShellMetadata(slab, kind == "office" ? "office_room_floor" : "room_floor", "", rid, true);
 
+            var roomPs = GetWallPillarSpec("", kind);
+            var runs = new List<(Vector3 a, Vector3 b, WallView.Piece piece)>();
             foreach (var run in StudioNavigation.WallRuns(room, dc, side))
             {
                 if (run.Count < 2) continue;
                 var a = ToUnity((SysVector3)run[0]);
                 var b = ToUnity((SysVector3)run[1]);
-                WallSeg(a, b, wallH, color, "", kind, "", "", rid);
+                if (Vector3.Distance(a, b) < 0.025f) continue;
+                runs.Add((a, b, StandingWall(a, b, roomPs, false, "", rid, () => WallSeg(a, b, wallH, color, kind, "", "", rid))));
             }
 
-            var roomPs = GetWallPillarSpec("", kind);
             foreach (var corner in new[]
             {
                 new CoreV2Int(room.Position.X, room.Position.Y),
@@ -905,7 +1088,8 @@ namespace SaaSGame.Office
                 new CoreV2Int(room.End.X, room.End.Y),
             })
             {
-                DrawWallPillar(GroundUnity(corner), wallH, roomPs, rid);
+                var at = GroundUnity(corner);
+                StandingPost(at, roomPs, rid, runs.Where(r => Vector3.Distance(r.a, at) < 0.05f || Vector3.Distance(r.b, at) < 0.05f).Select(r => r.piece).ToList());
             }
 
             var wallT = kind == "office" ? 0.085f : 0.105f;
@@ -913,10 +1097,10 @@ namespace SaaSGame.Office
             var capC = kind == "office" ? Hex("#E3E6E8") : Hex("#5B8DC4");
             var bodyRole = kind == "office" ? "office_room_wall" : "room_wall";
             var capRole = kind == "office" ? "office_room_cap" : "room_wall_cap";
-            var doorH = full ? 1.82f : 1.32f;
-            var leafH = full ? 1.79f : 1.29f;
             var (curDoorAt, yaw) = DoorTransform(door, cs, side);
-            var curLeaf = DrawDoorAssembly(curDoorAt, yaw, cs, wallH, doorH, leafH, wallT, capT, color, capC, bodyRole, capRole, kind, "", null, "", rid);
+            GameObject curLeaf = null;
+            StandingDoor(curDoorAt, side == "north" || side == "south", cs, "", rid, () =>
+                curLeaf = DrawDoorAssembly(curDoorAt, yaw, cs, wallH, WallView.DoorHeight, WallView.LeafHeight, wallT, capT, color, capC, bodyRole, capRole, kind, "", null, "", rid));
             RoomLeaves.Add((curLeaf, curDoorAt));
             if (Leaf == null) { Leaf = curLeaf; DoorAt = curDoorAt; }
         }
@@ -948,14 +1132,12 @@ namespace SaaSGame.Office
             return result;
         }
 
-        private void DrawFreeformWalls(Dictionary<string, object> d, bool full)
+        private void DrawFreeformWalls(Dictionary<string, object> d)
         {
             var walls = d.GetDict("walls");
             if (walls.Count == 0) return;
             var cs = CellSize();
-            var wallH = full ? 2.15f : 1.65f;
-            var doorH = full ? 1.82f : 1.32f;
-            var leafH = full ? 1.79f : 1.29f;
+            const float wallH = WallView.Height;
 
             var edgeToRoomId = new Dictionary<string, string>();
             foreach (var frm in FreeformWalls.DetectRooms(d, typeof(StudioLayout)))
@@ -982,7 +1164,7 @@ namespace SaaSGame.Office
                     slab.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                     slab.GetComponent<MeshFilter>().sharedMesh = FloorSheets.TileMesh(c.X, c.Y);
                     slab.GetComponent<MeshRenderer>().sharedMaterial = GetOpaqueMaterial(floorColor, 0f, 0.4f, FloorSheets.Texture(fkind == "server" ? "tech_tile" : "wood"));
-                    MarkShellMetadata(slab, role, "", rid, "", true);
+                    MarkShellMetadata(slab, role, "", rid, true);
                 }
             }
 
@@ -1005,13 +1187,15 @@ namespace SaaSGame.Office
 
                 if (!w.GetBool("door", false))
                 {
-                    if (w.GetBool("window", false))
-                        DrawWindowWallSeg(a, b, wallH, color, kind, effWtype, edgeKey, roomId);
-                    else
-                        WallSeg(a, b, wallH, color, "", kind, effWtype, edgeKey, roomId);
-
                     var isH = pts[0].Y == pts[1].Y;
                     var ps = GetWallPillarSpec(effWtype, kind);
+                    var hasWindow = w.GetBool("window", false);
+                    var piece = StandingWall(a, b, ps, effWtype == "office_glass", edgeKey, roomId, () =>
+                    {
+                        if (hasWindow) DrawWindowWallSeg(a, b, wallH, color, kind, effWtype, edgeKey, roomId,
+                            WindowJoins(walls, w, pts[0], pts[1]), WindowJoins(walls, w, pts[1], pts[0]));
+                        else WallSeg(a, b, wallH, color, kind, effWtype, edgeKey, roomId);
+                    }, hasWindow);
                     var typeKey = !string.IsNullOrEmpty(effWtype) ? effWtype : kind;
                     foreach (var vp in pts)
                     {
@@ -1023,6 +1207,7 @@ namespace SaaSGame.Office
                         if (isH) vm.HCount++;
                         else vm.VCount++;
                         vm.Types.Add(typeKey);
+                        vm.Walls.Add(piece);
                         if (ps.T > vm.Best.T) vm.Best = ps;
                     }
                     continue;
@@ -1041,8 +1226,10 @@ namespace SaaSGame.Office
                 if (effWtype == "office_glass") bodyC = new Color(0.78f, 0.88f, 0.93f, 0.17f);
                 else if (effWtype == "office_half_glass") bodyC = Hex("#EDEFF0");
 
-                var curLeaf = DrawDoorAssembly(mid, horiz ? 0f : Mathf.PI * 0.5f, cs, wallH, doorH, leafH,
-                    psDoor.T, psDoor.CapT, bodyC, psDoor.Cap, psDoor.Role, psDoor.CapRole, kind, dtId, dspec, edgeKey, roomId);
+                GameObject curLeaf = null;
+                StandingDoor(mid, horiz, cs, edgeKey, roomId, () =>
+                    curLeaf = DrawDoorAssembly(mid, horiz ? 0f : Mathf.PI * 0.5f, cs, wallH, WallView.DoorHeight, WallView.LeafHeight,
+                        psDoor.T, psDoor.CapT, bodyC, psDoor.Cap, psDoor.Role, psDoor.CapRole, kind, dtId, dspec, edgeKey, roomId));
                 RoomLeaves.Add((curLeaf, mid));
                 if (Leaf == null) { Leaf = curLeaf; DoorAt = mid; }
             }
@@ -1053,17 +1240,23 @@ namespace SaaSGame.Office
                 var vm = kv.Value;
                 var straightSame = ((vm.HCount == 2 && vm.VCount == 0) || (vm.VCount == 2 && vm.HCount == 0)) && vm.Types.Count == 1;
                 if (straightSame && !vm.Best.Mullion) continue;
-                DrawWallPillar(GroundUnity(kv.Key), wallH, vm.Best);
+                StandingPost(GroundUnity(kv.Key), vm.Best, "", vm.Walls);
             }
         }
 
-        private void WallsAll(Dictionary<string, object> d, bool full)
+        private void WallsAll(Dictionary<string, object> d)
         {
             Leaf = null;
             RoomLeaves.Clear();
             ClearShellMetadata();
-            foreach (var rm in StudioLayout.AllRooms(d)) DrawSingleRoom(rm, full);
-            DrawFreeformWalls(d, full);
+            Walls.Clear();
+            _hangers.Clear();
+            CollectRoomCells(d);
+            foreach (var rm in StudioLayout.AllRooms(d)) DrawSingleRoom(rm);
+            DrawFreeformWalls(d);
+            foreach (var kv in d.GetDict("items"))
+                if (kv.Value is Dictionary<string, object> e && StudioLayout.WallHung(e)) AddHanger(d, kv.Key, e);
+            Walls.Apply();
         }
 
         public Vector3 Center(Dictionary<string, object> e)
@@ -1072,13 +1265,16 @@ namespace SaaSGame.Office
             return GroundUnity(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f);
         }
 
-        private static void WallLampPose(Dictionary<string, object> d, Dictionary<string, object> e, ref Vector3 at, ref float angle)
+        /// <summary>Puts a wall lamp or a wall AC against the wall that carries it, facing the room.</summary>
+        private static void WallHungPose(Dictionary<string, object> d, Dictionary<string, object> e, ref Vector3 at, ref float angle)
         {
+            var ac = StudioLayout.WallAc(e);
             var side = EquipmentRules.WallSide(d, e);
-            at.y = 1.32f;
-            if (side.X == 0 && side.Y == 0) return;
+            at.y = ac ? WallView.AcY : e.GetString("kind", "") == "painting" ? WallView.PaintingY : WallView.LampY;
+            if (side == Int2.Zero) return;
+            var cell = new Int2(StudioLayout.Footprint(e).Position.X, StudioLayout.Footprint(e).Position.Y);
             var toWall = new Vector3(side.X, 0f, side.Y);
-            at += toWall * (CellSize() * 0.5f - 0.044f);
+            at += toWall * (CellSize() * 0.5f - (ac ? 0.142f : 0.044f) + OuterWallGap(d, cell, side));
             angle = Mathf.Atan2(-toWall.x, -toWall.z);
         }
 
@@ -1121,20 +1317,6 @@ namespace SaaSGame.Office
                 _preciseMeshPickItems.Add(ownerItemId);
         }
 
-        private GameObject FloorAcFrame(Transform parent, Vector3 at, float angle)
-        {
-            var frame = NodeHelpers.CreateNode3D("PortableACMount", parent);
-            frame.transform.localPosition = at;
-            frame.transform.localRotation = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.up);
-            var steel = Hex("#526776");
-            var trim = Hex("#8099a1");
-            Box(new Vector3(0f, 0.032f, 0f), new Vector3(0.43f, 0.064f, 0.35f), steel, frame.transform);
-            foreach (var x in new[] { -0.16f, 0.16f })
-                Box(new Vector3(x, 0.315f, -0.055f), new Vector3(0.043f, 0.54f, 0.055f), trim, frame.transform);
-            Box(new Vector3(0f, 0.555f, -0.055f), new Vector3(0.365f, 0.052f, 0.105f), steel, frame.transform);
-            return frame;
-        }
-
         private GameObject DrawMount(string kind, int tier, Vector3 at, float angle, Transform parent, bool externalDisplay = false, string ownerItemId = "")
         {
             var cs = CellSize();
@@ -1150,7 +1332,7 @@ namespace SaaSGame.Office
         private void InstallPanel(string id, GameObject panel)
         {
             if (panel == null) return;
-            panel.transform.localScale = new Vector3(0.40f, 0.052f, 0.09f);
+            panel.transform.localScale = new Vector3(0.34f, 0.020f, 0.014f);
             var mr = panel.GetComponent<MeshRenderer>();
             if (mr != null)
             {
@@ -1228,7 +1410,7 @@ namespace SaaSGame.Office
             return Sim.Management.Count > 0 && (m == "normal" || m == "repaired");
         }
 
-        public void Draw(Dictionary<string, object> d, bool full, string selected = "")
+        public void Draw(Dictionary<string, object> d, string selected = "")
         {
             var isEmptyLot = d.GetBool("empty_lot", false);
             if (FloorTiledRoot != null) FloorTiledRoot.SetActive(!isEmptyLot);
@@ -1244,12 +1426,12 @@ namespace SaaSGame.Office
 
             var items = d.GetDict("items");
             var wallAttachKey = string.Join(";", items
-                .Where(kv => kv.Value is Dictionary<string, object> it && StudioLayout.WallAttached(it))
+                .Where(kv => kv.Value is Dictionary<string, object> it && StudioLayout.WallHung(it))
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                 .Select(kv => $"{kv.Key}:{JsonHelper.Stringify(kv.Value)}"));
             var roomsStr = JsonHelper.Stringify(d.GetDict("rooms"));
             var wallsStr = JsonHelper.Stringify(d.GetDict("walls"));
-            var key = $"{JsonHelper.Stringify(d.GetList("room"))}|{d.GetString("room_door_side", "")}|{roomsStr}|{wallsStr}|{full}|{wallAttachKey}";
+            var key = $"{JsonHelper.Stringify(d.GetList("room"))}|{d.GetString("room_door_side", "")}|{roomsStr}|{wallsStr}|{wallAttachKey}";
             if (!string.IsNullOrEmpty(wallsStr) && wallsStr != "{}")
                 key += "|" + JsonHelper.Stringify(d.GetDict("floors"));
 
@@ -1257,18 +1439,7 @@ namespace SaaSGame.Office
             {
                 StructureKey = key;
                 ClearChildren(Shell);
-                WallsAll(d, full);
-                if (!full)
-                {
-                    foreach (var kv in items)
-                    {
-                        if (kv.Value is not Dictionary<string, object> e || !StudioLayout.WallAttached(e)) continue;
-                        var at = Center(e);
-                        var fp = StudioLayout.Footprint(e);
-                        var backing = GroundUnity(fp.End.X, fp.End.Y).z;
-                        WallSeg(new Vector3(at.x - 0.28f, 0f, backing), new Vector3(at.x + 0.28f, 0f, backing), 1.71f, RoomWallColor(), kv.Key);
-                    }
-                }
+                WallsAll(d);
             }
 
             foreach (var id in new List<string>(Objects.Keys))
@@ -1377,23 +1548,9 @@ namespace SaaSGame.Office
                     target.y = 0.64f;
                 }
 
-                if (StudioLayout.WallLamp(e)) WallLampPose(d, e, ref target, ref angle);
+                if (StudioLayout.WallHung(e)) WallHungPose(d, e, ref target, ref angle);
 
                 var modelParent = root.transform;
-                var supported = e.GetBool("open_support", false);
-                if (supported)
-                {
-                    modelParent = FloorAcFrame(root.transform, target, angle).transform;
-                    target = new Vector3(0f, 0.60f, 0f);
-                    angle = 0f;
-                }
-                else if (StudioLayout.WallAttached(e))
-                {
-                    target.y = 1.15f;
-                    target.z = GroundUnity(f.End.X, f.End.Y).z - 0.135f;
-                    angle = Mathf.PI;
-                }
-
                 if (StudioOwnedProps.Fixture(kind) || kind.StartsWith("decor_", StringComparison.Ordinal))
                 {
                     _currentOwnedDrawId = id;
@@ -1423,6 +1580,8 @@ namespace SaaSGame.Office
                 else
                 {
                     var item = Equipment(kind, e.GetInt("tier", 0), target, angle, modelParent, id);
+                    var cabin = item.GetComponent<ToiletCabin>();
+                    if (cabin != null) cabin.ItemId = id;
                     if (kind == "floor_lamp" || kind == "wall_lamp") AreaLamp.Attach(item, kind == "wall_lamp");
                     if (kind == "desk")
                     {
@@ -1443,11 +1602,11 @@ namespace SaaSGame.Office
                         foreach (var h in new[] { "annex", "rack" })
                         {
                             if (PhysicalPlant.Bound(Sim.Hosts, h) != id) continue;
-                            AddAsset("server_2u", new Vector3(0f, 0.40f, 0.10f), 0.088f, 0f, mount.transform);
-                            if (h == "annex") AddAsset("server_1u", new Vector3(0f, 0.53f, 0.10f), 0.044f, 0f, mount.transform);
+                            RackUnit("server_2u", 0, 2, "#35e08c", mount.transform);
+                            if (h == "annex") RackUnit("server_1u", 2, 1, "#35e08c", mount.transform);
                         }
                     }
-                    var panel = Box(new Vector3(0f, e.GetInt("tier", 0) > 0 ? 1.50f : 0.936f, 0.18f), Vector3.one, Hex("#75dad7"), mount.transform);
+                    var panel = Box(RackView.HeaderAt(e.GetInt("tier", 0)), Vector3.one, Hex("#75dad7"), mount.transform);
                     panel.name = "RackStatusPanel";
                     InstallPanel(id, panel);
                 }
@@ -1467,15 +1626,15 @@ namespace SaaSGame.Office
                         smr.shadowCastingMode = ShadowCastingMode.Off;
                         MarkExcludePick(strip);
                         var vx = isWall ? (-0.14f + i * 0.093f) : (-0.18f + i * 0.12f);
-                        var vy = isWall ? 0.08f : 0.52f;
-                        var vz = isWall ? 0.13f : 0.18f;
+                        var vy = isWall ? 0.03f : 0.52f;
+                        var vz = isWall ? 0.17f : 0.18f;
                         var basePos = target + rotQ * new Vector3(vx, vy, vz);
                         strip.transform.localPosition = basePos;
                         strip.transform.localRotation = rotQ * Quaternion.Euler(-22f, (i - 1.5f) * 8f, 0f);
                         Vents.Add((id, strip, basePos));
                     }
 
-                    var lampOff = isWall ? new Vector3(0.24f, 0.29f, 0.112f) : new Vector3(0.18f, 0.74f, 0.145f);
+                    var lampOff = isWall ? new Vector3(0.20f, 0.24f, 0.094f) : new Vector3(0.18f, 0.74f, 0.145f);
                     var lamp = Box(target + rotQ * lampOff, new Vector3(0.046f, 0.028f, 0.030f), Hex("#75dad7"), modelParent);
                     lamp.name = "AcStatusLamp";
                     lamp.transform.localRotation = rotQ;
@@ -1487,61 +1646,64 @@ namespace SaaSGame.Office
                 }
             }
 
+            PlaceHangers();
             SyncModularRacks(d);
         }
 
+        /// <summary>Puts every unit the player installed on its own shelf; an empty cabinet stays empty.</summary>
         public void SyncModularRacks(Dictionary<string, object> d)
         {
             if (Sim == null) return;
-            var mr = Sim.ModularRacksBook;
-            var racks = mr != null ? mr.GetDict("racks") : new Dictionary<string, object>();
-            var sig = (mr != null && mr.Count > 0) ? JsonHelper.Stringify(racks) : "";
-            if (sig == ModularRackSig) return;
-            ModularRackSig = sig;
-            foreach (var m in ModularRackMounts.Values)
-            {
-                if (m != null) NodeHelpers.SafeDestroy(m);
-            }
-            ModularRackMounts.Clear();
-            if (mr == null || mr.Count == 0 || racks.Count == 0) return;
-
+            var racks = Sim.ModularRacksBook.GetDict("racks");
             var items = d.GetDict("items");
+            foreach (var rid in ModularRackMounts.Keys.Where(k => !racks.ContainsKey(k) || !items.ContainsKey(k)).ToList())
+            {
+                NodeHelpers.SafeDestroy(ModularRackMounts[rid]);
+                ModularRackMounts.Remove(rid);
+                _rackUnitSigs.Remove(rid);
+            }
             foreach (var kv in racks)
             {
                 var rid = kv.Key;
                 if (!Objects.TryGetValue(rid, out var obj) || obj == null || !items.ContainsKey(rid)) continue;
+                var rack = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
                 var e = items.GetDict(rid);
+                var sig = RackView.Signature(rack);
+                if (ModularRackMounts.TryGetValue(rid, out var old) && old != null)
+                {
+                    if (_rackUnitSigs.TryGetValue(rid, out var seen) && seen == sig) continue;
+                    NodeHelpers.SafeDestroy(old);
+                }
+                _rackUnitSigs[rid] = sig;
                 var mount = NodeHelpers.CreateNode3D("ModularRackMount", obj.transform);
                 mount.transform.localPosition = Center(e);
                 mount.transform.localRotation = Quaternion.AngleAxis((float)e.GetDouble("rot", 0.0) * 90f, Vector3.up);
                 ModularRackMounts[rid] = mount;
 
-                var rack = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
                 var maxU = rack.GetInt("max_u", 4);
-                var tier = rack.GetInt("tier", 0);
-                var yBase = tier == 0 ? 0.20f : 0.24f;
-                const float yStep = 0.14f;
-                var modules = rack.GetDict("modules");
-                foreach (var mid in modules.Keys.OrderBy(k => k, StringComparer.Ordinal))
+                foreach (var row in RackView.Units(rack))
                 {
-                    if (modules[mid] is not Dictionary<string, object> m) continue;
-                    var uSize = m.GetInt("u", 1);
-                    var slot = m.GetInt("slot", 0);
-                    if (slot < 0 || slot >= maxU) continue;
-                    var y = yBase + slot * yStep + (uSize >= 2 ? 0.045f : 0.022f);
-                    var beforeCount = mount.transform.childCount;
-                    AddAsset(uSize >= 2 ? "server_2u" : "server_1u", new Vector3(0f, y, 0.10f), uSize >= 2 ? 0.088f : 0.044f, 0f, mount.transform);
-                    for (var ci = beforeCount; ci < mount.transform.childCount; ci++)
-                        MarkExcludePick(mount.transform.GetChild(ci).gameObject);
-
-                    var ledColor = !m.GetBool("power", true) ? Hex("#50616a")
-                        : (m.GetBool("fault", false) || m.GetBool("overheat", false)) ? Hex("#ff675f")
-                        : m.GetInt("temp", 2200) >= 3400 ? Hex("#ffc05d") : Hex("#60e5bd");
-                    var led = Box(new Vector3(0.14f, y, 0.205f), new Vector3(0.055f, 0.016f, 0.012f), ledColor, mount.transform);
-                    led.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                    MarkExcludePick(led);
+                    var unit = (Dictionary<string, object>)row.Value;
+                    var slot = unit.GetInt("slot", 0);
+                    var size = unit.GetInt("u", 1);
+                    if (slot < 0 || slot + size > maxU) continue;
+                    RackUnit(unit.GetString("type", "server_1u"), slot, size, RackView.LightColor(unit), mount.transform);
                 }
             }
+        }
+
+        private void RackUnit(string type, int slot, int size, string light, Transform mount)
+        {
+            var node = NodeHelpers.CreateNode3D($"RackUnit_{type}_{slot}", mount);
+            node.transform.localPosition = new Vector3(0f, RackView.ShelfY(slot), 0f);
+            var height = RackView.UnitHeight(size);
+            AddAsset("unit_" + type, new Vector3(0f, 0f, 0.0075f), height, 0f, node.transform);
+            var lamp = Box(new Vector3(0.187f, height * 0.5f, RackView.FrontZ), new Vector3(0.030f, 0.060f, 0.012f), Hex(light), node.transform);
+            lamp.name = "RackUnitLight";
+            var mr = lamp.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.sharedMaterial = GetOpaqueMaterial(Hex(light), 0f, 0.3f, null, true);
+            MarkExcludePick(node);
         }
 
         public void SetHeatmapEnabled(bool enabled, Dictionary<string, object> d = null)
@@ -2021,6 +2183,7 @@ namespace SaaSGame.Office
                 var bwRailMat = GetOpaqueMaterial(Hex("#FF7B6B"), 0f, 0.3f);
                 foreach (var rawEk in bdWalls)
                 {
+                    var bdH = ShownHeight(rawEk?.ToString() ?? "") + 0.03f;
                     var pts = FreeformWalls.EdgeEndpoints(rawEk?.ToString() ?? "");
                     if (pts.Count != 2) continue;
                     var wa = GroundUnity(pts[0]);
@@ -2029,13 +2192,13 @@ namespace SaaSGame.Office
                     var horiz = Mathf.Abs(wa.x - wb.x) >= Mathf.Abs(wa.z - wb.z);
                     var segLen = Mathf.Max(Mathf.Abs(wa.x - wb.x), Mathf.Abs(wa.z - wb.z));
 
-                    var wBody = Box(mid + Vector3.up * 0.86f, WallBoxSize(horiz, segLen + 0.02f, 1.72f, 0.145f), bwBodyColor, Overlay.transform);
+                    var wBody = Box(mid + Vector3.up * (bdH * 0.5f), WallBoxSize(horiz, segLen + 0.02f, bdH, 0.145f), bwBodyColor, Overlay.transform);
                     var wmr = wBody.GetComponent<MeshRenderer>();
                     wmr.sharedMaterial = bwBodyMat;
                     wmr.shadowCastingMode = ShadowCastingMode.Off;
                     MarkExcludePick(wBody);
 
-                    var wRail = Box(mid + Vector3.up * 1.71f, WallBoxSize(horiz, segLen + 0.03f, 0.06f, 0.165f), Hex("#FF7B6B"), Overlay.transform);
+                    var wRail = Box(mid + Vector3.up * bdH, WallBoxSize(horiz, segLen + 0.03f, 0.06f, 0.165f), Hex("#FF7B6B"), Overlay.transform);
                     var rmr = wRail.GetComponent<MeshRenderer>();
                     rmr.sharedMaterial = bwRailMat;
                     rmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -2123,7 +2286,13 @@ namespace SaaSGame.Office
             {
                 var edgeList = (opName == "add_walls" || opName == "remove_walls")
                     ? a.GetList("edges")
+                    : opName == "set_wall_window" ? StudioLayout.WindowEdges(a).ConvertAll(x => (object)x)
                     : new List<object> { a.GetString("edge", "") };
+                if (opName == "set_wall_window" && edgeList.Count > 1)
+                {
+                    WideWindowGhost(edgeList, !valid, !a.GetBool("window", true));
+                    return;
+                }
                 PreviewWallEdges(d, a, valid, edgeList, opName == "remove_wall" || opName == "remove_walls", opName == "set_wall_door", opName == "set_wall_window");
                 return;
             }
@@ -2203,35 +2372,11 @@ namespace SaaSGame.Office
                 var angle = (float)a.GetDouble("rot", 0.0) * Mathf.PI * 0.5f;
                 if (hasDesk) angle = (float)itemsDict.GetDict(deskId).GetDouble("rot", 0.0) * Mathf.PI * 0.5f;
 
-                if (kind == "ac" && source.GetInt("tier", 0) == 0)
+                var hanging = new Dictionary<string, object>
                 {
-                    var fixture = new Dictionary<string, object>
-                    {
-                        ["kind"] = "ac", ["tier"] = 0, ["pos"] = a.GetList("pos"), ["rot"] = a.GetInt("rot", 0),
-                    };
-                    StudioLayout.SetupEquipment(d, fixture, true, source);
-                    if (fixture.GetBool("open_support", false))
-                    {
-                        modelParent = FloorAcFrame(modelParent, pos, angle).transform;
-                        pos = new Vector3(0f, 0.60f, 0f);
-                        angle = 0f;
-                    }
-                    else
-                    {
-                        pos.y = 1.15f;
-                        pos.z = GroundUnity(f.End.X, f.End.Y).z - 0.135f;
-                        angle = Mathf.PI;
-                    }
-                }
-
-                if (kind == "wall_lamp")
-                {
-                    var hanging = new Dictionary<string, object>
-                    {
-                        ["kind"] = kind, ["pos"] = a.GetList("pos"), ["rot"] = a.GetInt("rot", 0),
-                    };
-                    WallLampPose(d, hanging, ref pos, ref angle);
-                }
+                    ["kind"] = kind, ["tier"] = source.GetInt("tier", 0), ["pos"] = a.GetList("pos"), ["rot"] = a.GetInt("rot", 0),
+                };
+                if (StudioLayout.WallHung(hanging)) WallHungPose(d, hanging, ref pos, ref angle);
 
                 var level = source.GetInt("tier", 0);
                 if (StudioOwnedProps.Fixture(kind) || kind.StartsWith("decor_", StringComparison.Ordinal))
@@ -2307,11 +2452,25 @@ namespace SaaSGame.Office
                 RoomWireframe(f, ghostMat, valid && opName != "remove_room", roomKind, roomDoorSide);
         }
 
+        private void WideWindowGhost(List<object> edges, bool invalid, bool taken)
+        {
+            var lo = new Vector3(float.MaxValue, 0f, float.MaxValue);
+            var hi = new Vector3(float.MinValue, 0f, float.MinValue);
+            foreach (var raw in edges)
+                foreach (var pt in FreeformWalls.EdgeEndpoints(raw.ToString()))
+                {
+                    var at = GroundUnity(pt);
+                    lo = Vector3.Min(lo, at);
+                    hi = Vector3.Max(hi, at);
+                }
+            var alongX = hi.x - lo.x >= hi.z - lo.z;
+            OpeningGhost((lo + hi) * 0.5f, alongX, Mathf.Max(hi.x - lo.x, hi.z - lo.z), true, invalid, taken, "", edges.Count);
+        }
+
         private void PreviewWallEdges(Dictionary<string, object> d, Dictionary<string, object> a, bool valid,
             List<object> edgeList, bool isRemove, bool isDoor, bool isWin)
         {
             if (edgeList == null || edgeList.Count == 0) return;
-            const float hPrev = 1.65f;
             var wallsD = d.GetDict("walls");
             foreach (var rawEk in edgeList)
             {
@@ -2324,6 +2483,12 @@ namespace SaaSGame.Office
                 var mid = (wa + wb) * 0.5f;
                 var horiz = Mathf.Abs(wa.x - wb.x) >= Mathf.Abs(wa.z - wb.z);
                 var segLen = Mathf.Max(Mathf.Abs(wa.x - wb.x), Mathf.Abs(wa.z - wb.z));
+                if (isWin || isDoor)
+                {
+                    OpeningGhost(mid, horiz, segLen, isWin, !valid, !a.GetBool(isWin ? "window" : "door", true), a.GetString("door_type", ""));
+                    continue;
+                }
+                var hPrev = isRemove ? ShownHeight(edgeKey) + 0.02f : WallView.Height;
                 var existingW = wallsD.GetDict(edgeKey);
                 var prevWtype = a.GetString("type", a.GetString("wall_type", existingW.GetString("type", "")));
                 var isOffice = a.GetString("kind", existingW.GetString("kind", "server")) == "office"
@@ -2332,8 +2497,7 @@ namespace SaaSGame.Office
                 var capTPrev = prevWtype == "office_glass" ? 0.085f : (isOffice ? 0.105f : 0.125f);
 
                 var pColor = (!valid || isRemove) ? new Color(0.93f, 0.33f, 0.23f, 0.60f)
-                    : isWin ? new Color(0.54f, 0.84f, 0.94f, 0.58f)
-                    : (isDoor || isOffice) ? new Color(0.95f, 0.75f, 0.32f, 0.58f)
+                    : isOffice ? new Color(0.95f, 0.75f, 0.32f, 0.58f)
                     : new Color(0.19f, 0.79f, 0.72f, 0.58f);
 
                 var body = Box(mid + Vector3.up * (hPrev * 0.5f), WallBoxSize(horiz, segLen, hPrev, tPrev), pColor, Overlay.transform);
@@ -2343,8 +2507,6 @@ namespace SaaSGame.Office
                 MarkExcludePick(body);
 
                 var railC = (!valid || isRemove) ? Hex("#ff816d")
-                    : isWin ? Hex("#9AD6EA")
-                    : isDoor ? Hex("#ffe3a8")
                     : isOffice ? Hex("#E3E6E8") : Hex("#5B8DC4");
                 var rail = Box(mid + Vector3.up * (hPrev - 0.015f), WallBoxSize(horiz, segLen, 0.055f, capTPrev), railC, Overlay.transform);
                 var rmr = rail.GetComponent<MeshRenderer>();
@@ -2352,6 +2514,60 @@ namespace SaaSGame.Office
                 rmr.shadowCastingMode = ShadowCastingMode.Off;
                 MarkExcludePick(rail);
             }
+        }
+
+        /// <summary>Height at which the wall on this edge is drawn right now.</summary>
+        private float ShownHeight(string edgeKey)
+        {
+            foreach (var kv in _shellEdgeByRenderer)
+                if (kv.Value == edgeKey && kv.Key != null && kv.Key.gameObject.activeInHierarchy && kv.Key.bounds.max.y > 0.5f)
+                    return WallView.Height;
+            return WallView.LowHeight;
+        }
+
+        /// <summary>Ghost of the window or door itself, in the place it will take in the wall.</summary>
+        private void OpeningGhost(Vector3 at, bool alongX, float segLen, bool window, bool invalid, bool taken, string doorType, int panes = 1)
+        {
+            var node = NodeHelpers.CreateNode3D(window ? "WindowGhost" : "DoorGhost", Overlay.transform);
+            node.transform.localPosition = at;
+            node.transform.localRotation = Quaternion.AngleAxis(alongX ? 0f : 90f, Vector3.up);
+            var bad = invalid || taken;
+            var frameC = bad ? Hex("#E8503E") : Hex("#2F6FD0");
+            var fillC = bad ? new Color(0.93f, 0.33f, 0.23f, 0.55f) : new Color(0.45f, 0.76f, 0.96f, 0.62f);
+            if (!window && !bad)
+            {
+                fillC = doorType == "glass" ? fillC : Hex(FreeformWalls.DoorSpec(doorType).GetString("color", "#8B6B4A"));
+                fillC.a = 0.85f;
+            }
+            const float depth = 0.16f, bar = 0.05f;
+            var w = window ? WindowWidth(segLen) + 0.06f : 0.74f;
+            var bottom = window ? (panes > 1 ? WallView.WideWindowBottom : WallView.WindowBottom) - 0.03f : 0f;
+            var top = window ? (panes > 1 ? WallView.WideWindowTop : WallView.WindowTop) + 0.03f : WallView.DoorHeight + 0.04f;
+            var h = top - bottom;
+            var mid = (top + bottom) * 0.5f;
+
+            void Part(Vector3 pos, Vector3 size, Color c)
+            {
+                var part = Box(pos, size, c, node.transform);
+                var mr = part.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = c.a < 0.99f ? GetTransparentMaterial(c, 0f, 0.4f) : GetOpaqueMaterial(c, 0f, 0.35f);
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                MarkExcludePick(part);
+            }
+
+            Part(new Vector3(0f, mid, 0f), new Vector3(w - bar * 2f, h - bar * 2f, depth * 0.8f), fillC);
+            Part(new Vector3(-w * 0.5f + bar * 0.5f, mid, 0f), new Vector3(bar, h, depth), frameC);
+            Part(new Vector3(w * 0.5f - bar * 0.5f, mid, 0f), new Vector3(bar, h, depth), frameC);
+            Part(new Vector3(0f, top - bar * 0.5f, 0f), new Vector3(w - bar * 2f, bar, depth), frameC);
+            if (window)
+            {
+                Part(new Vector3(0f, bottom + bar * 0.5f, 0f), new Vector3(w - bar * 2f, bar, depth), frameC);
+                for (var i = 1; i < Mathf.Max(2, panes); i++)
+                    Part(new Vector3(-segLen * 0.5f + segLen * i / Mathf.Max(2, panes), mid, 0f), new Vector3(bar * 0.6f, h - bar * 2f, depth * 0.9f), frameC);
+            }
+            else Part(new Vector3(w * 0.5f - 0.13f, 0.95f, 0f), new Vector3(0.09f, 0.03f, depth * 1.2f), Hex("#E3E6E8"));
+            // Mark on the floor, so that the spot is clear when the wall itself is lowered or missing.
+            Part(new Vector3(0f, 0.03f, 0f), new Vector3(segLen, 0.02f, 0.22f), frameC);
         }
 
         private void RoomWireframe(CoreRect2i room, Material tint, bool valid, string kind = "server", string doorSide = "north")
@@ -2695,6 +2911,30 @@ namespace SaaSGame.Office
             return nearest;
         }
 
+        /// <summary>The wall under the ray: the point hit and the direction from the wall towards the viewer.</summary>
+        public bool PickWall(Ray ray, out Vector3 point, out Vector3 facing)
+        {
+            point = facing = Vector3.zero;
+            var best = float.PositiveInfinity;
+            foreach (var piece in Walls.Pieces)
+            {
+                var node = piece.Lowered ? piece.Low : piece.Tall;
+                if (node == null) continue;
+                foreach (var r in node.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (!RayIntersectsLocalMeshBounds(r, ray, out var dist) || dist >= best) continue;
+                    best = dist;
+                    facing = piece.AlongX
+                        ? new Vector3(0f, 0f, ray.direction.z > 0f ? -1f : 1f)
+                        : new Vector3(ray.direction.x > 0f ? -1f : 1f, 0f, 0f);
+                }
+            }
+            if (float.IsPositiveInfinity(best)) return false;
+            point = ray.GetPoint(best);
+            point.y = 0f;
+            return true;
+        }
+
         /// <summary>
         /// Typed 3D subject raycast used by Menu080.ClickStudio.
         /// Returns empty dictionary on miss/floor, or typed hit:
@@ -2736,9 +2976,7 @@ namespace SaaSGame.Office
                     && subject.GetString("kind", "") == "item"
                     && Previous.TryGetValue(subject.GetString("id", ""), out var prevObj)
                     && prevObj is Dictionary<string, object> prevDict
-                    && StudioLayout.WallAttached(prevDict);
-                var subjectId = subject.GetString("id", "");
-                var subjectKind = subject.GetString("kind", "");
+                    && StudioLayout.WallHung(prevDict);
 
                 var bestShellDist = float.PositiveInfinity;
                 Renderer bestShellRenderer = null;
@@ -2747,8 +2985,6 @@ namespace SaaSGame.Office
                 {
                     if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
                     if (_excludePickRenderers.Contains(r)) continue;
-                    if (subjectKind == "item" && _fixtureBackingFor.TryGetValue(r, out var backingFor) && backingFor == subjectId)
-                        continue;
 
                     if (!RayIntersectsLocalMeshBounds(r, ray, out var hitDist)) continue;
                     if (hitDist < closest)

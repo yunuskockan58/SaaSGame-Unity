@@ -18,9 +18,9 @@ namespace SaaSGame.UI
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
         public static readonly Color CardBg = Hex("#FAFBFCF7");
-        public static readonly Color BtnIdle = Hex("#F1F3F7");
-        public static readonly Color BtnActive = Hex("#162a34f5");
-        public static readonly Color Teal = Hex("#83dbc7");
+        public static readonly Color BtnIdle = Hex("#FFFFFF");
+        public static readonly Color BtnActive = Hex("#E3EDFB");
+        public static readonly Color Teal = Hex("#1B6E62");
 
         private static TextMeshProUGUI Label(Menu080 sc, Transform parent, string id, string text, float x, float y, float w, float h, int px, Color color)
         {
@@ -47,10 +47,10 @@ namespace SaaSGame.UI
             MenuStyle071.ApplyButtonColors(
                 b,
                 selected ? BtnActive : BtnIdle,
-                Hex("#1f2a38f0"),
-                Hex("#263445f5"),
+                Hex("#E8ECF3"),
+                Hex("#DCE2EC"),
                 BtnIdle,
-                selected ? Teal : Hex("#ffffff24"),
+                selected ? Teal : Hex("#DDE2EA"),
                 selected ? MenuStyle071.Lime : MenuStyle071.Ink,
                 MenuStyle071.Muted,
                 13,

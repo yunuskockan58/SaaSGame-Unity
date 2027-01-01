@@ -1,12 +1,13 @@
 # Kaldığımız yer (01.01.2027)
 
-Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak burası.
+Son iş: raf raf sunucu dolapları. Ondan önce: ofis zenginleştirmesi (geniş pencere, tablo, halı, kitaplık, mutfak, tuvalet). Ondan önce: çalışanların canlandırılması (farklı görünüm, jestler, ruh hali balonları). Ondan önce kamera yönleri, duvar ölçüleri, pencere/kapı önizlemesi ve duvar kliması düzeldi.
 
 ## Doğrulama durumu (Windows, Unity 6000.6.10f1)
-- .NET çekirdek testleri: 243/243
-- Unity EditMode: 18/18, PlayMode uçtan uca oynanış: geçti
-- Full Smoke Audit: 107 kontrol geçti, çalışma hatası 0. 2 derleyici uyarısı açılış günlüğünden.
-- Denenmedi: oyunu fareyle elle oynamak.
+- .NET çekirdek testleri: 256/256
+- Unity EditMode: 42/42, PlayMode: 3/3 (uçtan uca oynanış, araç çubuğu ve panelde fare tıklaması, duvarı gösterince o duvarın seçilmesi)
+- Full Smoke Audit: 109 kontrol geçti, çalışma hatası 0.
+- Bütün panel sayfalarının görüntüsü alındı: 1600×900 Türkçe ve 1280×720 İngilizce. Kesilen yazı yok.
+- Denenmedi: oyunu bir insanın fareyle baştan sona oynaması.
 
 ## Temizlikte kaldırılanlar
 - Kullanılmayan `Main.unity` sahnesi, `Scripts/QA`, TextMesh Pro örnekleri, taşıma için yazılmış tek seferlik araçlar.
@@ -20,19 +21,61 @@ Eski sürümden kalanlar temizlendi. Yeni özellik eklemeden önceki durak buras
 - `Menu072`-`Menu079`, görünmeyen eski panel ve bölüm testleri silindi. Zincir artık `Main` → `Menu071` → `Menu080`.
 - Eski kayıtlar açılmayabilir (oyun yayınlanmadı, önemsenmiyor).
 
-## Arayüz (1. adım yapıldı)
+## Arayüz (1. ve 2. adım yapıldı)
 - Renkler: beyaz paneller, grafit yazı, sakin mavi vurgu (`UI/MenuStyle071.cs` ve ekranlardaki sabit renkler).
-- Boyut: `UI/UiDensity.cs` her bloğu bağlı olduğu ekran kenarına doğru 0,82 oranında küçültür. Oran `UiDensity.Scale`.
-- Sırada (2. adım): yönetim ekranını yandan açılan panele çevirmek, üst bilgileri tek şeritte toplamak, araç çubuğunu ikonlu yapmak, küçük gri yazıları okunaklılaştırmak.
-- Denenmedi: 720p ve daha küçük ekranda okunabilirlik, fareyle tıklama.
+- Boyut: `UI/UiDensity.cs` her bloğu bağlı olduğu ekran kenarına doğru 0,82 oranında küçültür. `UiDensity.Keep` bu küçültmeden muaf tutar.
+- Üst şerit ve alt araç çubuğu: `UI/OfficeHud.cs` (`Top`, `Dock`). Yeni düğme `OfficeHud.DockButton` ile eklenir.
+- Sağ panel: `UI/OfficeManagement.cs` (`Draw`, oran `DrawerScale`). Açılış hareketi `UI/DrawerSlide.cs`; ofisi panelin soluna kaydıran `Office/ViewShift.cs`. Panelin dışına tıklamak kapatır.
+- Yazılar: `Adapters/UiHelpers.cs` (`ComfortSize` 14, `SetReadable`, biraz daha kalın harf).
+- Görüntü almak: `SaaSGame > QA > Capture Management`. Komut satırında `-shotWidth 1280 -shotLang en -shotDir Klasor` seçenekleri var; sığmayan ve çevrilmemiş yazılar `tight.txt` dosyasına yazılır.
+
+## Çalışanlar
+- Görünüm: `Office/CrewLook.cs`. Saç (10), sakal, kıyafet (5), ten, pantolon, ayakkabı, gözlük/kulaklık ve beden kişinin adından ve kimliğinden hesaplanır; kayda yazılmaz. Üst kıyafetin rengi görevi gösterir. Saç ve aksesuar modelleri kodla üretilir (`CrewMeshes`).
+- Hareket: `Office/CrewActor.cs`. Hazır animasyonların üstüne jest ekler: düşünme, esneme, göz ovma, başını tutma, yelpazelenme, sevinme, el sallama, telefon, kol kavuşturma, sohbet. Yüz ifadesi ve göz kırpma da burada.
+- Balonlar: hangisinin çıkacağını `OfficeCrew.Bubble`, çizimi `Office/LiveFeedback.cs` belirler. Eski ikinci balon sistemi kaldırıldı.
+- Boş çalışanlar oyuncunun odalarında dolaşır (`Office/IdleSpots.cs`): pencere önü, iş arkadaşının yanı, boş zemin. Önceden eski garajın sabit noktalarına, yani bina dışına gidiyorlardı.
+- Görüntüler: `CaptureUnityScreens.Crew` (dizilim ve jestler), `Showcase` (ofis içinde ekip).
+
+## Ofis zenginleştirmesi
+- Modeller `art/office_kit.py` ile üretilir (Blender: `D:/Program Files/Blender`), `Resources/ekipman` içinde durur: `painting_0-2`, `rug_0-2`, `bookshelf`, `kitchen`, `toilet`, `toilet_door`. Fiyat ve ölçü `studio_catalog.json`.
+- İnşa çubuğunda yeni "Dekor" grubu var; mutfak, tuvalet ve atıştırmalık "Ekipman" grubunda. Tablo ve halının üç deseni kademe (`tier`) olarak tutulur.
+- Halı zemine serilir, üstüne eşya konur ve üzerinde yürünür (`StudioLayout.FloorCovering`). Tablo aplik gibi duvara asılır (`WallPiece`).
+- Yan yana pencereler tek büyük cam olur (`StudioScene.WindowJoins`). Pencere aracı tek tıkla 1, 3 veya 5 parça açar (`set_wall_window` içinde `edges`).
+- Gerçek etki `WorkstationConditions` içinde: yakındaki dekor en çok +%3,5, odadaki her pencere gündüz +%1 (en çok +%4). Bu değer masanın hızını ve konforunu etkiler.
+- Mutfak, atıştırmalık hedefini kullanır ama açlığı daha hızlı giderir ve öğlen de kullanılır. Tuvalete herkes günde yaklaşık iki kez gider (`toilet_after` kayda yazılır); kapı ve ışık `Office/ToiletCabin.cs`. Tuvalet yoksa ceza yoktur.
+
+## Sunucu dolapları
+- Dolap boş gelir: kompakt 4U, endüstriyel 8U. İçinde yalnızca takılan cihazlar, alttan başlayarak kendi rafında görünür (`StudioScene.SyncModularRacks`, `Office/RackView.cs`).
+- Raf ölçüsü iki yerde aynı olmalı: `art/office_kit.py` içindeki `RU`/`RB` ve `RackView.ShelfHeight`/`FirstShelf`. Cihaz modelleri `unit_*`.
+- Dolaba tıkla > "Sunucu tak / çıkar" ya da Altyapı > Rack. Ürün yayına girmeden sunucu takılamaz.
+- Eski "Kabinleri Aktar" düğmesi kaldırıldı; dolaba kendiliğinden sunucu ve depolama koyuyordu. `MigrateFromStudio` yalnızca testlerde kullanılıyor.
+- İçi dolu dolap satılamaz, silinemez, depoya kaldırılamaz (`rack_filled`); eskiden bu, kaydı geçersiz yapıyordu.
+- Ofis sahnesi artık çalışan oyunu okur (`SyncStudio` içinde `StudioSet.Sim = Sim`); önceden ilk açılıştaki boş oyunda kalıyordu.
+- Müşteri kapasitesi takılı, açık ve sağlam sunuculardan gelir: her 4 vCPU = 1 müşteri (`ModularRacks.ServerSlots`). Kompakt dolap en çok 3, endüstriyel en çok 6 müşteri taşır (`CloudDatacenter.CabinetCustomers`). Boş dolap kapasite, ısı, gürültü, elektrik gideri ve yıpranma üretmez.
+- Eski kayıtlar: kayıtta `rack_servers` yoksa yüklenirken boş dolaplara ücretsiz sunucu konur (`ModularRacks.StockOldCabinets`); müşterisi açıkta kalacaksa dolu dolaplar da tamamlanır. "Kriz Devralma" da sunuculu dolapla başlar.
+- Kayıt denetimi içinde sunucu olmayan kat planını yeniden oynattığı için dolabı dolu sayar; bu yalnızca üst sınırdır.
+
+## Kamera ve duvarlar
+- Kamera: D sağa, A sola, E/Q ve orta tuşla sürükleme de doğru yöne. Yön hesabı `Office/OfficeCamera.cs` içinde `GroundAxes`.
+- Bütün duvar ölçüleri tek yerde: `Office/WallView.cs` (duvar 2,40 m, kapı 1,74 m, karakter yaklaşık 1,35 m).
+- Kamerayla oda arasında kalan duvar alçak çizilir, arkadakiler tam boy kalır. "Duvar" düğmesi veya T: öndekiler alçak, hepsi açık, hepsi alçak.
+- Pencere ve kapı araçları duvarı değil, pencerenin veya kapının kendisini önizler (`StudioScene.OpeningGhost`).
+- Küçük klima yalnızca duvara asılır, altındaki zemin boş kalır (`EquipmentRules.WallSide`). Üstünde klima veya aplik olan duvar sökülemez, oraya pencere/kapı açılamaz. Duvarı alçaltılınca klima alçak duvarın üstüne iner.
+- Fareyle duvarın üstünü göstermek o duvarı seçer (`Menu080.AimPoint`).
+- Görüntüler: `CaptureUnityScreens.Walls`.
+- Eksik: "Kriz Devralma" senaryosundaki eski binanın bazı kenarlarında duvar çizilmiyor.
+
+## Önceki adımda düzelen hatalar
+- Banka Kredisi sayfasında teklifler hiç görünmüyordu (`List.Duplicate` satırları yanlış türde kopyalıyordu). Aynı kopyalama fuar ve ekonomi geçmişinde de kullanılıyor.
+- İnşa çubuğunda "Aplik" düğmesi "R" düğmesinin altında kalıyordu.
+- Unity her kapanışta yazı tipindeki hazır harfleri siliyordu; yazı tipinde "Clear Dynamic Data On Build" kapatıldı.
 
 ## Yapılacaklar
-1. Arayüzün 2. adımı.
-2. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
-3. Ofis görünümü: geniş pencereler, dolu sunucu dolapları, karakter çeşitliliği.
-4. Büyüme: departmanlar, dinlenme alanı, tuvalet.
-5. Çevre (yol, ağaç, binalar) en sona yakın.
-6. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
+1. Oyunu fareyle elle oyna: yeni şirket, yürüme, zoom, inşa, iş kabul, işe alım, F5/F9.
+2. Ofis görünümü: eklenecek yeni eşyalar.
+3. Büyüme: departmanlar, dinlenme alanı.
+4. Çevre (yol, ağaç, binalar) en sona yakın.
+5. Windows sürümü en son. `Assets/Data` JSON'ları şu an build'e girmiyor; `StreamingAssets` veya `Resources`'a taşınmalı.
 
 ## Görüntü sistemi (dal: art/modern-office)
 - URP 17.6 ve Linear renk kullanılıyor. Ayarlar: `Assets/Settings`; yeniden kurmak için `SaaSGame > Graphics > Apply Graphics Settings`.

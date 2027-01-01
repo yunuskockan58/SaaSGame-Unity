@@ -177,9 +177,9 @@ namespace SaaSGame.Office
                 }
                 if (section == "office_floor")
                     _floorEntries.Add((mat, hex));
-                else if (section == "back" && BackWallHexes.Contains(hex))
+                else if (section.StartsWith("back") && BackWallHexes.Contains(hex))
                     _wallEntries.Add((mat, hex, section, baseColor));
-                else if ((section == "side" || section == "front" || section == "right") && SideWallHexes.Contains(hex))
+                else if (!section.StartsWith("back") && SideWallHexes.Contains(hex))
                     _wallEntries.Add((mat, hex, section, baseColor));
             }
             _batches.Clear();
@@ -499,17 +499,19 @@ namespace SaaSGame.Office
                 }
             }
 
-            const float wallH = 1.16f;
+            const float wallH = WallView.Height;
             const float capH = 0.06f;
             const float capY = wallH + capH * 0.5f;
 
             _passName = "back";
-            Box(0f, 0.34f, -3.07f, 7.42f, 0.68f, 0.22f, "dad0b9");
-            Box(-2.895f, 0.92f, -3.07f, 1.63f, 0.48f, 0.22f, "dad0b9");
-            Box(3.03f, 0.92f, -3.07f, 1.36f, 0.48f, 0.22f, "dad0b9");
+            const float sill = WallView.WindowBottom, head = WallView.WindowTop, glassH = head - sill, glassY = (sill + head) * 0.5f;
+            Box(0f, sill * 0.5f, -3.07f, 7.42f, sill, 0.22f, "dad0b9");
+            Box(0f, (head + wallH) * 0.5f, -3.07f, 7.42f, wallH - head, 0.22f, "dad0b9");
+            Box(-2.895f, glassY, -3.07f, 1.63f, glassH, 0.22f, "dad0b9");
+            Box(3.03f, glassY, -3.07f, 1.36f, glassH, 0.22f, "dad0b9");
             foreach (var x in new[] { -2.08f, -0.60f, 0.88f, 2.35f })
-                Box(x, 0.92f, -3.07f, 0.08f, 0.48f, 0.24f, "486360");
-            Box(0.135f, 0.68f, -2.99f, 4.58f, 0.06f, 0.32f, "b39470");
+                Box(x, glassY, -3.07f, 0.08f, glassH, 0.24f, "486360");
+            Box(0.135f, sill, -2.99f, 4.58f, 0.06f, 0.32f, "b39470");
             Box(0f, 0.07f, -2.95f, 7.26f, 0.14f, 0.06f, "899486");
             Box(0f, capY, -3.07f, 7.48f, capH, 0.26f, "5a746d");
 
@@ -518,8 +520,8 @@ namespace SaaSGame.Office
             paneMat.hideFlags = HideFlags.HideAndDontSave;
             var panes = GameObject.CreatePrimitive(PrimitiveType.Cube);
             panes.name = "BackWindowPane";
-            panes.transform.localPosition = new Vector3(0.135f, 0.92f, -3.074f);
-            panes.transform.localScale = new Vector3(4.42f, 0.44f, 0.014f);
+            panes.transform.localPosition = new Vector3(0.135f, glassY, -3.074f);
+            panes.transform.localScale = new Vector3(4.42f, glassH, 0.014f);
             var col = panes.GetComponent<Collider>();
             NodeHelpers.SafeDestroy(col);
             var pr = panes.GetComponent<MeshRenderer>();
@@ -544,6 +546,17 @@ namespace SaaSGame.Office
             Box(4.54f, capY, 6.07f, 0.24f, capH, 6.18f, "8f9f98");
             foreach (var z in new[] { 3.05f, 5.05f, 7.05f, 9.04f })
                 Box(4.54f, wallH * 0.5f, z, 0.23f, wallH, 0.10f, "5a746d");
+
+            // Curbs that replace the walls on the camera side.
+            const float low = WallView.LowHeight;
+            _passName = "back_low";
+            Box(0f, low * 0.5f, -3.07f, 7.48f, low, 0.22f, "dad0b9");
+            _passName = "side_low";
+            Box(-3.66f, low * 0.5f, -0.09f, 0.22f, low, 6.18f, "b5c2b6");
+            _passName = "front_low";
+            Box(0.62f, low * 0.5f, 9.04f, 8.04f, low, 0.20f, "bcc5b6");
+            _passName = "right_low";
+            Box(4.54f, low * 0.5f, 6.07f, 0.20f, low, 6.14f, "bcc5b6");
 
             _passName = "outside";
             return panes;
@@ -607,10 +620,7 @@ namespace SaaSGame.Office
             if (_roots.TryGetValue("starter_lot_hardscape", out var slh)) slh.SetActive(!EmptyLotMode);
             if (EmptyLotMode)
             {
-                if (RightScreen != null) RightScreen.SetActive(false);
-                if (FrontScreen != null) FrontScreen.SetActive(false);
-                if (SideScreen != null) SideScreen.SetActive(false);
-                if (BackScreen != null) BackScreen.SetActive(false);
+                HideWalls();
             }
             if (_roots.TryGetValue("office_floor", out var of)) of.SetActive(!EmptyLotMode);
         }
@@ -631,30 +641,26 @@ namespace SaaSGame.Office
             if (EmptyLotMode)
             {
                 if (_roots.TryGetValue("empty_lot_ground", out var elg)) elg.SetActive(true);
-                BackScreen.SetActive(false);
-                SideScreen.SetActive(false);
-                FrontScreen.SetActive(false);
-                RightScreen.SetActive(false);
+                HideWalls();
                 return;
             }
-            if (pov)
-            {
-                BackScreen.SetActive(true);
-                SideScreen.SetActive(true);
-                FrontScreen.SetActive(true);
-                RightScreen.SetActive(true);
-                return;
-            }
-            var focus = focusOpt ?? new Vector3(0.45f, 0f, 2.95f);
-            var h = new Vector3(cameraPos.x - focus.x, 0f, cameraPos.z - focus.z);
-            if (h.sqrMagnitude < 0.0001f) h = new Vector3(cameraPos.x - 0.45f, 0f, cameraPos.z - 2.95f);
-            if (h.sqrMagnitude < 0.0001f) h = new Vector3(1f, 0f, 1f);
-            var viewDir = h.normalized;
-            const float cutawayDot = 0.15f;
-            BackScreen.SetActive(Vector3.Dot(new Vector3(0f, 0f, -1f), viewDir) <= cutawayDot);
-            SideScreen.SetActive(Vector3.Dot(new Vector3(-1f, 0f, 0f), viewDir) <= cutawayDot);
-            FrontScreen.SetActive(Vector3.Dot(new Vector3(0f, 0f, 1f), viewDir) <= cutawayDot);
-            RightScreen.SetActive(Vector3.Dot(new Vector3(1f, 0f, 0f), viewDir) <= cutawayDot);
+            var toCamera = WallView.ToCamera(cameraPos, focusOpt ?? new Vector3(0.45f, 0f, 2.95f));
+            ShowWall(BackScreen, "back_low", WallView.Lowers(pov, toCamera, true, false, true));
+            ShowWall(SideScreen, "side_low", WallView.Lowers(pov, toCamera, false, false, true));
+            ShowWall(FrontScreen, "front_low", WallView.Lowers(pov, toCamera, true, true, false));
+            ShowWall(RightScreen, "right_low", WallView.Lowers(pov, toCamera, false, true, false));
+        }
+
+        private void ShowWall(GameObject wall, string curb, bool lowered)
+        {
+            wall.SetActive(!lowered);
+            if (_roots.TryGetValue(curb, out var low)) low.SetActive(lowered);
+        }
+
+        private void HideWalls()
+        {
+            foreach (var name in new[] { "back", "side", "front", "right", "back_low", "side_low", "front_low", "right_low" })
+                if (_roots.TryGetValue(name, out var wall)) wall.SetActive(false);
         }
 
         public void SetTime(float minute)
@@ -760,7 +766,7 @@ namespace SaaSGame.Office
                 {
                     entry.mat.color = entry.baseColor;
                 }
-                else if (entry.section == "back")
+                else if (entry.section.StartsWith("back"))
                 {
                     var ratio = Mathf.Clamp(Luminance(entry.baseColor) / backRefLum, 0.82f, 1.15f);
                     entry.mat.color = new Color(Mathf.Clamp01(backTarget.r * ratio), Mathf.Clamp01(backTarget.g * ratio), Mathf.Clamp01(backTarget.b * ratio), 1f);

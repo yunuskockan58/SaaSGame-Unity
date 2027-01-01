@@ -18,8 +18,8 @@ namespace SaaSGame.UI
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
         public static readonly Color Card = MenuStyle071.WorkCard;
-        public static readonly Color Sea = Hex("#83dbc7");
-        public static readonly Color Coral = Hex("#ffad99");
+        public static readonly Color Sea = Hex("#1B6E62");
+        public static readonly Color Coral = Hex("#A8322D");
 
         public static string StatusLabel(Menu080 sc, string status) => status switch
         {

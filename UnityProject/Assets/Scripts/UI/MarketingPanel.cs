@@ -109,7 +109,7 @@ namespace SaaSGame.UI
             string effect = loss > 0 ? DisplayText.L("Memnuniyet −%d/gün").Replace("%d", loss.ToString()) : DisplayText.L("Memnuniyet korunuyor");
             Color accent = outage ? MenuStyle071.Gold : (days > 0 ? SubscriberPanel.Danger : SubscriberPanel.Sea);
 
-            var tile = MenuStyle071.Surface(page, swift ? 476 : 25, 56, 439, 105, outage ? Hex("#1e221ee6") : MenuStyle071.WorkCard);
+            var tile = MenuStyle071.Surface(page, swift ? 476 : 25, 56, 439, 105, outage ? Hex("#E8DEC1") : MenuStyle071.WorkCard);
             tile.name = "Rival" + tag;
 
             string state = outage

@@ -86,7 +86,7 @@ namespace SaaSGame.UI
         {
             sc.Put(title, 30, Mathf.RoundToInt(y), 460, 25, 15, MenuStyle071.Muted, parent);
 
-            var box = UiHelpers.CreatePanel(id, parent, Hex("#F1F3F7"));
+            var box = UiHelpers.CreatePanel(id, parent, Hex("#FFFFFF"));
             MenuStyle071.ApplyBoxBorder(box.gameObject, Hex("#D3D9E3"), false);
             MenuStyle071.Place(box, 30, y + 28, 466, 45);
 
@@ -150,14 +150,14 @@ namespace SaaSGame.UI
             sc.ManagementMenu.BoardLine(sc, cardRt, "ScenarioMode0", difficulty + "   √ " + sc.Tx("Seçili", "Selected"), 15, 48, 404, 24, 15, Hex("#14532D"));
             for (int j = 0; j < GarageCopy.Length; j++)
             {
-                sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#5B6475"));
+                sc.ManagementMenu.BoardLine(sc, cardRt, $"ScenarioCopy0_{j}", DisplayText.L(GarageCopy[j]), 15, 80 + 28 * j, 405, 26, 15, j == 0 ? Hex("#1F2430") : Hex("#414A5C"));
             }
 
-            var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#F1F3F7"));
+            var tip = MenuStyle071.Surface(panel, 17, 308, 436, 156, Hex("#FFFFFF"));
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipTitle", sc.Tx("Tek Tip Alan Gideri · 4 Bölme Türü", "Uniform Area Rent · 4 Partition Types"), 16, 12, 404, 26, 16, Hex("#14532D"));
             sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine0", sc.Tx("• Kapalı her 1 m² = $2 / ay kira", "• Every enclosed 1 m² = $2 / month rent"), 16, 46, 404, 24, 14, Hex("#1F2430"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#5B6475"));
-            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#5B6475"));
+            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine1", sc.Tx("• Standart ($25), Yarı Cam ($55), Tam Cam ($90)", "• Standard ($25), Half-Glass ($55), Full Glass ($90)"), 16, 76, 404, 24, 14, Hex("#414A5C"));
+            sc.ManagementMenu.BoardLine(sc, tip, "EmptyLotTipLine2", sc.Tx("• Yalıtımlı Teknik ($75) · Sunucu odası yalıtımı", "• Insulated Tech ($75) · Server room isolation"), 16, 106, 404, 24, 14, Hex("#414A5C"));
             return id;
         }
 

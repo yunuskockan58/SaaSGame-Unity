@@ -88,7 +88,7 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(
                     button,
                     active ? Hex("#CBE3D4") : PanelBg,
-                    Hex("#163329eb"),
+                    Hex("#E3EDFB"),
                     active ? Hex("#CBE3D4") : PanelBg,
                     PanelBg,
                     active ? Hex("#96C2A7") : Inactive,
@@ -117,7 +117,7 @@ namespace SaaSGame.UI
 
             bool earned = detail.GetBool("earned", false);
             float progressVal = earned ? 1f : Mathf.Clamp01((float)detail.GetDouble("progress", 0.0));
-            var track = UiHelpers.CreatePanel("GrowthProgress", card, Hex("#304850"));
+            var track = UiHelpers.CreatePanel("GrowthProgress", card, Hex("#E1E5EC"));
             track.GetComponent<Image>().raycastTarget = false;
             MenuStyle071.Place(track, 19, 147, 476, 9);
             var fill = UiHelpers.CreatePanel("Fill", track, MenuStyle071.Lime);

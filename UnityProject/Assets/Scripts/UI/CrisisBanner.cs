@@ -19,7 +19,7 @@ namespace SaaSGame.UI
 
         public static readonly Color Glass = Hex("#FFFFFFF2");
         public static readonly Color GlassSheet = Hex("#FAFBFCF7");
-        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color GlassSoft = Hex("#FFFFFF");
         public static readonly Color Border = Hex("#DDE2EA");
         public static readonly Color Hairline = Hex("#D3D9E3");
         public static readonly Color Lip = Hex("#D3D9E3");
@@ -27,7 +27,7 @@ namespace SaaSGame.UI
         public static readonly Color HeadLip = Hex("#2A5FB5");
         public static readonly Color OnPrimary = Hex("#F1F5F9");
         public static readonly Color TextPri = Hex("#1F2430");
-        public static readonly Color TextSec = Hex("#5B6475");
+        public static readonly Color TextSec = Hex("#414A5C");
         public static readonly Color Emerald = Hex("#14532D");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color Coral = Hex("#881337");

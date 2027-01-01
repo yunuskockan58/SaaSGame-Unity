@@ -16,6 +16,7 @@ namespace SaaSGame.Tests
             if (!s.StudioAction(new Dictionary<string, object> { ["op"] = "assign", ["id"] = second, ["worker"] = "systems" }))
                 return false;
             if (rack) Hr99Case.Put(s, "rack", new[] { 6, 2 }, new Dictionary<string, object> { ["rot"] = 1 });
+            ModularRacks.StockOldCabinets(s.State);
             return true;
         }
     }

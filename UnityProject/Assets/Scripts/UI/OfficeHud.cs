@@ -24,7 +24,7 @@ namespace SaaSGame.UI
     {
         public static readonly Color Glass = MenuStyle071.Hex("#FFFFFFF2");
         public static readonly Color GlassSheet = MenuStyle071.Hex("#FAFBFCF7");
-        public static readonly Color GlassSoft = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color GlassSoft = MenuStyle071.Hex("#FFFFFF");
         public static readonly Color WorkInset = MenuStyle071.Hex("#E9ECF2");
         public static readonly Color Border = MenuStyle071.Hex("#DDE2EA");
         public static readonly Color Hairline = MenuStyle071.Hex("#D3D9E3");
@@ -33,7 +33,7 @@ namespace SaaSGame.UI
         public static readonly Color HeadLip = MenuStyle071.Hex("#2A5FB5");
         public static readonly Color OnPrimary = MenuStyle071.Hex("#F1F5F9");
         public static readonly Color TextPri = MenuStyle071.Hex("#1F2430");
-        public static readonly Color TextSec = MenuStyle071.Hex("#5B6475");
+        public static readonly Color TextSec = MenuStyle071.Hex("#414A5C");
         public static readonly Color Emerald = MenuStyle071.Hex("#14532D");
         public static readonly Color Amber = MenuStyle071.Hex("#78350F");
         public static readonly Color Coral = MenuStyle071.Hex("#881337");
@@ -102,6 +102,7 @@ namespace SaaSGame.UI
         {
             var rt = UiHelpers.CreatePanel(name, parent, fill);
             MenuStyle071.Place(rt, x, y, w, h);
+            if (w >= 24f && h >= 24f) MenuStyle071.ApplyRounded(rt.GetComponent<Image>());
             if (border.a > 0f)
             {
                 var outline = rt.gameObject.AddComponent<Outline>();
@@ -119,6 +120,11 @@ namespace SaaSGame.UI
 
         public void ToggleJobPopup(Menu080 sc)
         {
+            if (sc.Stage == "company")
+            {
+                JobPopupOpen = false;
+                sc.Nav("play");
+            }
             JobPopupOpen = !JobPopupOpen;
             if (JobPopupOpen) JobPopupFocusPending = true;
             else
@@ -159,6 +165,30 @@ namespace SaaSGame.UI
             if (stageLabel != null) stageLabel.overflowMode = TextOverflowModes.Ellipsis;
         }
 
+        /// <summary>Top edge of the free area below the info strip, and bottom edge above the toolbar.</summary>
+        public const float StripBottom = 46f;
+        public const float DockTop = 654f;
+        private const float DockHeight = 58f;
+        private static readonly Color Good = MenuStyle071.Hex("#227A46");
+
+        private static void Divider(Transform bar, float x, float y, float h)
+        {
+            var line = UiHelpers.CreatePanel("Divider", bar, Hairline);
+            line.GetComponent<Image>().raycastTarget = false;
+            MenuStyle071.Place(line, x, y, 1, h);
+        }
+
+        /// <summary>A bar floating over the office. Drawn at final size, so the density pass skips it.</summary>
+        private static RectTransform FloatingBar(Menu080 sc, string name, float x, float y, float w, float h)
+        {
+            var bar = GlassPanel(sc.Paper, x, y, w, h, MenuStyle071.Hex("#FFFFFFFA"), Hairline, name);
+            var shadow = bar.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = MenuStyle071.Hex("#1F243026");
+            shadow.effectDistance = new Vector2(0f, -2f);
+            UiDensity.Keep(bar);
+            return bar;
+        }
+
         public void Top(Menu080 sc)
         {
             BindLiveFeedback(sc.LiveFeedbackRef);
@@ -169,58 +199,69 @@ namespace SaaSGame.UI
             PillRatio = null;
             PillDot = null;
             var d = sc.Sim.Office;
+            var board = sc.ManagementMenu;
+            var strip = FloatingBar(sc, "OfficeStrip", 12, 8, 1256, StripBottom - 8f);
 
-            var band = GlassPanel(sc.Paper, 20, 10, 320, 40, Glass, Lip, "OfficeSummary");
-            var cashBadge = GlassPanel(band, 6, 5, 134, 30, OkBg, OkEdge, "CashBadge");
-            Balance = sc.ManagementMenu.BoardLine(sc, cashBadge, "Balance", $"${sc.Sim.Cash}", 6, 2, 122, 26, 20, Emerald);
-            Balance.alignment = TextAlignmentOptions.Center;
+            // Cash and today's result
+            MenuStyle071.Icon(strip, "finance", 12, 9, 20);
+            Balance = board.BoardLine(sc, strip, "Balance", $"${sc.Sim.Cash}", 38, 5, 92, 28, 19, sc.Sim.Cash >= 0 ? Emerald : Coral);
+            Balance.alignment = TextAlignmentOptions.MidlineLeft;
+            var net = FinanceSummary.Day(sc.Sim.State, false).GetInt("net", 0);
+            var today = board.BoardLine(sc, strip, "DailyNet", $"{sc.Tx("Bugün", "Today")} {FinancePanel.SignedCash(net)}", 134, 5, 118, 28, 14, net >= 0 ? Good : Coral);
+            today.alignment = TextAlignmentOptions.MidlineLeft;
+            Divider(strip, 260, 9, 20);
 
-            var flow = FinanceSummary.Day(sc.Sim.State, false);
-            var trustVal = Mathf.Clamp(sc.Sim.Trust, 0, 100);
-            var deltaTxt = $"{FinancePanel.SignedCash(flow.GetInt("net", 0))}  ·  {trustVal}%";
-            sc.ManagementMenu.BoardLine(sc, band, "DailyNetTrust", deltaTxt, 146, 5, 166, 19, 12, flow.GetInt("net", 0) >= 0 ? Emerald : Coral);
+            // Trust
+            var trust = Mathf.Clamp(sc.Sim.Trust, 0, 100);
+            var trustColor = trust >= 70 ? Good : (trust >= 40 ? MenuStyle071.Hex("#B47A16") : Danger);
+            board.BoardLine(sc, strip, "TrustCaption", sc.Tx("Güven", "Trust"), 272, 5, 48, 28, 14, TextSec).alignment = TextAlignmentOptions.MidlineLeft;
+            var trustTrack = UiHelpers.CreatePanel("TrustTrack", strip, Track);
+            MenuStyle071.Place(trustTrack, 324, 16, 78, 6);
+            MenuStyle071.Place(UiHelpers.CreatePanel("TrustFill", trustTrack, trustColor), 0, 0, 78f * (trust / 100f), 6);
+            board.BoardLine(sc, strip, "TrustValue", sc.Tx($"%{trust}", $"{trust}%"), 410, 5, 46, 28, 14, TextPri).alignment = TextAlignmentOptions.MidlineLeft;
+            Divider(strip, 464, 9, 20);
 
-            var trustTrack = UiHelpers.CreatePanel("TrustTrack", band, Track);
-            MenuStyle071.Place(trustTrack, 148, 28, 162, 4);
-            var trustColor = trustVal >= 70 ? MenuStyle071.Hex("#227A46") : (trustVal >= 40 ? MenuStyle071.Hex("#B47A16") : Danger);
-            var trustFill = UiHelpers.CreatePanel("TrustFill", trustTrack, trustColor);
-            MenuStyle071.Place(trustFill, 0, 0, 162f * (trustVal / 100f), 4);
+            DrawActiveJobPill(sc, strip);
+            Divider(strip, 796, 9, 20);
 
-            var clock = GlassPanel(sc.Paper, 792, 10, 234, 42, Glass, Lip, "OfficeClock");
-            CalendarStamp = sc.Put("", 8, 2, 216, 15, 11, TextSec, clock);
-            CalendarStamp.name = "OfficeCalendarDate";
-            CalendarStamp.alignment = TextAlignmentOptions.Right;
+            // Date and clock
+            MenuStyle071.Icon(strip, "calendar", 808, 10, 18);
+            CalendarStamp = board.BoardLine(sc, strip, "OfficeCalendarDate", "", 832, 5, 132, 28, 14, TextSec);
+            CalendarStamp.alignment = TextAlignmentOptions.MidlineLeft;
             StampedDay = -1;
-            Watch = sc.Put("", 8, 18, 216, 22, 16, TextPri, clock);
-            Watch.alignment = TextAlignmentOptions.Right;
+            Watch = board.BoardLine(sc, strip, "OfficeTime", "", 970, 5, 124, 28, 17, TextPri);
+            Watch.alignment = TextAlignmentOptions.MidlineLeft;
+            Divider(strip, 1098, 9, 20);
 
-            var speeds = GlassPanel(sc.Paper, 1036, 12, 224, 36, Glass, Lip, "OfficeSpeeds");
+            // Speed
+            var waitingNight = d.ContainsKey("night") && OfficeClock.NightInfo(sc.Sim.State).GetBool("waiting", false);
+            var paused = sc.Building || sc.Stage == "company" || sc.Sim.Phase == 4 || waitingNight;
             for (var i = 0; i < OfficeClock.Speeds.Count; i++)
             {
                 var value = OfficeClock.Speeds[i];
-                var activeSpd = d.GetInt("speed", 1) == value;
-                var btn = sc.Btn($"Speed{value}", value == 0 ? "" : $"{value}×", () => sc.SetSpeed(value), 5 + 43 * i, 4, 40, 28, activeSpd, speeds);
-                var waitingNight = d.ContainsKey("night") && OfficeClock.NightInfo(sc.Sim.State).GetBool("waiting", false);
-                btn.interactable = !(sc.Building || sc.Sim.Phase == 4 || waitingNight);
+                var active = d.GetInt("speed", 1) == value;
+                var btn = sc.Btn($"Speed{value}", value == 0 ? "" : $"{value}×", () => sc.SetSpeed(value), 1104 + 30 * i, 5, 28, 28, active, strip);
+                btn.interactable = !paused;
                 MenuStyle071.ApplyButtonColors(
                     btn,
-                    activeSpd ? Head : Color.clear,
-                    activeSpd ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#1F243014"),
-                    activeSpd ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#1F243024"),
-                    activeSpd ? MenuStyle071.Hex("#94A3B880") : Color.clear,
-                    activeSpd ? HeadLip : Color.clear,
-                    activeSpd ? OnPrimary : TextSec,
-                    activeSpd ? OnPrimary : MenuStyle071.Hex("#64748B"),
-                    12,
-                    activeSpd);
+                    active ? Head : Color.clear,
+                    active ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#1F243014"),
+                    active ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#1F243024"),
+                    active ? MenuStyle071.Hex("#94A3B880") : Color.clear,
+                    Color.clear,
+                    active ? OnPrimary : TextPri,
+                    active ? TextPri : MenuStyle071.Hex("#566177"),
+                    14,
+                    false);
                 if (value == 0)
-                    MenuStyle071.Icon(btn.transform, "pause", 13, 7, 14, !activeSpd);
+                    MenuStyle071.Icon(btn.transform, "pause", 6, 6, 16, !active || paused);
+                board.AttachTooltip(btn.gameObject, sc, value == 0 ? sc.Tx("Duraklat [Boşluk]", "Pause [Space]") : string.Format(sc.Tx("Hız {0}× [{1}]", "Speed {0}× [{1}]"), value, i));
             }
 
-            if (!string.IsNullOrEmpty(sc.Toast) && !Notifications.Opened)
+            if (!string.IsNullOrEmpty(sc.Toast) && !Notifications.Opened && sc.Stage == "play")
             {
-                var msg = GlassPanel(sc.Paper, 390, 94, 500, 32, OkBg, OkEdge, "OfficeToastWrap");
-                var tl = sc.ManagementMenu.BoardLine(sc, msg, "OfficeToast", sc.Toast, 14, 6, 472, 20, 13, Emerald);
+                var msg = GlassPanel(sc.Paper, 390, JobPopupOpen || JobPopupPinned ? 246 : 70, 500, 34, OkBg, OkEdge, "OfficeToastWrap");
+                var tl = board.BoardLine(sc, msg, "OfficeToast", sc.Toast, 14, 4, 472, 26, 15, Emerald);
                 tl.alignment = TextAlignmentOptions.Center;
             }
             UpdateValues(sc);
@@ -230,7 +271,6 @@ namespace SaaSGame.UI
         {
             BindLiveFeedback(sc.LiveFeedbackRef);
             if (sc.Building || !string.IsNullOrEmpty(sc.ConfirmAction)) return;
-            Notifications.Draw(sc);
             if (sc.Sim.Phase > 9) return;
             var crisis = CrisisDirector.Snapshot(sc.Sim.State);
             var snap = InsolvencyTracker.Snapshot(sc.Sim.State);
@@ -245,7 +285,7 @@ namespace SaaSGame.UI
             var stripX = 1260 - stripW;
             var strip = new GameObject("EmergencyStrip", typeof(RectTransform)).GetComponent<RectTransform>();
             strip.SetParent(sc.Paper, false);
-            MenuStyle071.Place(strip, stripX, 56, stripW, 30);
+            MenuStyle071.Place(strip, stripX, 64, stripW, 30);
 
             if (hasCrisis) CrisisBanner.DrawHud(sc, strip, crisisW, crisis.GetDict("active"));
             if (!distress) return;
@@ -263,49 +303,90 @@ namespace SaaSGame.UI
             CrisisBanner.StyleEmergencyPill(btn, accent, 30f, insolvW);
         }
 
+        /// <summary>Icon toolbar at the bottom: company sections, office tools, menu and notifications.</summary>
         public void Dock(Menu080 sc)
         {
-            (string id, string label, Action cb, string icon, int w)[] actions =
+            void Tool(Action action)
             {
-                ("OfficeInfo", DisplayText.L("Yönetim [Tab]"), () => sc.ManagementMenu.SwitchTab(sc, 0), "jobs", 128),
-                ("BuildHUD", DisplayText.L("İnşa [B]"), sc.ToggleBuild, "hammer", 94),
-                ("CameraHUD", DisplayText.L("Kamera [V]"), sc.ToggleStudioCam, "camera", 108),
-                ("HeatmapBtn", DisplayText.L("Isı/Gürültü [H]"), sc.ToggleHeatmap, "heatmap", 134),
-                ("Pause", DisplayText.L("Ayarlar / Kayıt"), () => sc.Nav("pause"), "settings", 132),
-            };
-            var width = 12;
-            foreach (var item in actions) width += item.w + 4;
-            width += 2;
-            var combinedW = width + 8 + 68;
-            var dockX = Mathf.Clamp((1280f - combinedW) * 0.5f, 20f, 1260f - combinedW);
-            var bar = GlassPanel(sc.Paper, dockX, 662, width, 46, Glass, Lip, "OfficeDock");
-            var x = 6;
-            foreach (var item in actions)
-            {
-                var activeBtn = (item.id == "CameraHUD" && sc.Walk) || (item.id == "HeatmapBtn" && sc.HeatmapEnabled);
-                var b = sc.Btn(item.id, item.label, item.cb, x, 5, item.w, 36, activeBtn, bar);
-                MenuStyle071.ApplyButtonColors(
-                    b,
-                    activeBtn ? Head : Color.clear,
-                    activeBtn ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#1F243014"),
-                    activeBtn ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#1F243024"),
-                    Color.clear,
-                    activeBtn ? HeadLip : Color.clear,
-                    activeBtn ? OnPrimary : TextPri,
-                    MenuStyle071.Hex("#64748B"),
-                    12,
-                    activeBtn);
-                var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
-                if (lbl != null)
-                {
-                    lbl.alignment = TextAlignmentOptions.MidlineLeft;
-                    lbl.overflowMode = TextOverflowModes.Ellipsis;
-                    lbl.rectTransform.offsetMin = new Vector2(30f, 0f);
-                    lbl.rectTransform.offsetMax = new Vector2(-8f, 0f);
-                }
-                MenuStyle071.Icon(b.transform, item.icon, 9, 9, 18, !activeBtn);
-                x += item.w + 4;
+                if (sc.Stage == "company") sc.Nav("play");
+                action();
             }
+
+            var items = new List<(string Id, string Label, string Hint, string Icon, bool Active, int Count, Action Run)>();
+            foreach (var dept in sc.ManagementMenu.DockSections(sc))
+                items.Add((dept.Id, dept.Label, dept.Hint, dept.Icon, dept.Active, dept.Count, dept.Open));
+            var sections = items.Count;
+            items.Add(("BuildHUD", sc.Tx("İnşa", "Build"), DisplayText.L("İnşa [B]"), "hammer", false, 0, () => Tool(sc.ToggleBuild)));
+            items.Add(("CameraHUD", sc.Tx("Kamera", "Camera"), DisplayText.L("Kamera [V]"), "camera", sc.Walk, 0, () => Tool(sc.ToggleStudioCam)));
+            var (wallText, wallTextEn) = WallView.Mode switch
+            {
+                WallMode.Up => ("hepsi açık", "all standing"),
+                WallMode.Down => ("hepsi alçak", "all lowered"),
+                _ => ("öndekiler alçak", "front lowered"),
+            };
+            items.Add(("WallsHUD", sc.Tx("Duvar", "Walls"), sc.Tx($"Duvar görünümü: {wallText} [T]", $"Wall view: {wallTextEn} [T]"), "walls", WallView.Mode != WallMode.Cutaway, 0, () => Tool(sc.CycleWalls)));
+            items.Add(("HeatmapBtn", sc.Tx("Isı", "Heat"), DisplayText.L("Isı/Gürültü [H]"), "heatmap", sc.HeatmapEnabled, 0, () => Tool(sc.ToggleHeatmap)));
+            var tools = items.Count;
+            items.Add(("Pause", sc.Tx("Menü", "Menu"), sc.Tx("Ayarlar / Kayıt [Esc]", "Settings / Save [Esc]"), "settings", false, 0, () => sc.Nav("pause")));
+
+            const float itemW = 66f, gap = 4f, split = 13f, pad = 7f;
+            var width = pad * 2f + (items.Count + 1) * (itemW + gap) - gap + split * 2f;
+            var bar = FloatingBar(sc, "OfficeDock", Mathf.Round((1280f - width) * 0.5f), DockTop, width, DockHeight);
+            var x = pad;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (i == sections || i == tools)
+                {
+                    Divider(bar, x + split * 0.5f - gap * 0.5f, 12, DockHeight - 24f);
+                    x += split;
+                }
+                var item = items[i];
+                DockButton(sc, bar, item.Id, item.Label, item.Hint, item.Icon, x, item.Active, item.Count, item.Run);
+                x += itemW + gap;
+            }
+            Notifications.Draw(sc);
+        }
+
+        /// <summary>One toolbar button: icon above a short caption, with an optional count in the corner.</summary>
+        public static Button DockButton(Menu080 sc, RectTransform bar, string id, string label, string hint, string icon, float x, bool active, int count, Action run)
+        {
+            const int w = 66, h = 48;
+            var b = sc.Btn(id, label, run, Mathf.RoundToInt(x), 5, w, h, active, bar);
+            MenuStyle071.ApplyButtonColors(
+                b,
+                active ? Head : Color.clear,
+                active ? MenuStyle071.Hex("#3D7FE0") : MenuStyle071.Hex("#2F6FD01F"),
+                active ? MenuStyle071.Hex("#24549F") : MenuStyle071.Hex("#2F6FD038"),
+                Color.clear,
+                Color.clear,
+                active ? OnPrimary : TextPri,
+                MenuStyle071.Hex("#566177"),
+                13,
+                false);
+            var caption = b.GetComponentInChildren<TextMeshProUGUI>();
+            if (caption != null)
+            {
+                caption.alignment = TextAlignmentOptions.Center;
+                caption.textWrappingMode = TextWrappingModes.NoWrap;
+                caption.rectTransform.offsetMin = new Vector2(1f, 1f);
+                caption.rectTransform.offsetMax = new Vector2(-1f, -29f);
+            }
+            MenuStyle071.Icon(b.transform, icon, (w - 24) * 0.5f, 4, 24, !active);
+            if (count > 0) CountBadge(b.transform, w - 25, 2, count);
+            sc.ManagementMenu.AttachTooltip(b.gameObject, sc, hint);
+            return b;
+        }
+
+        public static void CountBadge(Transform parent, float x, float y, int count)
+        {
+            var badge = UiHelpers.CreatePanel("Badge", parent, MenuStyle071.Hex("#D9480F"));
+            badge.GetComponent<Image>().raycastTarget = false;
+            MenuStyle071.ApplyRounded(badge.GetComponent<Image>());
+            MenuStyle071.Place(badge, x, y, 22, 17);
+            var num = MenuStyle071.Label(badge, count < 100 ? count.ToString() : "99+", 12, Color.white);
+            num.alignment = TextAlignmentOptions.Center;
+            num.textWrappingMode = TextWrappingModes.NoWrap;
+            MenuStyle071.Place(num.rectTransform, 0, 0, 22, 17);
         }
 
         public void UpdateValues(Menu080 sc)
@@ -332,10 +413,7 @@ namespace SaaSGame.UI
                 var capLbl = CloudInspector.Find("CloudInspectCapacity")?.GetComponent<TextMeshProUGUI>();
                 if (capLbl != null)
                 {
-                    capLbl.text = FormatPercentD(
-                        DisplayText.L("Yerel yuva: %d · aktif klima: %d"),
-                        live.GetInt("local_capacity", 0),
-                        live.GetInt("ac", 0));
+                    capLbl.text = DatacenterPanel.CapacityText(sc, sc.InspectedFixture, item, live);
                 }
             }
             var en = DisplayText.Locale == "en";
@@ -345,13 +423,13 @@ namespace SaaSGame.UI
                     ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
                     : new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" };
                 var dow = dows[((day - 1) % 7 + 7) % 7];
-                CalendarStamp.text = $"{dow}   {OfficeClock.DateText(day, en)}";
+                CalendarStamp.text = $"{dow}, {OfficeClock.DateText(day, en)}";
                 StampedDay = day;
             }
             var lunch = t >= 720 && t < 780;
             var time = $"{t / 60:D2}:{t % 60:D2}";
             if (d.ContainsKey("night")) time += "   " + sc.Tx("Gece", "Night");
-            else if (sc.Building || d.GetInt("speed", 1) == 0) time += "  II";
+            else if (sc.Building || sc.Stage == "company" || d.GetInt("speed", 1) == 0) time += "  " + sc.Tx("Durdu", "Paused");
             else if (lunch) time += "  " + sc.Tx("Öğle", "Lunch");
             else if (t >= OfficeClock.CloseFor(sc.Sim.State)) time += "  " + sc.Tx("Paydos", "Closed");
             else if (t >= 1080) time += "  " + sc.Tx("Ek mesai", "Overtime");
@@ -491,7 +569,7 @@ namespace SaaSGame.UI
             }
             var activeWork = sc.Working || teamActive;
 
-            if (PillBar != null) PillBar.sizeDelta = new Vector2(88f * p, 8f);
+            if (PillBar != null) PillBar.sizeDelta = new Vector2(84f * p, 6f);
             if (PillRatio != null) PillRatio.text = pctText;
             if (PillDot != null)
             {
@@ -681,43 +759,53 @@ namespace SaaSGame.UI
             }
         }
 
-        public void DrawActiveJobPill(Menu080 sc)
+        /// <summary>The running job inside the info strip; clicking it opens the details.</summary>
+        private void DrawActiveJobPill(Menu080 sc, RectTransform strip)
         {
+            const int x = 470, w = 320, h = 30;
             if (string.IsNullOrEmpty(sc.Sim.Office.GetString("job", "")))
             {
                 JobPopupOpen = false;
                 JobPopupPinned = false;
+                var idle = sc.Put(sc.Tx("Şu an aktif iş yok", "No active job"), x + 12, 5, w - 24, 28, 14, TextSec, strip);
+                idle.name = "NoActiveJob";
+                idle.alignment = TextAlignmentOptions.Center;
                 return;
             }
-            var pill = GlassPanel(sc.Paper, 360, 12, 412, 36, Glass, Lip, "ActiveJobPill");
-            var hit = sc.Btn("ActiveJobPillBtn", "", () => ToggleJobPopup(sc), 0, 0, 412, 36, false, pill);
-            MenuStyle071.ApplyButtonColors(hit, Color.clear, MenuStyle071.Hex("#1F243010"), MenuStyle071.Hex("#1F24301C"), Color.clear, Color.clear, TextPri, TextSec, 12, false);
+            var hit = sc.Btn("ActiveJobPillBtn", "", () => ToggleJobPopup(sc), x, 4, w, h, false, strip);
+            MenuStyle071.ApplyButtonColors(hit, Color.clear, MenuStyle071.Hex("#1F243010"), MenuStyle071.Hex("#1F24301C"), Color.clear, Color.clear, TextPri, TextSec, 14, false);
+            var pill = hit.transform;
 
             var dotRt = UiHelpers.CreatePanel("ActiveJobDot", pill, Fill);
             dotRt.GetComponent<Image>().raycastTarget = false;
-            MenuStyle071.Place(dotRt, 13, 13, 10, 10);
+            MenuStyle071.Place(dotRt, 8, 11, 8, 8);
             PillDot = dotRt.GetComponent<Image>();
 
-            var nameLbl = sc.Put(JobShortTitle(sc), 30, 8, 224, 20, 12, TextPri, pill);
-            nameLbl.name = "ActiveJobPillName";
-            nameLbl.overflowMode = TextOverflowModes.Ellipsis;
+            var nameLbl = sc.ManagementMenu.BoardLine(sc, pill, "ActiveJobPillName", JobShortTitle(sc), 24, 2, 156, 26, 14, TextPri);
+            nameLbl.alignment = TextAlignmentOptions.MidlineLeft;
+            nameLbl.raycastTarget = false;
 
             var track = UiHelpers.CreatePanel("PillTrack", pill, Track);
             track.GetComponent<Image>().raycastTarget = false;
-            MenuStyle071.Place(track, 260, 14, 88, 8);
+            MenuStyle071.Place(track, 184, 12, 84, 6);
             PillBar = UiHelpers.CreatePanel("PillBar", track, Fill);
             PillBar.GetComponent<Image>().raycastTarget = false;
-            MenuStyle071.Place(PillBar, 0, 0, 0, 8);
+            MenuStyle071.Place(PillBar, 0, 0, 0, 6);
 
-            PillRatio = sc.Put("0%", 354, 8, 44, 20, 12, Head, pill);
+            PillRatio = sc.Put("0%", 272, 2, 42, 26, 14, TextPri, pill);
             PillRatio.name = "ActiveJobPillPct";
-            PillRatio.alignment = TextAlignmentOptions.Right;
+            PillRatio.raycastTarget = false;
+            PillRatio.alignment = TextAlignmentOptions.MidlineRight;
+        }
+
+        private void DrawJobPopup(Menu080 sc)
+        {
             if (!(JobPopupOpen || JobPopupPinned)) return;
 
-            var popY = sc.Paper.Find("EmergencyStrip") != null ? 92 : 54;
+            var popY = sc.Paper.Find("EmergencyStrip") != null ? 102 : 64;
             var (_, _, actions) = Decisions(sc);
             var popH = actions.Count > 0 ? 166 : 128;
-            var popup = GlassPanel(sc.Paper, 360, popY, 412, popH, GlassSheet, Hairline, "ActiveJobPopup");
+            var popup = GlassPanel(sc.Paper, 434, popY, 412, popH, GlassSheet, Hairline, "ActiveJobPopup");
             ProgressPanel(sc, popup);
             if (JobPopupFocusPending)
             {
@@ -1196,7 +1284,7 @@ namespace SaaSGame.UI
         {
             if (sc.Building || sc.Quick.Active() || !string.IsNullOrEmpty(sc.ConfirmAction) || sc.Sim.Phase == 4 || sc.Sim.Phase == 7) return;
             if (sc.Data().GetDict("items").ContainsKey(sc.SelectedItem)) return;
-            var y = sc.Paper.Find("EmergencyStrip") != null ? 96 : 88;
+            const int y = 68;
             if (StartingScenarios.Active(sc.Sim.State))
             {
                 ScenarioPanel.Hud(sc, y);
@@ -1224,7 +1312,7 @@ namespace SaaSGame.UI
             if (compact) return;
 
             sc.ManagementMenu.BoardLine(sc, card, "GuideStepTitle", copy[0], 14, 38, 276, 24, 16, TextPri);
-            var desc = sc.Put(copy[1], 14, 64, 276, 42, 13, TextSec, card);
+            var desc = sc.Put(copy[1], 14, 64, 276, 44, 14, TextSec, card);
             desc.name = "GuideStepText";
             desc.textWrappingMode = TextWrappingModes.Normal;
             desc.overflowMode = TextOverflowModes.Ellipsis;
@@ -1264,12 +1352,12 @@ namespace SaaSGame.UI
             {
                 var r = OfficeClock.NightInfo(s.State);
                 var high = s.Phase == 4 || r.GetBool("waiting", false) || r.GetBool("acknowledged", false);
-                NightPanel(sc, sc.Paper, 22, high ? 492 : 546, 1236);
+                NightPanel(sc, sc.Paper, 22, high ? 482 : 536, 1236);
                 return;
             }
             if (s.Phase == 8 && s.Subscribers.GetBool("free_continue", false) && s.Office.ContainsKey("night_report") && !sc.Quick.Active())
             {
-                NightPanel(sc, sc.Paper, 22, 492, 1236);
+                NightPanel(sc, sc.Paper, 22, 482, 1236);
                 return;
             }
             var quote = OfficeClock.OvertimeQuote(s.State);
@@ -1287,12 +1375,12 @@ namespace SaaSGame.UI
             }
             if (!string.IsNullOrEmpty(s.Office.GetString("job", "")))
             {
-                DrawActiveJobPill(sc);
+                DrawJobPopup(sc);
                 UpdateValues(sc);
                 return;
             }
             if (!closing) return;
-            var panel = GlassPanel(sc.Paper, 22, 562, 1236, 86, GlassSheet, Hairline, "OfficeDecisionBar");
+            var panel = GlassPanel(sc.Paper, 22, 548, 1236, 86, GlassSheet, Hairline, "OfficeDecisionBar");
             var (title, subtitle, actions) = Decisions(sc);
             if (!string.IsNullOrEmpty(title))
             {

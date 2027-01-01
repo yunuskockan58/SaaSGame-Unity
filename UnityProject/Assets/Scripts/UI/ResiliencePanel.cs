@@ -55,7 +55,7 @@ namespace SaaSGame.UI
 
             bool warning = d.GetBool("warning", false);
             bool enrolled = d.GetBool("enrolled", false);
-            var band = MenuStyle071.Surface(panel, 26, 91, 887, 69, warning ? Hex("#E8DEC1") : Hex("#F1F3F7"));
+            var band = MenuStyle071.Surface(panel, 26, 91, 887, 69, warning ? Hex("#E8DEC1") : Hex("#FFFFFF"));
             string whenText = string.Format(sc.Tx("Gün {0}", "Day {0}"), d.GetInt("warning_day", 1));
             string forecast = enrolled ? sc.Tx("Ağ Yoğunluğu Uyarısı", "Traffic surge warning") : sc.Tx("Planı etkinleştirirsen: ağ yoğunluğu", "If you opt in: traffic surge");
             SubscriberPanel.Line(sc, band, "ResilienceWarning", warning ? $"{forecast}  ·  {whenText}" : sc.Tx("Ağ görünümü  ·  Olağan", "Traffic outlook  ·  Normal"), 14, 5, 855, 28, 19, warning ? Amber : Teal);

@@ -880,6 +880,12 @@ namespace SaaSGame.Core.Office
             return sides[Math.Abs(item.GetOrDefault<int>("rot", 0)) % 4];
         }
 
+        private static Vector2 _FromWall(Dictionary<string, object> d, Dictionary<string, object> item)
+        {
+            var wall = EquipmentRules.WallSide(d, item);
+            return new Vector2(-wall.X, -wall.Y);
+        }
+
         private static Vector3 _SidePoint(Dictionary<string, object> item, Vector2 direction)
         {
             var f = StudioLayout.Footprint(item);
@@ -932,8 +938,11 @@ namespace SaaSGame.Core.Office
 
         public static bool SocialKind(string kind)
         {
-            return kind == "sofa" || kind == "snack" || kind == "meeting";
+            return kind == "sofa" || kind == "snack" || kind == "meeting" || kind == "kitchen" || kind == "toilet";
         }
+
+        /// <summary>What a person goes to this item for: a kitchen is a better place to get a snack.</summary>
+        public static string SocialGoal(string kind) => kind == "kitchen" ? "snack" : kind;
 
         public static float SocialHeading(Dictionary<string, object> item)
         {
@@ -1030,7 +1039,7 @@ namespace SaaSGame.Core.Office
             if (SocialKind(item.GetOrDefault<string>("kind", ""))) return SocialSpot(d, start, item, annex, grid);
             if (!Scoped(d)) return InteractionSpot(d, start, item, annex);
             if (grid == null) grid = MakeGrid(d, start, annex);
-            var preferred = StudioLayout.WallAttached(item) ? new Vector2(0, -1) : _Face(item);
+            var preferred = StudioLayout.WallAc(item) ? _FromWall(d, item) : _Face(item);
             foreach (var direction in new List<Vector2> { preferred, new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1) })
             {
                 var point = _SidePoint(item, direction);

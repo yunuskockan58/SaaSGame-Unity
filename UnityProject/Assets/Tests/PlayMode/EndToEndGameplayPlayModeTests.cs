@@ -8,6 +8,7 @@ using SaaSGame.Core.Office;
 using SaaSGame.Core.Sim;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -692,6 +693,127 @@ namespace SaaSGame.Tests.PlayMode
 
             Assert.AreEqual(0, _jobTempWarnings.Count,
                 $"Zero JobTempAlloc warnings expected in PlayMode, got: {string.Join(" | ", _jobTempWarnings)}");
+        }
+
+        /// <summary>Clicks a point of the screen the way the mouse does: whatever is on top there gets the click.</summary>
+        private static string ClickAt(Vector2 point)
+        {
+            var system = EventSystem.current;
+            Assert.IsNotNull(system, "EventSystem missing");
+            var pointer = new PointerEventData(system) { position = point, button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            system.RaycastAll(pointer, hits);
+            if (hits.Count == 0) return "";
+            var target = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
+            if (target == null) return "";
+            var name = target.name;
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+            return name;
+        }
+
+        private static Vector2 MiddleOf(Component c)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)c.transform).GetWorldCorners(corners);
+            return (corners[0] + corners[2]) * 0.5f;
+        }
+
+        [UnityTest]
+        public IEnumerator ToolbarAndSidePanel_AnswerRealMouseClicks()
+        {
+            var menuType = GameType("SaaSGame.UI.Menu080");
+            yield return SceneManager.LoadSceneAsync("Menu", LoadSceneMode.Single);
+            object menu = null;
+            for (var i = 0; i < 300; i++)
+            {
+                menu = UnityEngine.Object.FindAnyObjectByType(menuType);
+                if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
+                yield return null;
+            }
+            Assert.IsNotNull(menu);
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            yield return null;
+            yield return null;
+            var cam = GetMember(menu, "IsoCamera") as Camera;
+            var plain = cam.projectionMatrix;
+
+            foreach (var id in new[] { "Tab0", "TabInfra", "TabMarket", "Tab3", "Tab1" })
+            {
+                // The toolbar stays usable while a panel is open.
+                Assert.AreEqual(id, ClickAt(MiddleOf(FindButton(menu, id))), "toolbar button must be on top");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual("company", GetMember(menu, "Stage"), id);
+                var window = FindChildComponent<Image>(menu, "ManagementWindow");
+                Assert.IsNotNull(window, id + " should open the side panel");
+                var corners = new Vector3[4];
+                window.rectTransform.GetWorldCorners(corners);
+                Assert.LessOrEqual(corners[2].x, Screen.width + 1f, id + ": panel must come to rest inside the screen");
+                Assert.Greater(corners[0].x, Screen.width * 0.25f, id + ": the office must stay visible next to the panel");
+            }
+            Assert.AreNotEqual(plain, cam.projectionMatrix, "the office view moves aside for the panel");
+
+            Assert.AreEqual("Close", ClickAt(MiddleOf(FindButton(menu, "Close"))));
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.AreEqual("play", GetMember(menu, "Stage"));
+            Assert.AreEqual(plain.m02, cam.projectionMatrix.m02, 0.001f, "the office view returns to the middle");
+            Assert.AreEqual(plain.m03, cam.projectionMatrix.m03, 0.001f, "the office view returns to the middle");
+
+            ClickAt(MiddleOf(FindButton(menu, "Tab0")));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual("ManagementScrim", ClickAt(new Vector2(Screen.width * 0.1f, Screen.height * 0.5f)));
+            yield return null;
+            Assert.AreEqual("play", GetMember(menu, "Stage"), "clicking the office closes the panel");
+
+            Assert.AreEqual("BuildHUD", ClickAt(MiddleOf(FindButton(menu, "BuildHUD"))));
+            yield return null;
+            Assert.IsTrue((bool)GetMember(menu, "Building"));
+        }
+
+        [UnityTest]
+        public IEnumerator PointingAtAWall_TakesThatWall()
+        {
+            var menuType = GameType("SaaSGame.UI.Menu080");
+            yield return SceneManager.LoadSceneAsync("Menu", LoadSceneMode.Single);
+            object menu = null;
+            for (var i = 0; i < 300; i++)
+            {
+                menu = UnityEngine.Object.FindAnyObjectByType(menuType);
+                if (menu != null && (GetMember(menu, "Paper") as RectTransform) != null && (GetMember(menu, "StageCam") as Camera) != null) break;
+                yield return null;
+            }
+            Assert.IsNotNull(menu);
+            Call(menu, "BeginOffice", new Dictionary<string, object> { ["company"] = "QA", ["name"] = "Ada", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+            yield return null;
+
+            // A closed 8 x 6 room from cell (8, 2); its back walls stand, the two near ones are lowered.
+            var edges = new List<object>();
+            for (var x = 8; x < 16; x++) { edges.Add($"h:{x},2"); edges.Add($"h:{x},8"); }
+            for (var y = 2; y < 8; y++) { edges.Add($"v:8,{y}"); edges.Add($"v:16,{y}"); }
+            Assert.IsTrue((bool)Call(GetMember(menu, "Sim"), "StudioAction", new Dictionary<string, object> { ["op"] = "add_walls", ["edges"] = edges, ["kind"] = "office", ["type"] = "office_std" }));
+            Assert.IsTrue((bool)Call(GetMember(menu, "Sim"), "StudioAction", new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = "v:8,3", ["door"] = true, ["door_type"] = "wood" }));
+            Call(menu, "SyncStudio");
+            Call(menu, "ToggleBuild");
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            var cam = GetMember(menu, "IsoCamera") as Camera;
+            Vector3 At(float cx, float y, float cz) => new Vector3(-3.3f + cx * 0.6f, y, 3.0f + cz * 0.6f);
+            Dictionary<string, object> Aim(string tool, Vector3 point)
+            {
+                Call(menu, "ChooseTool", tool);
+                Call(menu, "PointDesign", (Vector2)cam.WorldToScreenPoint(point));
+                return GetMember(menu, "Candidate") as Dictionary<string, object>;
+            }
+
+            Assert.AreEqual("h:11,2", Aim("free_window", At(11.5f, 1.5f, 2f))["edge"], "window on the back wall");
+            Assert.AreEqual("v:8,5", Aim("free_door", At(8f, 1.5f, 5.5f))["edge"], "door on the side wall");
+
+            var back = Aim("ac", At(11.5f, 2f, 2f));
+            CollectionAssert.AreEqual(new List<object> { 11, 2 }, (List<object>)back["pos"]);
+            Assert.AreEqual(0, back["rot"]);
+            var side = Aim("ac", At(8f, 2f, 5.5f));
+            CollectionAssert.AreEqual(new List<object> { 8, 5 }, (List<object>)side["pos"]);
+            Assert.AreEqual(1, side["rot"]);
+            Assert.AreEqual("", Call(GetMember(menu, "Sim"), "StudioReason", side));
         }
     }
 }

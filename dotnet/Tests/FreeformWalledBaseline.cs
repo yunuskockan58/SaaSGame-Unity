@@ -23,6 +23,7 @@ namespace SaaSGame.Tests
                 ["rect"] = new List<object> { 1, 1, 3, 3 },
             }));
             Assert.NotEqual("", Hr99Case.Put(s, "rack", new[] { 1, 2 }));
+            ModularRacks.StockOldCabinets(s.State);
             Assert.NotEqual("", Hr99Case.Put(s, "ac", new[] { 1, 3 }));
 
             for (var i = 0; i < 3; i++) s.TeamWork(1);

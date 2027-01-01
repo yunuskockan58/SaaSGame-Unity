@@ -473,6 +473,11 @@ namespace SaaSGame.Core.Sim
 
             string why = StudioLayout.Reason(data, a, Cash);
             if (why != "") return why;
+            if (op == "store" || op == "remove" || op == "sell" || op == "bulldoze")
+            {
+                var leaving = op == "bulldoze" ? a.GetList("items") : new List<object> { a.GetString("id", "") };
+                if (leaving.Any(id => ModularRacks.FilledU(State, id.ToString()) > 0)) return "rack_filled";
+            }
 
             if (activePlant && op == "move")
             {
@@ -564,6 +569,7 @@ namespace SaaSGame.Core.Sim
                 if (!OpenCompanyContinuation() || !CompanyPost($"studio|{data.GetList("log").Count}|{cost}")) return false;
             }
             Studio = trial;
+            ModularRacks.DropMissing(State);
             if (!attach)
             {
                 Cash -= cost;

@@ -66,6 +66,19 @@ namespace SaaSGame.Tests
         }
 
         [Fact]
+        public void Snapshot_OffersAreReadableRows()
+        {
+            var s = Fresh(500, 100);
+            var offers = BankLoans.Snapshot(s.State).GetList("offers");
+            Assert.Equal(BankLoans.Ids.Count, offers.Count);
+            foreach (var offer in offers)
+            {
+                var row = Assert.IsType<Dictionary<string, object>>(offer);
+                Assert.True(row.GetInt("net", 0) > 0);
+            }
+        }
+
+        [Fact]
         public void ThreeMissedDays_TriggerDefaultBanOnceAndEarlyPayoffKeepsBan()
         {
             var s = Fresh(500, 100);

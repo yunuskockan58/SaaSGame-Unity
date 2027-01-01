@@ -20,6 +20,13 @@ namespace SaaSGame.Core.Office
         /// <summary>Distance in grid cells at which a lamp stops helping the people around it.</summary>
         public const double FloorLampReach = 7.0;
         public const double WallLampReach = 5.0;
+        public const double DecorReach = 7.0;
+
+        /// <summary>Most that decoration and daylight can add to the comfort of a desk.</summary>
+        public const double DecorBonus = 0.035;
+        public const double WindowBonus = 0.01;
+        public const double WindowBonusMax = 0.04;
+        private static object _wallsSeen;
 
         public static readonly Vector3 ENTRY = new Vector3(0, 0, 2.64f);
         public static readonly double[] CHAIR = { 0.93, 0.81, 0.68 };
@@ -55,6 +62,17 @@ namespace SaaSGame.Core.Office
         private static Dictionary<string, object> _open = new Dictionary<string, object>();
         private static Dictionary<string, Dictionary<string, object>> _stations = new Dictionary<string, Dictionary<string, object>>();
         private static int _meetingState = -1;
+        private static string _emptyRacks = "";
+
+        /// <summary>Cabinets with nothing in them, as ";i4;i9;". They have no fans, so they make no noise.</summary>
+        private static string EmptyRacks(Dictionary<string, object> s, Dictionary<string, object> items)
+        {
+            var ids = ";";
+            foreach (var kv in items)
+                if (kv.Value is Dictionary<string, object> e && e.GetString("kind") == "rack" && Sim.ModularRacks.FilledU(s, kv.Key) == 0)
+                    ids += kv.Key + ";";
+            return ids;
+        }
 
         public static string Zone(Dictionary<string, object> d, Dictionary<string, object> item)
         {
@@ -91,6 +109,12 @@ namespace SaaSGame.Core.Office
         {
             var flags = d.GetInt("scope", 0) + 2 * (d.GetBool("open_floor", false) ? 1 : 0) + 4 * (d.GetBool("annex_floor", false) ? 1 : 0);
             var items = d.GetDict("items");
+            d.TryGetValue("walls", out var wallsNow);
+            if (!ReferenceEquals(wallsNow, _wallsSeen))
+            {
+                _wallsSeen = wallsNow;
+                _stations.Clear();
+            }
             var room = d.GetList("room");
             var rooms = d.GetDict("rooms");
             var plots = d.GetDict("plots");
@@ -135,11 +159,17 @@ namespace SaaSGame.Core.Office
             }
         }
 
-        private static Dictionary<string, object> Environment(Dictionary<string, object> d, string id)
+        private static Dictionary<string, object> Environment(Dictionary<string, object> s, Dictionary<string, object> d, string id)
         {
+            var emptyRacks = EmptyRacks(s, d.GetDict("items"));
             lock (_geoLock)
             {
                 SyncGeometry(d);
+                if (emptyRacks != _emptyRacks)
+                {
+                    _emptyRacks = emptyRacks;
+                    _stations.Clear();
+                }
                 if (_stations.TryGetValue(id, out var cached)) return cached;
                 return _BuildEnvironmentLocked(d, id);
             }
@@ -153,6 +183,7 @@ namespace SaaSGame.Core.Office
             var f = StudioLayout.Footprint(desk);
             var center = RectCenter(f);
             var plant = 0.0;
+            var decor = 0.0;
             var sound = 0.0;
             var fans = 0.0;
             var roomRack = false;
@@ -190,6 +221,11 @@ namespace SaaSGame.Core.Office
                 }
                 if (kind == "ops_kiosk") kioskPresent = true;
                 if (kind == "coffee" && e.GetBool("power", true) && !e.GetBool("fault", false)) coffeeItems.Add(e);
+                if (key != id && (kind == "painting" || kind == "rug" || kind == "bookshelf") && Zone(d, e) == area)
+                {
+                    decor += 0.5 * Math.Max(0.0, 1.0 - center.DistanceTo(RectCenter(StudioLayout.Footprint(e))) / DecorReach);
+                    continue;
+                }
                 if (key == id || (kind != "floor_lamp" && kind != "wall_lamp" && kind != "plant" && kind != "decor_plant" && kind != "rack" && kind != "office_rack" && kind != "annex_rack" && kind != "annex_rack2" && kind != "desk"))
                     continue;
                 if (Zone(d, e) != area) continue;
@@ -203,7 +239,7 @@ namespace SaaSGame.Core.Office
                 {
                     if (near > 0) neighbors[key] = 0.20 * near;
                 }
-                else if (e.GetBool("power", true) && !e.GetBool("fault", false))
+                else if (e.GetBool("power", true) && !e.GetBool("fault", false) && !_emptyRacks.Contains(";" + key + ";"))
                 {
                     var unisolatedRack = kind == "rack" && (area == "office" || areaRm.GetString("kind") != "server");
                     if (unisolatedRack)
@@ -240,6 +276,8 @@ namespace SaaSGame.Core.Office
                 { "cpu", cpu },
                 { "pc_id", pcId },
                 { "plant", plant },
+                { "decor", Math.Min(1.0, decor) },
+                { "windows", d.GetDict("walls").Count == 0 ? 0 : StudioLayout.RoomEnclosing(d, f).GetInt("window_count", 0) },
                 { "lamp", lamp },
                 { "area_light", Math.Min(1.0, areaLight) },
                 { "noise", sound },
@@ -284,7 +322,7 @@ namespace SaaSGame.Core.Office
                 }
                 return output;
             }
-            var b = Environment(d, deskId);
+            var b = Environment(s, d, deskId);
             var hosts = s.GetDict("hosts");
             var temp = 22.0;
             var openHw = _open.Count > 0 ? CloudDatacenter.OpenHardware(d, s) : CloudDatacenter.OpenHardware(d);
@@ -358,7 +396,8 @@ namespace SaaSGame.Core.Office
                 cause = loud ? (hot ? "both" : "noise") : (hot ? "heat" : "");
             }
             var shade = minute < 960.0 ? 0.0 : Math.Min(b.GetBool("lamp", false) ? 0.045 : 0.09, 0.09 - 0.08 * b.GetDouble("area_light", 0.0));
-            var livingLight = 1.0 + 0.065 * b.GetDouble("plant", 0.0) - shade;
+            var daylight = minute < 960.0 ? Math.Min(WindowBonusMax, WindowBonus * b.GetInt("windows", 0)) : 0.0;
+            var livingLight = 1.0 + 0.065 * b.GetDouble("plant", 0.0) + DecorBonus * b.GetDouble("decor", 0.0) + daylight - shade;
             var thermal = MathHelpers.Clamp((Math.Max(0.0, temp - 24.0) + Math.Max(0.0, 20.0 - temp)) / 18.0, 0.0, 1.0);
             var pcMult = EquipmentMaintenance.PcFactor(s, b.GetString("pc_id"));
             var cpuEff = b.GetDouble("cpu", 1.0) * pcMult;

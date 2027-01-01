@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using SaaSGame.Adapters;
 using SaaSGame.Core;
 using SaaSGame.Core.Office;
+using SaaSGame.Core.Sim;
+using SaaSGame.Office;
 using SaaSGame.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -12,7 +15,16 @@ using CoreInt2 = SaaSGame.Core.Int2;
 
 public static class CaptureUnityScreens
 {
-    private static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "Screens"));
+    // Optional command line switches: -shotWidth 1280 -shotLang en -shotDir Screens720en
+    private static string Switch(string name, string fallback)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var at = Array.IndexOf(args, name);
+        return at >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
+    }
+
+    private static int UiWidth => int.Parse(Switch("-shotWidth", "1600"));
+    private static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", Switch("-shotDir", "Screens")));
 
     [MenuItem("SaaSGame/QA/Capture Screens")]
     public static void Run()
@@ -208,6 +220,105 @@ public static class CaptureUnityScreens
         }
     }
 
+    /// <summary>Every page of the side panel, plus a list of texts that do not fit their box.</summary>
+    [MenuItem("SaaSGame/QA/Capture Management")]
+    public static void Management()
+    {
+        Directory.CreateDirectory(OutDir);
+        var prevLocale = DisplayText.Locale;
+        _measured = 0;
+        var tight = new SortedSet<string>(StringComparer.Ordinal);
+        try
+        {
+            DisplayText.Change(Switch("-shotLang", "tr"));
+            EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
+            var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
+            menu.OnReady();
+            menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "turnaround", false);
+            var canvas = menu.transform.Find("MenuCanvas").GetComponent<Canvas>();
+            var m = menu.ManagementMenu;
+            void Shot(string name)
+            {
+                Capture(menu, canvas, menu.IsoCamera, name + ".png");
+                CollectTight(menu.Paper, name, tight);
+            }
+
+            Shot("30_play");
+            menu.OfficeHudRef.ToggleNotifications(menu);
+            Shot("31_notifications");
+            menu.OfficeHudRef.ToggleNotifications(menu);
+            foreach (var route in new[] { "jobs", "studio", "subscribers", "prepaid", "datacenter", "racks", "maintenance", "vps", "managed", "marketing", "fairs", "tech", "milestones", "team", "policies", "shop", "finance", "loans", "charts", "annual" })
+            {
+                m.OpenRoute(menu, route);
+                Shot("40_" + route);
+            }
+            foreach (var kv in menu.Sim.Studio.GetDict("items"))
+            {
+                if (!(kv.Value is Dictionary<string, object> row) || row.GetString("kind", "") != "rack") continue;
+                var cash = menu.Sim.Cash;
+                menu.Sim.Cash = 5000;
+                foreach (var type in new[] { "server_1u", "nas_1u" }) ModularRacks.InstallModule(menu.Sim.State, kv.Key, type);
+                menu.Sim.Cash = cash;
+                menu.StudioSet.SyncModularRacks(menu.Data());
+                m.OpenRacks(menu, kv.Key);
+                Shot("45_rack_filled");
+                menu.Nav("play");
+                menu.SelectedItem = kv.Key;
+                menu.Refresh();
+                Shot("46_rack_card");
+                menu.SelectedItem = "";
+                break;
+            }
+            m.OpenRoute(menu, "team");
+            m.ShowGroup(menu, 2);
+            Shot("41_team_roster");
+            m.OpenHybrid(menu);
+            Shot("42_team_planner");
+            menu.Nav("play");
+            menu.ToggleBuild();
+            for (var i = 0; i < Menu080.BuildGroups.Length; i++)
+            {
+                menu.SelectBuildGroup(i);
+                Shot("43_build_" + i);
+            }
+            foreach (var tool in new[] { "free_window", "rug", "kitchen", "toilet" })
+            {
+                menu.ChooseTool(tool);
+                Shot("43_build_" + tool);
+            }
+            menu.ToggleBuild();
+            menu.Order("support");
+            menu.OfficeHudRef.JobPopupOpen = true;
+            menu.Refresh();
+            Shot("44_job");
+            Debug.Log($"[CAPTURE_OK] tight texts: {tight.Count} of {_measured}\n" + string.Join("\n", tight));
+            File.WriteAllLines(Path.Combine(OutDir, "tight.txt"), tight);
+        }
+        finally
+        {
+            DisplayText.Change(string.IsNullOrEmpty(prevLocale) ? "tr" : prevLocale);
+            EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
+        }
+    }
+
+    private static int _measured;
+
+    private static void CollectTight(Transform root, string page, ISet<string> found)
+    {
+        foreach (var label in root.GetComponentsInChildren<TMPro.TextMeshProUGUI>())
+        {
+            if (string.IsNullOrWhiteSpace(label.text)) continue;
+            label.ForceMeshUpdate();
+            _measured++;
+            if (DisplayText.Locale == "en" && label.text.IndexOfAny("çğışöüÇĞİŞÖÜ".ToCharArray()) >= 0)
+                found.Add($"{page} | NOT TRANSLATED | {label.text.Replace("\n", " ")}");
+            var box = label.rectTransform.rect;
+            var bounds = label.textBounds.size;
+            if (!label.isTextTruncated && bounds.x <= box.width + 2f && bounds.y <= box.height + 4f) continue;
+            found.Add($"{page} | {label.transform.parent.name}/{label.name} | {label.fontSize:0} px | box {box.width:0}x{box.height:0} text {bounds.x:0}x{bounds.y:0}{(label.isTextTruncated ? " cut" : "")} | {label.text.Replace("\n", " ")}");
+        }
+    }
+
     /// <summary>A furnished office on the empty lot, for judging light and materials.</summary>
     [MenuItem("SaaSGame/QA/Capture Showcase")]
     public static void Showcase()
@@ -253,7 +364,7 @@ public static class CaptureUnityScreens
         Wall("office_glass", "office", Column(Y, Y + H, X + W));
         Wall("office_glass", "office", Column(Y, Y + 4, X + 11));
         Wall("office_glass", "office", Row(X + 11, X + W, Y + 4));
-        foreach (var y in new[] { 2, 3, 5, 6 })
+        foreach (var y in new[] { 1, 2, 3, 4, 5 })
             Do(new Dictionary<string, object> { ["op"] = "set_wall_window", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X - 1, Y + y), new CoreInt2(X, Y + y)), ["window"] = true });
         Do(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X + 11, Y + 3), new CoreInt2(X + 11, Y + 4)), ["door"] = true, ["door_type"] = "glass" });
         Do(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X + 7, Y + H - 1), new CoreInt2(X + 7, Y + H)), ["door"] = true, ["door_type"] = "glass" });
@@ -268,8 +379,10 @@ public static class CaptureUnityScreens
             for (var y = 0; y < 4; y++) tech.Add(new List<object> { X + x, Y + y });
         Do(new Dictionary<string, object> { ["op"] = "set_floors", ["floor"] = "tech_tile", ["cells"] = tech });
 
-        Put("plant", 0, 0); Put("coffee", 2, 0); Put("snack", 3, 0); Put("project_board", 5, 0);
-        Put("wall_lamp", 8, 0); Put("wall_lamp", 0, 7, 1);
+        Put("plant", 0, 0); Put("kitchen", 1, 0); Put("coffee", 4, 0); Put("project_board", 5, 0);
+        Put("painting", 7, 0); Put("painting", 8, 0, 0, 1); Put("toilet", 9, 0);
+        Put("wall_lamp", 0, 7, 1); Put("painting", 0, 6, 1, 2); Put("bookshelf", 2, 8, 2);
+        Put("rug", 11, 5, 0, 0); Put("rug", 1, 5, 0, 1);
         Put("desk", 1, 2, 0, 0, 0, 1); Put("desk", 4, 2, 0, 1, 1); Put("desk", 7, 2, 0, 2, 2);
         Put("desk", 1, 5, 0, 1, 1); Put("desk", 4, 5, 0, 2, 2, 2);
         Put("floor_lamp", 7, 5); Put("sofa", 9, 7, 2); Put("floor_lamp", 12, 8); Put("plant", 14, 8); Put("plant", 0, 8);
@@ -291,6 +404,249 @@ public static class CaptureUnityScreens
             iso.transform.position = new Vector3(at.X, 0.4f, at.Z) - iso.transform.forward * 24f;
             Capture(menu, null, iso, name);
         }
+        Racks(menu);
+        Team(menu);
+        EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
+    }
+
+    /// <summary>Close shots of the cabinets: empty, one 1U server, then a fuller one beside it.</summary>
+    private static void Racks(Menu080 menu)
+    {
+        var sim = menu.Sim;
+        var phase = sim.Phase; var product = sim.Product; var cash = sim.Cash;
+        sim.Phase = 8; sim.Product = true; sim.Cash = 20000;
+        sim.Office["minute"] = 690.0;
+        var ids = new List<string>();
+        foreach (var kv in sim.Studio.GetDict("items"))
+            if (kv.Value is Dictionary<string, object> row && row.GetString("kind", "") == "rack") ids.Add(kv.Key);
+        void Put(string id, string type)
+        {
+            var res = ModularRacks.InstallModule(sim.State, id, type);
+            if (!res.GetBool("ok", false)) Debug.LogWarning("[RACKS] " + type + ": " + res.GetString("reason", ""));
+        }
+        void Shot(string name)
+        {
+            menu.SyncStudio();
+            // No frames pass here; in the game the office asks for this ten times a second.
+            menu.StudioSet.SyncModularRacks(menu.Data());
+            menu.CalendarLight();
+            var e = sim.Studio.GetDict("items").GetDict(ids[0]);
+            var at = menu.StudioSet.Center(e) + new Vector3(0.3f, 0.75f, 0f);
+            var iso = menu.IsoCamera;
+            iso.orthographicSize = 1.15f;
+            iso.transform.position = at - iso.transform.forward * 24f;
+            Capture(menu, null, iso, name);
+        }
+        Shot("28_rack_empty.png");
+        Put(ids[0], "server_1u");
+        Shot("28_rack_one.png");
+        foreach (var type in new[] { "server_2u", "nas_1u", "switch_1u", "ups_2u", "server_1u" }) Put(ids[1], type);
+        Shot("29_rack_mixed.png");
+        sim.ModularRacksBook = new Dictionary<string, object>();
+        sim.Phase = phase; sim.Product = product; sim.Cash = cash;
+        menu.SyncStudio();
+        menu.StudioSet.SyncModularRacks(menu.Data());
+    }
+
+    /// <summary>The same office with a hired team, a few hours into the day, one worry each.</summary>
+    private static void Team(Menu080 menu)
+    {
+        var sim = menu.Sim;
+        var roles = new[] { "systems", "dev", "support", "network", "sales" };
+        for (var i = 0; i < roles.Length; i++) sim.Roster.Add(new List<object> { roles[i], i % 3, 0 });
+        sim.HrRevision++;
+        sim.Office["minute"] = 560.0;
+        sim.Office["speed"] = 1;
+        menu.SyncStudio();
+        var desks = new List<string>();
+        foreach (var kv in sim.Studio.GetDict("items"))
+            if (kv.Value is Dictionary<string, object> row && row.GetString("kind", "") == "desk") desks.Add(kv.Key);
+        for (var i = 0; i < Mathf.Min(desks.Count, 4); i++)
+        {
+            var a = new Dictionary<string, object> { ["op"] = "assign", ["id"] = desks[i], ["worker"] = roles[i] };
+            if (!sim.StudioAction(a)) Debug.LogWarning("[TEAM] " + sim.StudioReason(a));
+        }
+        menu.SyncStudio();
+        var iso = menu.IsoCamera;
+        void Shot(string name, Vector3 centre, float size)
+        {
+            menu.Refresh();
+            menu.CalendarLight();
+            // No frames pass in the editor, so ask for the current pose instead of the first one drawn.
+            foreach (var skin in menu.Crew.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.forceMatrixRecalculationPerRender = true;
+            iso.orthographicSize = size;
+            iso.transform.position = centre - iso.transform.forward * 24f;
+            menu.LiveFeedbackRef.Tick(sim, 0.01f, true, "play", false, false, false, menu.Crew, iso);
+            Capture(menu, null, iso, name);
+        }
+        var middle = StudioLayout.Ground(new System.Numerics.Vector2(10.5f, 4.5f));
+        var at = new Vector3(middle.X, 0.5f, middle.Z);
+        void Run(int steps) { for (var i = 0; i < steps; i++) menu.Crew.AdvanceOffice(sim, 0.1, false); }
+        var worries = new[] { ("stress", 90.0), ("energy", 15.0), ("hunger", 90.0), ("motivation", 88.0), ("stress", 10.0) };
+        for (var shot = 0; shot < 6; shot++)
+        {
+            if (shot == 4)
+            {
+                sim.Offer(0);
+                Debug.Log("[TEAM] job " + OfficeClock.Start(sim.State, "client"));
+                foreach (var w in menu.Crew.Records) { w["needs"] = CrewNeeds.Seed(); w["need"] = 0.0; }
+            }
+            Run(shot == 5 ? 60 : 120);
+            if (shot == 1)
+                for (var i = 0; i < menu.Crew.Records.Count; i++) menu.Crew.Records[i].GetDict("needs")[worries[i % 5].Item1] = worries[i % 5].Item2;
+            if (shot == 1 && menu.Crew.Records.Count > 1) menu.Crew.Records[1]["toilet_after"] = sim.Office.GetDouble("minute", 0.0);
+            if (shot == 3) menu.Crew.Actors[0]?.Begin(CrewAct.Cheer, 3f);
+            if (shot == 5) foreach (var (who, act) in new[] { (0, CrewAct.Stretch), (1, CrewAct.Think), (2, CrewAct.HoldHead) }) menu.Crew.Actors[who]?.Begin(act, 3f);
+            if (shot == 3 || shot == 5) Run(10);
+            var state = new List<string>();
+            for (var i = 0; i < menu.Crew.Records.Count; i++) state.Add($"{menu.Crew.Members[i].GetString("name", "")}:{menu.Crew.Records[i].GetString("mode", "")}/{menu.Crew.Records[i].GetString("goal", "")}/{menu.Crew.Bubble(i, false)}/{menu.Crew.Actors[i]?.Act}");
+            if (!OfficeCrew.Valid(sim.Office.GetDict("crew"), sim.Studio)) Debug.LogError($"[CAPTURE_TEAM] shot {shot}: this crew could not be loaded from a save");
+            Debug.Log($"[CAPTURE_TEAM] {shot} {sim.Office.GetDouble("minute", 0)} " + string.Join(" | ", state));
+            Shot($"2{2 + shot}_team_{shot}.png", at, shot < 2 ? 3.4f : 2.5f);
+        }
+    }
+
+    /// <summary>Window, door and AC while placing them, and the same room from two sides.</summary>
+    public static void Walls()
+    {
+        Directory.CreateDirectory(OutDir);
+        EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
+        var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
+        menu.OnReady();
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.Sim.Cash = 90000;
+        const int X = 8, Y = 2, W = 8, H = 6;
+        void Do(Dictionary<string, object> a)
+        {
+            var why = menu.Sim.StudioReason(a);
+            if (why != "" || !menu.Sim.StudioAction(a)) Debug.LogWarning($"[WALLS] {a.GetString("op", "")} {a.GetString("kind", "")}: {why}");
+        }
+        Dictionary<string, object> Ac(int x, int y, int rot) => new Dictionary<string, object>
+            { ["op"] = "put", ["kind"] = "ac", ["pos"] = new List<object> { x, y }, ["rot"] = rot, ["tier"] = 0, ["freeform"] = true };
+        var edges = new List<object>();
+        foreach (var e in FreeformWalls.BoxEdges(new CoreInt2(X, Y), new CoreInt2(X + W - 1, Y + H - 1))) edges.Add(e);
+        Do(new Dictionary<string, object> { ["op"] = "add_walls", ["edges"] = edges, ["kind"] = "office", ["type"] = "office_std" });
+        Do(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X - 1, Y + 3), new CoreInt2(X, Y + 3)), ["door"] = true, ["door_type"] = "wood" });
+        Do(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "desk", ["pos"] = new List<object> { X + 3, Y + 2 }, ["rot"] = 0, ["pc_tier"] = 1, ["freeform"] = true });
+        Do(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["tier"] = 1, ["pos"] = new List<object> { X + 7, Y }, ["rot"] = 0, ["freeform"] = true });
+        Do(new Dictionary<string, object> { ["op"] = "set_wall_window", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X + 3, Y - 1), new CoreInt2(X + 3, Y)), ["window"] = true });
+        Do(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "wall_lamp", ["pos"] = new List<object> { X + 1, Y }, ["rot"] = 0, ["freeform"] = true });
+        Do(Ac(X + 5, Y, 0));
+        Do(Ac(X + 2, Y + H - 1, 2));
+
+        var at = StudioLayout.Ground(new System.Numerics.Vector2(X + W * 0.5f, Y + H * 0.5f));
+        var person = StudioLayout.Ground(new System.Numerics.Vector2(X + 1.2f, Y + 3.5f));
+        if (menu.Person != null) menu.Person.transform.position = new Vector3(person.X, 0f, person.Z);
+        void Shot(string name, float yaw, Dictionary<string, object> ghost)
+        {
+            menu.Orbit.ConfigureIso(menu.IsoCamera, new Vector3(at.X, 0.5f, at.Z), 7.2f, yaw, 36f);
+            menu.SyncStudio();
+            menu.Refresh();
+            menu.SyncWallView(false);
+            var valid = ghost != null && menu.Sim.StudioReason(ghost) == "";
+            menu.StudioSet.Preview(menu.Data(), ghost ?? new Dictionary<string, object>(), valid, true);
+            Capture(menu, null, menu.IsoCamera, name);
+        }
+        Dictionary<string, object> Window(int x, int y0, int y1) => new Dictionary<string, object>
+            { ["op"] = "set_wall_window", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(x, y0), new CoreInt2(x, y1)), ["window"] = true };
+        Shot("50_walls.png", 45f, null);
+        Shot("51_window_ghost.png", 45f, Window(X + 1, Y - 1, Y));
+        Shot("52_window_ghost_near.png", 45f, Window(X + 5, Y + H - 1, Y + H));
+        Shot("53_window_ghost_no_wall.png", 45f, Window(X + 5, Y + 3, Y + 4));
+        Shot("54_door_ghost.png", 45f, new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = FreeformWalls.EdgeBetween(new CoreInt2(X - 1, Y + 1), new CoreInt2(X, Y + 1)), ["door"] = true, ["door_type"] = "wood" });
+        Shot("55_ac_ghost.png", 45f, Ac(X, Y + 4, 1));
+        Shot("56_walls_behind.png", 225f, null);
+        var wide = Window(X + 3, Y - 1, Y);
+        wide["edges"] = new List<object> { $"h:{X + 2},{Y}", $"h:{X + 3},{Y}", $"h:{X + 4},{Y}" };
+        Shot("59_wide_window_ghost.png", 45f, wide);
+        SaaSGame.Office.WallView.Mode = SaaSGame.Office.WallMode.Up;
+        Shot("57_walls_up.png", 45f, null);
+        SaaSGame.Office.WallView.Mode = SaaSGame.Office.WallMode.Down;
+        Shot("58_walls_down.png", 45f, null);
+        SaaSGame.Office.WallView.Mode = SaaSGame.Office.WallMode.Cutaway;
+        EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
+    }
+
+    /// <summary>A line-up of candidates and of every gesture, close to the camera.</summary>
+    public static void Crew()
+    {
+        Directory.CreateDirectory(OutDir);
+        EditorSceneManager.OpenScene("Assets/Scenes/Menu.unity", OpenSceneMode.Single);
+        var menu = UnityEngine.Object.FindAnyObjectByType<Menu080>();
+        menu.OnReady();
+        menu.BeginOffice(new Dictionary<string, object> { ["company"] = "BulutLab", ["name"] = "Yunus", ["skill"] = 0, ["color"] = 1 }, "garage", true);
+        menu.Sim.Office["minute"] = 690.0;
+        menu.SyncStudio();
+        menu.Refresh();
+        menu.CalendarLight();
+        if (menu.Person != null) menu.Person.SetActive(false);
+        var stand = new GameObject("LineUp").transform;
+        var prefab = Resources.Load<GameObject>("kurucu_03/kurucu_03");
+        var clips = Resources.Load<RuntimeAnimatorController>("kurucu_03/FounderController");
+        var at = new Vector3(1.5f, 0f, 6f);
+        void Person(int column, int row, CrewLook look, string clip, CrewMoment moment, CrewAct act, float turn)
+        {
+            var body = UnityEngine.Object.Instantiate(prefab, stand);
+            body.transform.position = at + new Vector3((column - 3.5f) * 0.72f, 0f, -row * 1.5f);
+            body.transform.rotation = Quaternion.Euler(0f, 180f + turn, 0f);
+            var actor = body.AddComponent<CrewActor>();
+            actor.Dress(look, column * 31 + row);
+            var anim = body.GetComponentInChildren<Animator>(true);
+            anim.runtimeAnimatorController = clips;
+            anim.applyRootMotion = false;
+            anim.enabled = false;
+            anim.Rebind();
+            anim.Play(clip, 0, 0.3f);
+            anim.Update(0f);
+            if (act != CrewAct.None) actor.Begin(act, 4f);
+            for (var i = 0; i < 12; i++)
+            {
+                anim.Update(0f);
+                actor.Pose(moment, 0.1f);
+            }
+        }
+        void Shot(string name, float pitch, float yaw, float size)
+        {
+            var cam = menu.IsoCamera;
+            cam.orthographic = true;
+            cam.orthographicSize = size;
+            cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+            cam.transform.position = at + new Vector3(0f, 0.72f, -0.75f) - cam.transform.forward * 20f;
+            Capture(menu, null, cam, name);
+        }
+        void Clear() { NodeHelpers.ClearChildren(stand); }
+
+        var roles = new[] { "systems", "dev", "support", "network", "sales" };
+        var calm = new CrewMoment { Standing = true, Mood = CrewMood.Calm };
+        for (var i = 0; i < 16; i++)
+        {
+            var who = Hiring.Candidate(roles[i % 5], i / 5, i % 3);
+            Person(i % 8, i / 8, CrewLook.For(who.GetString("id", ""), who.GetString("name", ""), who.GetString("role", ""), who.GetInt("years", 0)), "Idle", calm, CrewAct.None, 0f);
+        }
+        Shot("60_crew.png", 24f, 0f, 1.65f);
+        Shot("61_crew_back.png", 24f, 150f, 1.65f);
+        Clear();
+        for (var i = 0; i < 10; i++)
+        {
+            var look = CrewLook.For("x" + i, "Ece", roles[i % 5]);
+            look.Hair = (CrewHair)i;
+            look.Beard = i == 1 || i == 4 ? CrewBeard.Full : i == 3 ? CrewBeard.Moustache : CrewBeard.None;
+            look.Extra = i % 3 == 0 ? CrewExtra.Glasses : i % 3 == 1 ? CrewExtra.Headset : CrewExtra.None;
+            look.Top = (CrewTop)(i % 5);
+            Person(1 + i % 5, i / 5, look, "Idle", new CrewMoment { Standing = true, Mood = i < 4 ? CrewMood.Happy : i < 7 ? CrewMood.Calm : CrewMood.Hungry }, CrewAct.None, i % 2 * 50f);
+        }
+        Shot("62_hair.png", 14f, 0f, 1.25f);
+        Clear();
+        var acts = (CrewAct[])Enum.GetValues(typeof(CrewAct));
+        for (var i = 1; i < acts.Length; i++)
+            Person((i - 1) % 8, (i - 1) / 8, CrewLook.For("g" + i, i % 2 == 0 ? "Ece" : "Mert", roles[i % 5]), "Idle", new CrewMoment { Standing = true, Mood = CrewMood.Calm }, acts[i], 20f);
+        Person(3, 1, CrewLook.For("t", "Selin", "dev"), "Idle", new CrewMoment { Standing = true, Talking = true }, CrewAct.None, 40f);
+        Person(4, 1, CrewLook.For("t2", "Kaan", "support"), "Idle", new CrewMoment { Standing = true, Listening = true, Mood = CrewMood.Happy }, CrewAct.None, -40f);
+        Person(5, 1, CrewLook.For("t3", "Ela", "sales"), "Walk", new CrewMoment { Walking = true, Mood = CrewMood.Tired, Lean = 3f }, CrewAct.None, 50f);
+        Person(6, 1, CrewLook.For("t4", "Cem", "network"), "Walk", new CrewMoment { Walking = true, Mood = CrewMood.Happy, Lean = 1f }, CrewAct.None, 50f);
+        Shot("63_gestures.png", 18f, 0f, 1.65f);
+        Clear();
+        UnityEngine.Object.DestroyImmediate(stand.gameObject);
         EditorSceneManager.OpenScene(PlayGame.GameScene, OpenSceneMode.Single);
     }
 
@@ -302,56 +658,85 @@ public static class CaptureUnityScreens
         return Camera.main;
     }
 
+    /// <summary>The office with its own camera, then the interface on top, the way the game shows them.</summary>
     private static void Capture(Menu080 menu, Canvas canvas, Camera cam, string fileName)
     {
         if (cam == null) return;
-        int w = canvas != null ? 1280 : 1920, h = canvas != null ? 720 : 1080;
-        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        int w = canvas != null ? UiWidth : 1920, h = canvas != null ? UiWidth * 9 / 16 : 1080;
+        var image = Shoot(cam, w, h);
+        if (canvas != null) LayInterface(menu, canvas, image, w, h);
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.SetPixels32(image);
+        var path = Path.Combine(OutDir, fileName);
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        Debug.Log($"[CAPTURE] Saved {path} (cam={cam.name})");
+    }
+
+    private static Color32[] Shoot(Camera cam, int w, int h)
+    {
+        var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
         var prevTarget = cam.targetTexture;
         var prevActive = RenderTexture.active;
-
-        RenderMode prevMode = RenderMode.ScreenSpaceOverlay;
-        Camera prevWorldCam = null;
-        float prevPlane = 1f;
-        if (canvas != null)
-        {
-            prevMode = canvas.renderMode;
-            prevWorldCam = canvas.worldCamera;
-            prevPlane = canvas.planeDistance;
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = cam;
-            canvas.planeDistance = 0.5f;
-        }
-
-        // UI is drawn on top of the game without post processing; capture it that way too.
-        var look = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
-        var post = look != null && look.renderPostProcessing;
-        if (canvas != null && look != null) look.renderPostProcessing = false;
         cam.targetTexture = rt;
-        Canvas.ForceUpdateCanvases();
-        menu?.ScaleUi();
-        if (menu != null && menu.Paper != null) menu.Paper.GetComponent<UiDensity>()?.Apply();
-        Canvas.ForceUpdateCanvases();
+        cam.Render(); // the first frame after a scene change is not complete yet
         cam.Render();
         RenderTexture.active = rt;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-        tex.Apply();
-
-        var path = Path.Combine(OutDir, fileName);
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        Debug.Log($"[CAPTURE] Saved {path} (cam={cam.name})");
-
-        if (canvas != null)
-        {
-            canvas.renderMode = prevMode;
-            canvas.worldCamera = prevWorldCam;
-            canvas.planeDistance = prevPlane;
-        }
-        if (look != null) look.renderPostProcessing = post;
+        var pixels = tex.GetPixels32();
         cam.targetTexture = prevTarget;
         RenderTexture.active = prevActive;
         UnityEngine.Object.DestroyImmediate(tex);
-        UnityEngine.Object.DestroyImmediate(rt);
+        RenderTexture.ReleaseTemporary(rt);
+        return pixels;
+    }
+
+    private static void LayInterface(Menu080 menu, Canvas canvas, Color32[] image, int w, int h)
+    {
+        var go = new GameObject("CaptureUiCamera") { hideFlags = HideFlags.HideAndDontSave };
+        go.transform.position = new Vector3(0f, -5000f, 0f);
+        var ui = go.AddComponent<Camera>();
+        ui.orthographic = true;
+        ui.clearFlags = CameraClearFlags.SolidColor;
+        ui.nearClipPlane = 0.1f;
+        ui.farClipPlane = 2f;
+        ui.aspect = w / (float)h;
+        var size = RenderTexture.GetTemporary(w, h, 24);
+        ui.targetTexture = size;
+        var mode = canvas.renderMode;
+        var world = canvas.worldCamera;
+        var plane = canvas.planeDistance;
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = ui;
+        canvas.planeDistance = 1f;
+        // The scaler only follows a new screen size when it is switched on again.
+        if (canvas.TryGetComponent<CanvasScaler>(out var scaler))
+        {
+            scaler.enabled = false;
+            scaler.enabled = true;
+        }
+        Canvas.ForceUpdateCanvases();
+        menu.ScaleUi();
+        menu.Paper.GetComponent<UiDensity>()?.Apply();
+        Canvas.ForceUpdateCanvases();
+
+        // Shot on black and on white, the difference tells how see-through each pixel is.
+        ui.backgroundColor = Color.black;
+        var onBlack = Shoot(ui, w, h);
+        ui.backgroundColor = Color.white;
+        var onWhite = Shoot(ui, w, h);
+        for (var i = 0; i < image.Length; i++)
+        {
+            byte Mix(byte under, byte black, byte white) => (byte)Mathf.Clamp(black + under * (white - black) / 255, 0, 255);
+            image[i] = new Color32(Mix(image[i].r, onBlack[i].r, onWhite[i].r), Mix(image[i].g, onBlack[i].g, onWhite[i].g), Mix(image[i].b, onBlack[i].b, onWhite[i].b), 255);
+        }
+
+        canvas.renderMode = mode;
+        canvas.worldCamera = world;
+        canvas.planeDistance = plane;
+        ui.targetTexture = null;
+        RenderTexture.ReleaseTemporary(size);
+        UnityEngine.Object.DestroyImmediate(go);
     }
 }

@@ -18,10 +18,10 @@ namespace SaaSGame.UI
 
         public static readonly Color Backdrop = Hex("#1F243080");
         public static readonly Color PanelBg = Hex("#FAFBFCF7");
-        public static readonly Color CardBg = Hex("#1b333d");
-        public static readonly Color Red = Hex("#ff9f87");
-        public static readonly Color Amber = Hex("#f4c46b");
-        public static readonly Color Sea = Hex("#74daca");
+        public static readonly Color CardBg = Hex("#E9ECF2");
+        public static readonly Color Red = Hex("#A8322D");
+        public static readonly Color Amber = Hex("#8A5A00");
+        public static readonly Color Sea = Hex("#1B6E62");
 
         public static string CauseLabel(Menu080 sc, string code) => code switch
         {

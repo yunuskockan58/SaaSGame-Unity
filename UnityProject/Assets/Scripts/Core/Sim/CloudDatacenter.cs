@@ -228,6 +228,21 @@ namespace SaaSGame.Core.Sim
             return new Dictionary<string, object> { { "heat_mult", 1.0 }, { "power_mult", 1.0 }, { "has_legacy", true } };
         }
 
+        /// <summary>The most customers a cabinet of this size can carry, however many servers are in it.</summary>
+        public static int CabinetLimit(int tier)
+            => ((Dictionary<string, object>)Config().GetList("racks")[MathHelpers.Clampi(tier, 0, 1)]).GetInt("slots", 0);
+
+        /// <summary>Customers this cabinet carries now: its servers, held back by its size and its wear.</summary>
+        public static int CabinetCustomers(Dictionary<string, object> sim, string id, int tier)
+        {
+            var limit = EquipmentMaintenance.RackSlots(sim, id, CabinetLimit(tier));
+            return sim == null ? limit : Math.Min(limit, ModularRacks.ServerSlots(sim, id));
+        }
+
+        /// <summary>
+        /// With a game state, a cabinet carries only what its servers can. Without one (the save check replays
+        /// the floor plan alone) it counts as full, which is the upper limit for anything recorded earlier.
+        /// </summary>
         private static Dictionary<string, object> Hardware(Dictionary<string, object> d, bool checkAccess = true, Dictionary<string, object> sim = null)
         {
             var rooms = new Dictionary<string, object>();
@@ -279,7 +294,7 @@ namespace SaaSGame.Core.Sim
                 if (kind == "ac") { candidates.Add(kv.Key); continue; }
                 if (!e.GetBool("power", true) || EquipmentMaintenance.IsItemFaulted(sim, kv.Key, e)) continue;
                 var rSpec = (Dictionary<string, object>)racksCfg[tier];
-                var slotCount = EquipmentMaintenance.RackSlots(sim, kv.Key, rSpec.GetInt("slots", 0));
+                var slotCount = CabinetCustomers(sim, kv.Key, tier);
                 if (slotCount <= 0) continue;
                 var rmMult = RackTechMults(d, sim, kv.Key);
                 var rackIdle = rSpec.GetDouble("idle_heat", 0.8) * rmMult.GetDouble("heat_mult", 1.0);
@@ -997,7 +1012,8 @@ namespace SaaSGame.Core.Sim
                 {
                     var stamp = ekv.Value as List<object>;
                     var rev = Convert.ToInt32(stamp[1]);
-                    if (proof[rev].GetDict("gear").GetInt(ekv.Key, -1) != Convert.ToInt32(stamp[0])) return false;
+                    // Newer server generations draw less than the cabinet's rated power, never more.
+                    if (Convert.ToInt32(stamp[0]) > proof[rev].GetDict("gear").GetInt(ekv.Key, -1)) return false;
                 }
                 if (r.GetBool("prepared"))
                 {

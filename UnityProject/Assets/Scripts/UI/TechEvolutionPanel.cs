@@ -18,12 +18,12 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#83dbc7");
+        public static readonly Color Sea = Hex("#1B6E62");
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color CardInner = MenuStyle071.WorkInset;
         public static readonly Color CardActive = Hex("#CBE3D4");
         public static readonly Color CardReady = Hex("#E8DEC1");
-        public static readonly Color Danger = Hex("#ffab96");
+        public static readonly Color Danger = Hex("#A8322D");
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string t, float x, float y, float w, float h, int sz, Color c, TextAlignmentOptions align = TextAlignmentOptions.Left)
         {

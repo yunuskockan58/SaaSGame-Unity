@@ -444,7 +444,7 @@ namespace SaaSGame.UI
             bool recovered = snap.GetBool("just_recovered", false);
             var warned = snap.GetList("warned_names");
 
-            Color accent = recovered ? MenuStyle071.Lime : (stage == "yellow" ? MenuStyle071.Gold : (stage == "orange" ? Hex("#f4a261") : Red));
+            Color accent = recovered ? MenuStyle071.Lime : (stage == "yellow" ? MenuStyle071.Gold : (stage == "orange" ? Hex("#B4540A") : Red));
             Color bg = recovered ? Hex("#CBE3D4") : (stage == "yellow" ? Hex("#E8DEC1") : Hex("#EBD2D2"));
             float h = warned.Count > 0 ? 96f : 74f;
 

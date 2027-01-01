@@ -52,6 +52,108 @@ namespace SaaSGame.Tests
             return id;
         }
 
+        private static int Carried(Shift s) => CloudDatacenter.Snapshot(s.State).GetInt("nominal_capacity", -1);
+
+        private static string Install(Shift s, string rack, string type)
+        {
+            var a = ModularRacks.InstallModule(s.State, rack, type);
+            Assert.True(a.GetBool("ok", false), a.GetString("reason", ""));
+            return a.GetDict("data").GetString("module_id", "");
+        }
+
+        private static string Modules(Shift s) => JsonHelper.Stringify(s.State.GetDict("modular_racks"));
+
+        /// <summary>Saves, lets the caller change the file as an older game would have written it, and loads it.</summary>
+        private static Shift Reload(Shift s, bool old = false)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "saas_racks_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string prefix = Path.Combine(dir, "s");
+                Assert.True(ChapterSave.SaveFrom(s.State, prefix));
+                string file = prefix + "0.json";
+                var doc = JsonHelper.ParseDict(File.ReadAllText(file));
+                Assert.True(doc.GetDict("state").GetBool("rack_servers", false));
+                if (old)
+                {
+                    doc.GetDict("state").Remove("rack_servers");
+                    File.WriteAllText(file, JsonHelper.Stringify(doc));
+                }
+                var back = new Shift();
+                Assert.True(ChapterSave.LoadInto(back.State, prefix));
+                return back;
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Fact]
+        public void CustomersAreCarriedByServersNotByTheCabinet()
+        {
+            var s = LiveOffice(20000);
+            string rack = AddRack(s, 8, 2, 1);
+            Assert.Equal(0, Carried(s));
+            Assert.False(LiveHardware.RackReading(s.State, s.Studio, rack).GetBool("online", true));
+
+            Install(s, rack, "nas_1u");
+            Assert.Equal(0, Carried(s));
+            string first = Install(s, rack, "server_1u");
+            Assert.Equal(1, Carried(s));
+            Assert.True(ModularRacks.UpgradeModule(s.State, rack, first, "cpu").GetBool("ok", false));
+            Assert.Equal(s.State.GetDict("modular_racks").GetDict("racks").GetDict(rack).GetDict("modules").GetDict(first).GetInt("cpu") / 4, Carried(s));
+            int before = Carried(s);
+            string second = Install(s, rack, "server_2u");
+            Assert.Equal(before + 3, Carried(s));
+            Install(s, rack, "server_2u");
+            Assert.Equal(6, Carried(s));
+
+            Assert.True(ModularRacks.SetModulePower(s.State, rack, second, false));
+            Assert.Equal(before + 3, Carried(s));
+            Assert.True(ModularRacks.SetModulePower(s.State, rack, second, true));
+            Assert.True(ModularRacks.SetModuleFault(s.State, rack, second, true));
+            Assert.Equal(before + 3, Carried(s));
+            Assert.Equal(before + 3, Carried(Reload(s)));
+        }
+
+        [Fact]
+        public void OnlySavesFromBeforeServersCarriedCustomersAreStocked()
+        {
+            var s = LiveOffice(20000);
+            AddRack(s, 8, 2, 0);
+            AddRack(s, 9, 2, 1);
+            int cash = s.Cash;
+            Assert.Equal(0, Carried(Reload(s)));
+
+            var old = Reload(s, true);
+            Assert.Equal(9, Carried(old));
+            Assert.Equal(cash, old.Cash);
+            string once = Modules(old);
+            Assert.Equal(once, Modules(Reload(old)));
+        }
+
+        [Fact]
+        public void TakenOverCompanyStartsWithAServerInItsCabinet()
+        {
+            var s = new Shift();
+            Assert.True(StartingScenarios.Start(s.State, Hr99Case.Profile, "turnaround"));
+            Assert.Equal(3, Carried(s));
+            Assert.Equal(3, Carried(Reload(s)));
+        }
+
+        [Fact]
+        public void NewerServersUsingLessPowerDoNotBreakTheSave()
+        {
+            var s = LiveOffice(20000);
+            string rack = AddRack(s, 8, 2, 1);
+            string id = Install(s, rack, "server_2u");
+            s.State.GetDict("modular_racks").GetDict("racks").GetDict(rack).GetDict("modules").GetDict(id)["gen"] = "gen3";
+            OfficeClock.Advance(s.State, 30.0, false);
+            var gear = CloudDatacenter.Row(s.State).GetDict("equipment");
+            Assert.True(gear.ContainsKey(rack));
+            Assert.True(Convert.ToInt32(gear.GetList(rack)[0]) < 5);
+            Assert.Equal(3, Carried(Reload(s)));
+        }
+
         [Fact]
         public void USlotsModulesAndRefunds()
         {
@@ -88,6 +190,47 @@ namespace SaaSGame.Tests
             Assert.True(Convert.ToBoolean(rem["ok"]));
             Assert.Equal(cashBefore + Convert.ToInt32(((Dictionary<string, object>)rem["data"])["refund"]), s.Cash);
             Assert.True(Convert.ToBoolean(ModularRacks.InstallModule(s.State, rSmall, "server_1u")["ok"]));
+        }
+
+        [Fact]
+        public void CabinetStartsEmptyAndHoldsOnlyWhatIsInstalled()
+        {
+            var s = LiveOffice(10000);
+            string rid = AddRack(s, 9, 2, 1);
+            string other = AddRack(s, 8, 2, 0);
+            var before = ModularRacks.Snapshot(s.State);
+            Assert.Equal(2, before.GetList("racks").Count);
+            Assert.Equal(12, before.GetDict("totals").GetInt("max_u"));
+            Assert.Equal(0, before.GetDict("totals").GetInt("used_u"));
+            Assert.False(ModularRacks.IsActive(s.State));
+
+            var put = ModularRacks.InstallModule(s.State, rid, "server_1u");
+            Assert.True(put.GetBool("ok", false));
+            var book = s.ModularRacksBook.GetDict("racks");
+            Assert.Single(book);
+            Assert.Single(book.GetDict(rid).GetDict("modules"));
+            Assert.Equal(1, ModularRacks.FilledU(s.State, rid));
+            Assert.Equal(0, ModularRacks.FilledU(s.State, other));
+            Assert.Equal(2, ModularRacks.Snapshot(s.State).GetList("racks").Count);
+            Assert.True(ModularRacks.ValidSave(s.ModularRacksBook, s.State));
+        }
+
+        [Fact]
+        public void FilledCabinetCannotLeaveAndAnEmptiedOneKeepsTheSaveValid()
+        {
+            var s = LiveOffice(10000);
+            string rid = AddRack(s, 9, 2, 1);
+            string mid = ModularRacks.InstallModule(s.State, rid, "server_1u").GetDict("data").GetString("module_id", "");
+            foreach (var op in new[] { "store", "remove" })
+            {
+                var order = new Dictionary<string, object> { ["op"] = op, ["id"] = rid };
+                Assert.Equal("rack_filled", s.StudioReason(order));
+                Assert.False(s.StudioAction(order));
+            }
+            Assert.True(ModularRacks.RemoveModule(s.State, rid, mid).GetBool("ok", false));
+            Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "remove", ["id"] = rid }));
+            Assert.Empty(s.ModularRacksBook.GetDict("racks"));
+            Assert.True(ModularRacks.ValidSave(s.ModularRacksBook, s.State));
         }
 
         [Fact]

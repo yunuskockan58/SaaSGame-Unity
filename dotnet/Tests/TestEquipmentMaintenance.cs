@@ -57,7 +57,8 @@ namespace SaaSGame.Tests
             var pcId = FindPc(s, deskId);
             Assert.NotEqual("", pcId);
             var rackId = Hr99Case.Put(s, "rack", new[] { 8, 2 }, new Dictionary<string, object> { ["tier"] = 0 });
-            var acId = Hr99Case.Put(s, "ac", new[] { 9, 2 }, new Dictionary<string, object> { ["tier"] = 0 });
+            ModularRacks.StockOldCabinets(s.State);
+            var acId = Hr99Case.Put(s, "ac", new[] { 12, 2 }, new Dictionary<string, object> { ["tier"] = 0 });
 
             var pcFresh = EquipmentMaintenance.Quote(s.State, pcId);
             Assert.Equal("good", pcFresh.GetString("status", ""));

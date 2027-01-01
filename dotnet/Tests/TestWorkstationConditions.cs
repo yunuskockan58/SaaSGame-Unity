@@ -41,6 +41,7 @@ namespace SaaSGame.Tests
             foreach (var f in Fields) Assert.True(quiet.ContainsKey(f));
 
             Transact(s, new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 4, 4 }, ["rot"] = 0 });
+            ModularRacks.StockOldCabinets(s.State);
             var loud = WorkstationConditions.Measure(s.State, id, 630);
             Assert.True(loud.GetDouble("noise") > quiet.GetDouble("noise"));
             Assert.True(loud.GetDouble("net_speed") < quiet.GetDouble("net_speed"));

@@ -16,6 +16,7 @@ namespace SaaSGame.Tests
             s.Cash = 6000;
             string desk = Hr99Case.Put(s, "desk", new[] { 2, 4 }, new Dictionary<string, object> { ["pc_tier"] = 0 });
             string rack = Hr99Case.Put(s, "rack", new[] { 6, 2 }, new Dictionary<string, object> { ["rot"] = 1 });
+            ModularRacks.StockOldCabinets(s.State);
             Assert.NotEmpty(desk);
             Assert.NotEmpty(rack);
 

@@ -15,6 +15,13 @@ namespace SaaSGame.UI
         private readonly HashSet<RectTransform> _done = new HashSet<RectTransform>();
         private readonly List<(RectTransform rt, Rect box)> _fresh = new List<(RectTransform, Rect)>();
 
+        /// <summary>Marks a block that is already drawn at its final size and place, so it is left alone.</summary>
+        public static void Keep(RectTransform block)
+        {
+            if (block != null && block.parent != null && block.parent.TryGetComponent<UiDensity>(out var density))
+                density._done.Add(block);
+        }
+
         private void LateUpdate() => Apply();
 
         public void Apply()

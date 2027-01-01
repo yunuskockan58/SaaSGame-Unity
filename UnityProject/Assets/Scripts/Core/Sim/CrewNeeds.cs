@@ -15,7 +15,7 @@ namespace SaaSGame.Core.Sim
 
         private static readonly HashSet<string> ValidActivities = new HashSet<string>
         {
-            "work", "coffee", "lunch", "walk", "idle", "sofa", "sofa_lunch", "snack"
+            "work", "coffee", "lunch", "walk", "idle", "sofa", "sofa_lunch", "snack", "meal", "toilet"
         };
 
         public static Dictionary<string, object> Seed() => new Dictionary<string, object>(Initial);
@@ -75,9 +75,11 @@ namespace SaaSGame.Core.Sim
             var work = activity == "work";
             var lunch = activity == "lunch" || activity == "sofa_lunch";
             var lounge = activity == "sofa" || activity == "sofa_lunch";
-            var snack = activity == "snack";
+            var meal = activity == "meal";
+            var snack = activity == "snack" || meal;
+            var toilet = activity == "toilet";
             var coffee = activity == "coffee";
-            var resting = coffee || lunch || lounge || snack;
+            var resting = coffee || lunch || lounge || snack || toilet;
             var noise = Math.Clamp(r.GetDouble("noise", 0.0), 0.0, 1.5);
             var temp = r.GetDouble("climate", 22.0);
             var thermal = Math.Clamp((Math.Max(0.0, temp - 24.0) + Math.Max(0.0, 20.0 - temp)) / 16.0, 0.0, 1.0);
@@ -116,7 +118,7 @@ namespace SaaSGame.Core.Sim
                 energyRate = 0.33;
             }
 
-            var hungerRate = snack ? -1.8 : (lunch ? -0.95 : (work ? 0.145 : 0.105));
+            var hungerRate = meal ? -2.8 : snack ? -1.8 : (lunch ? -0.95 : (work ? 0.145 : 0.105));
             var strain = -0.052 + 0.18 * noise + 0.10 * thermal;
             var complaint = r.GetString("complaint", "");
             if (work && (complaint == "heat" || complaint == "both")) strain += 0.055;
@@ -127,7 +129,7 @@ namespace SaaSGame.Core.Sim
                 + 0.12 * Math.Clamp((hunger - 51.0) / 35.0, 0.0, 1.0);
 
             if (resting)
-                strain = lounge ? -0.62 : (lunch ? -0.32 : (snack ? -0.23 : -0.43));
+                strain = lounge ? -0.62 : (lunch ? -0.32 : (meal ? -0.40 : snack ? -0.23 : toilet ? -0.55 : -0.43));
             else if (!work)
                 strain = Math.Min(strain * 0.45, 0.045) - 0.055;
 

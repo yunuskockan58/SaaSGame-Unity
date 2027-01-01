@@ -78,6 +78,13 @@ namespace SaaSGame.Core
                    ?? new Dictionary<string, object>();
         }
 
+        /// <summary>Rows come back as plain dictionaries and lists, the same types ParseDict gives.</summary>
+        public static List<object> ParseList(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new List<object>();
+            return NormalizeJsonToken(JToken.Parse(json)) as List<object> ?? new List<object>();
+        }
+
         private static object NormalizeJsonToken(JToken token)
         {
             if (token == null) return null;
@@ -439,7 +446,7 @@ namespace SaaSGame.Core
         {
             if (list == null) return new List<object>();
             if (!deep) return new List<object>(list);
-            return Newtonsoft.Json.JsonConvert.DeserializeObject<List<object>>(JsonHelper.Stringify(list)) ?? new List<object>();
+            return JsonHelper.ParseList(JsonHelper.Stringify(list));
         }
 
         public static bool IsEmpty(this Dictionary<string, object> dict) => dict == null || dict.Count == 0;

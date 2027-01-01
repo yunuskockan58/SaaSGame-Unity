@@ -18,10 +18,10 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#83dbc7");
+        public static readonly Color Sea = Hex("#1B6E62");
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color CardInner = MenuStyle071.WorkInset;
-        public static readonly Color Danger = Hex("#ffab96");
+        public static readonly Color Danger = Hex("#A8322D");
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string value, float x, float y, float w, float h, int sz, Color tint, TextAlignmentOptions align = TextAlignmentOptions.Left)
         {
@@ -153,7 +153,7 @@ namespace SaaSGame.UI
             if (!d.GetBool("has_rack", false))
             {
                 var empty = MakeRow(offerRows, 76);
-                Line(sc, empty, "VpsNoRackHint", sc.Tx("VPS kiralamak için önce kabin ekle.", "Add a server rack first to rent VPS."), 12, 22, 388, 30, 15, MenuStyle071.Gold);
+                Line(sc, empty, "VpsNoRackHint", sc.Tx("VPS kiralamak için bir kabine sunucu tak.", "Install a server in a cabinet to rent VPS."), 12, 22, 388, 30, 15, MenuStyle071.Gold);
             }
             else if (offers.Count == 0)
             {

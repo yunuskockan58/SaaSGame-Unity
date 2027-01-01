@@ -172,6 +172,7 @@ namespace SaaSGame.Tests
 
             s = LiveSaasShift(36, 4000);
             string rackId = PlaceRack(s);
+            ModularRacks.StockOldCabinets(s.State);
             Assert.NotEmpty(rackId);
             var e = MacroEconomy.SyncDay(s.State, 36);
             Assert.Equal("energy_shock", e["climate"]?.ToString());

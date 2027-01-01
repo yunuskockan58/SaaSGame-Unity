@@ -22,8 +22,39 @@ namespace SaaSGame.Adapters
             if (parent != null) go.transform.SetParent(parent, false);
             var tmp = go.GetComponent<TextMeshProUGUI>();
             tmp.text = text;
-            tmp.fontSize = fontSize;
+            var ink = ReadableInk(tmp.font);
+            if (ink != null) tmp.fontSharedMaterial = ink;
+            SetReadable(tmp, fontSize);
             return tmp;
+        }
+
+        /// <summary>Small text grows to this size wherever its box has room for it.</summary>
+        public const float ComfortSize = 14f;
+        private const float InkWeight = 0.14f;
+        private static Material _ink;
+        private static TMP_FontAsset _inkFont;
+
+        /// <summary>Sets a font size. Sizes below <see cref="ComfortSize"/> are a lower limit, used only when the box is tight.</summary>
+        public static void SetReadable(TMP_Text label, float size)
+        {
+            if (label == null) return;
+            label.fontSize = Mathf.Max(size, ComfortSize);
+            label.enableAutoSizing = size < ComfortSize;
+            if (!label.enableAutoSizing) return;
+            label.fontSizeMin = size;
+            label.fontSizeMax = ComfortSize;
+        }
+
+        /// <summary>The game font with slightly heavier strokes: thin dark letters look washed out on white in linear colour.</summary>
+        private static Material ReadableInk(TMP_FontAsset font)
+        {
+            if (font == null || font.material == null || !font.material.HasProperty(ShaderUtilities.ID_FaceDilate)) return null;
+            if (_ink != null && _inkFont == font && _ink.mainTexture == font.material.mainTexture) return _ink;
+            if (_ink != null) Object.DestroyImmediate(_ink);
+            _inkFont = font;
+            _ink = new Material(font.material) { name = font.material.name + " Readable", hideFlags = HideFlags.HideAndDontSave };
+            _ink.SetFloat(ShaderUtilities.ID_FaceDilate, InkWeight);
+            return _ink;
         }
 
         public static Button CreateButton(string name, Transform parent, string label, System.Action onClick = null)

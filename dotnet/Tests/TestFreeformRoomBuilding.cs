@@ -33,14 +33,14 @@ namespace SaaSGame.Tests
 
             var s2 = Live();
             var rackId = $"i{s2.Studio.GetInt("next", 1)}";
-            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 1, 2 }, ["rot"] = 0, ["tier"] = 0 }));
+            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 2, 2 }, ["rot"] = 0, ["tier"] = 0 }));
             var acId = $"i{s2.Studio.GetInt("next", 1)}";
-            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "ac", ["pos"] = new List<object> { 3, 3 }, ["rot"] = 0, ["tier"] = 0 }));
+            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "ac", ["pos"] = new List<object> { 0, 3 }, ["rot"] = 0, ["tier"] = 0 }));
 
             var open = CloudDatacenter.Snapshot(s2.State);
             Assert.Equal(1, open.GetInt("open_racks", 0));
             Assert.Equal(1, open.GetInt("open_ac", 0));
-            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 1, 1, 3, 3 } }));
+            Assert.True(s2.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 0, 1, 3, 3 } }));
             var enclosed = CloudDatacenter.Snapshot(s2.State);
             Assert.Equal(0, enclosed.GetInt("open_racks", -1));
             Assert.Equal(1, enclosed.GetInt("isolated_racks", 0));

@@ -90,6 +90,7 @@ namespace SaaSGame.Core.Office
                 outDict["mode"] = "fault";
                 return outDict;
             }
+            if (Sim.ModularRacks.FilledU(s, id) == 0) return outDict;
             if (cloud == null || cloud.Count == 0) cloud = CloudDatacenter.Snapshot(s);
             cloud = CloudDatacenter.EquipmentReading(layout, cloud, e);
             var cap = cloud.GetInt("nominal_capacity", 0);

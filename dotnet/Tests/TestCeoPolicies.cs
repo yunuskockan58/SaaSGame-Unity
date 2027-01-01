@@ -59,6 +59,7 @@ namespace SaaSGame.Tests
             s.Cash = 6000;
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 1, 1, 3, 3 } }));
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 1, 2 }, ["rot"] = 0 }));
+            ModularRacks.StockOldCabinets(s.State);
             Flow(s, 150);
             Assert.True(Convert.ToDouble(CloudDatacenter.Snapshot(s.State)["temperature"]) >= 34.0);
 

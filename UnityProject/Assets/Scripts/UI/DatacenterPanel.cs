@@ -82,7 +82,9 @@ namespace SaaSGame.UI
                 SubscriberPanel.Line(sc, band, "DatacenterShortage", DisplayText.L("Eksik kapasite: %d yuva · SLA riski").Replace("%d", shortage.ToString()), 531, 9, 342, 38, 17, SubscriberPanel.Danger);
 
             string hint = DisplayText.L("Sıcaklık güvenli aralıkta; termal kısma yok.");
-            if (racks == 0) hint = DisplayText.L("Aktif yerel kabin yok. Kalıcı dış kapasiteyi kullanmaya devam edebilirsin.");
+            if (racks == 0 && d.GetInt("open_racks", 0) + d.GetInt("isolated_racks", 0) > 0)
+                hint = sc.Tx("Kabin var ama içinde çalışan sunucu yok. Sunucu taktıkça müşteri kapasitesi artar.", "There is a cabinet but no running server in it. Each server you add makes room for customers.");
+            else if (racks == 0) hint = DisplayText.L("Aktif yerel kabin yok. Kalıcı dış kapasiteyi kullanmaya devam edebilirsin.");
             else if (zone == "warm") hint = DisplayText.L("Yüksek sıcaklık uyarısı: klima ekle veya yükü dış kapasiteye dağıt.");
             else if (zone == "hot" && thermalRisk) hint = DisplayText.L("Kapasite ısı nedeniyle kısıldı. Gün kapanışında ek destek talebi ve SLA telafisi riski var.");
             else if (zone == "hot") hint = DisplayText.L("Kapasite ısı nedeniyle kısıldı. Kabinde müşteri yükü yok.");
@@ -90,11 +92,11 @@ namespace SaaSGame.UI
 
             var local = MenuStyle071.Surface(p, 26, 189, 436, 231, SubscriberPanel.Card);
             SubscriberPanel.Line(sc, local, "DatacenterLocalTitle", DisplayText.L("Yerel kapasite"), 14, 6, 405, 31, 21, MenuStyle071.Ink);
-            SubscriberPanel.Line(sc, local, "DatacenterRacks", $"{racks} ({d.GetInt("compact", 0)} / {d.GetInt("industrial", 0)})", 14, 37, 405, 23, 16, MenuStyle071.Ink);
-            SubscriberPanel.Line(sc, local, "DatacenterRackLocations", $"{d.GetInt("open_racks", 0)} / {d.GetInt("isolated_racks", 0)}", 14, 61, 405, 23, 16, MenuStyle071.Muted);
-            SubscriberPanel.Line(sc, local, "DatacenterCapacity", $"{d.GetInt("local_capacity", 0)} / {d.GetInt("nominal_capacity", 0)}", 14, 86, 405, 25, 17, SubscriberPanel.Sea);
-            SubscriberPanel.Line(sc, local, "DatacenterAC", $"{d.GetInt("ac", 0)} ({d.GetInt("open_ac", 0)} / {d.GetInt("isolated_ac", 0)})", 14, 113, 405, 25, 16, MenuStyle071.Ink);
-            SubscriberPanel.Line(sc, local, "DatacenterLoad", $"{d.GetInt("local_booking", 0)}/{d.GetInt("booking_load", 0)} · {d.GetInt("local_db", 0)}/{d.GetInt("db_load", 0)}", 14, 139, 405, 25, 16, MenuStyle071.Ink);
+            SubscriberPanel.Line(sc, local, "DatacenterRacks", string.Format(sc.Tx("Kabin: {0}  (kompakt {1}, endüstriyel {2})", "Racks: {0}  (compact {1}, industrial {2})"), racks, d.GetInt("compact", 0), d.GetInt("industrial", 0)), 14, 37, 405, 23, 16, MenuStyle071.Ink);
+            SubscriberPanel.Line(sc, local, "DatacenterRackLocations", string.Format(sc.Tx("Açık ofiste {0}, ayrı odada {1}", "In open office {0}, in separate room {1}"), d.GetInt("open_racks", 0), d.GetInt("isolated_racks", 0)), 14, 61, 405, 23, 16, MenuStyle071.Muted);
+            SubscriberPanel.Line(sc, local, "DatacenterCapacity", string.Format(sc.Tx("Kullanılabilir yuva: {0} / {1}", "Usable slots: {0} / {1}"), d.GetInt("local_capacity", 0), d.GetInt("nominal_capacity", 0)), 14, 86, 405, 25, 17, SubscriberPanel.Sea);
+            SubscriberPanel.Line(sc, local, "DatacenterAC", string.Format(sc.Tx("Klima: {0}  (açık ofis {1}, ayrı oda {2})", "Coolers: {0}  (open office {1}, separate room {2})"), d.GetInt("ac", 0), d.GetInt("open_ac", 0), d.GetInt("isolated_ac", 0)), 14, 113, 405, 25, 16, MenuStyle071.Ink);
+            SubscriberPanel.Line(sc, local, "DatacenterLoad", string.Format(sc.Tx("Yerelde çalışan: Randevu {0}/{1}  ·  DB {2}/{3}", "Running locally: Booking {0}/{1}  ·  DB {2}/{3}"), d.GetInt("local_booking", 0), d.GetInt("booking_load", 0), d.GetInt("local_db", 0), d.GetInt("db_load", 0)), 14, 139, 405, 25, 16, MenuStyle071.Ink);
             SubscriberPanel.Line(sc, local, "DatacenterPower", DisplayText.L("Güç ve soğutma: $%d / gün").Replace("%d", d.GetInt("power_cost", 0).ToString()), 14, 165, 405, 27, 17, MenuStyle071.Gold);
             SubscriberPanel.Line(sc, local, "DatacenterSavings", DisplayText.L("Bugünkü DB lisans tasarrufu: $%d").Replace("%d", d.GetInt("savings", 0).ToString()), 14, 193, 405, 26, 16, SubscriberPanel.Sea);
 
@@ -109,7 +111,7 @@ namespace SaaSGame.UI
             b.interactable = canBurst;
             SubscriberPanel.Line(sc, burst, "DatacenterBurstRule", Reason(d), 14, 177, 406, 27, 15, !b.interactable ? MenuStyle071.Gold : MenuStyle071.Muted);
 
-            var build = MenuStyle071.Surface(p, 26, 425, 889, 95, Hex("#F1F3F7"));
+            var build = MenuStyle071.Surface(p, 26, 425, 889, 95, Hex("#FFFFFF"));
             var air = WorkstationConditions.Exposure(sc.Sim.State);
             string office = Summary(air);
             var affected = air.GetDict("affected");
@@ -144,6 +146,16 @@ namespace SaaSGame.UI
             SubscriberPanel.Line(sc, p, "DatacenterFeedback", note, 27, 531, 886, 28, 16, MenuStyle071.Muted);
         }
 
+        /// <summary>The capacity line of the card: a cabinet tells what it carries itself, an air conditioner the whole room.</summary>
+        public static string CapacityText(Menu080 sc, string id, Dictionary<string, object> e, Dictionary<string, object> reading)
+        {
+            if (e.GetString("kind", "") != "rack")
+                return string.Format(sc.Tx("Müşteri kapasitesi: {0} · çalışan klima: {1}", "Customer capacity: {0} · running coolers: {1}"), reading.GetInt("local_capacity", 0), reading.GetInt("ac", 0));
+            int tier = e.GetInt("tier", 0);
+            return string.Format(sc.Tx("Bu kabin: {0} / {1} müşteri · çalışan klima: {2}", "This cabinet: {0} / {1} customers · running coolers: {2}"),
+                CloudDatacenter.CabinetCustomers(sc.Sim.State, id, tier), CloudDatacenter.CabinetLimit(tier), reading.GetInt("ac", 0));
+        }
+
         public static void Inspector(Menu080 sc, Dictionary<string, object> e)
         {
             if (sc == null || sc.Paper == null || e == null) return;
@@ -163,12 +175,17 @@ namespace SaaSGame.UI
 
             string zone = d.GetString("zone", "cool");
             SubscriberPanel.Line(sc, card, "CloudInspectTemperature", $"{d.GetDouble("temperature", 22.0):F2} °C · {Thermal(zone)}", 13, 70, 375, 27, 18, Ink(zone));
-            SubscriberPanel.Line(sc, card, "CloudInspectCapacity", $"{d.GetInt("local_capacity", 0)} · AC {d.GetInt("ac", 0)}", 13, 100, 375, 25, 16, MenuStyle071.Muted);
+            SubscriberPanel.Line(sc, card, "CloudInspectCapacity", CapacityText(sc, sc.SelectedItem, e, d), 13, 100, 375, 25, 16, MenuStyle071.Muted);
             string loc = CloudDatacenter.Location(sc.Sim.Studio, e) == "isolated" ? DisplayText.L("İzole sistem odası") : DisplayText.L("Açık ofis · duvarsız");
             SubscriberPanel.Line(sc, card, "CloudInspectLocation", loc, 13, 129, 375, 25, 16, MenuStyle071.Ink);
             SubscriberPanel.Line(sc, card, "CloudInspectOffice", Summary(WorkstationConditions.Exposure(sc.Sim.State)), 13, 158, 375, 25, 16, MenuStyle071.Gold);
             SubscriberPanel.Btn(sc, card, "CloudInspectManage", DisplayText.L("Sistem odasını yönet"), () => sc.ManagementMenu.OpenDatacenter(sc), 13, 199, 187);
             SubscriberPanel.Btn(sc, card, "CloudInspectBuildRoom", DisplayText.L("B → Duvar ör"), () => PhysicalPlantUi.OpenInsulatedRoomTool(sc), 207, 199, 180);
+            if (!isRack) return;
+            string id = sc.SelectedItem;
+            int shelves = ModularRacks.RackMaxU(e.GetInt("tier", 0));
+            SubscriberPanel.Line(sc, card, "CloudInspectShelves", string.Format(sc.Tx("Dolu raf: {0} / {1}U", "Shelves in use: {0} / {1}U"), ModularRacks.FilledU(sc.Sim.State, id), shelves), 13, 254, 187, 32, 17, MenuStyle071.Ink);
+            SubscriberPanel.Btn(sc, card, "CloudInspectFill", sc.Tx("Sunucu tak / çıkar", "Add / remove servers"), () => sc.ManagementMenu.OpenRacks(sc, id), 207, 250, 180);
         }
     }
 }

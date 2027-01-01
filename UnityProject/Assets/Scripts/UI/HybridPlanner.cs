@@ -215,7 +215,7 @@ namespace SaaSGame.UI
 
         public void Draw(Menu080 sc, Transform parent, Action back)
         {
-            var box = MenuStyle071.Surface(parent, 28, 73, 884, 469, Hex("#183039ee"));
+            var box = MenuStyle071.Surface(parent, 28, 73, 884, 469, Hex("#FFFFFF"));
             box.name = "HybridPlanner";
 
             var data = sc.Data();

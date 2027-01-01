@@ -53,7 +53,7 @@ namespace SaaSGame.UI
                 int slot = (i + 1) % 4;
                 var data = (rows != null && i < rows.Count && rows[i] != null) ? rows[i] : new Dictionary<string, object>();
                 string state = data.GetString("status", "empty");
-                var card = MenuStyle071.Surface(panel, 24, 127 + i * 111, 1020, 100, slot != 0 ? Hex("#F1F3F7") : Hex("#E6EAF1"));
+                var card = MenuStyle071.Surface(panel, 24, 127 + i * 111, 1020, 100, slot != 0 ? Hex("#FFFFFF") : Hex("#E6EAF1"));
                 card.name = $"Slot{slot}Card";
 
                 string slotLabel = slot != 0 ? string.Format(sc.Tx("Yuva {0}", "Slot {0}"), slot) : sc.Tx("Hızlı kayıt · F5 / F9", "Quick save · F5 / F9");

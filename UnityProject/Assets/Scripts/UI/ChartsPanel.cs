@@ -21,12 +21,12 @@ namespace SaaSGame.UI
 
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color PlotBg = Hex("#E9ECF2");
-        public static readonly Color PlotBorder = Hex("#ffffff24");
+        public static readonly Color PlotBorder = Hex("#DDE2EA");
         public static readonly Color GridColor = Hex("#ffffff14");
         public static readonly Color ZeroColor = Hex("#eff5ec88");
-        public static readonly Color Teal = Hex("#83dbc7");
-        public static readonly Color Sky = Hex("#7cc4fa");
-        public static readonly Color Coral = Hex("#ffad99");
+        public static readonly Color Teal = Hex("#1B6E62");
+        public static readonly Color Sky = Hex("#2460BE");
+        public static readonly Color Coral = Hex("#A8322D");
 
         private sealed class MetricSpec
         {
@@ -240,7 +240,7 @@ namespace SaaSGame.UI
 
                 Vector2 lastP = pts[count - 1];
                 Color lastC = (showZero && values[count - 1] < 0f) ? negativeColor : accent;
-                DrawCircle(lastP.x, lastP.y, 5.2f, Hex("#F1F3F7"));
+                DrawCircle(lastP.x, lastP.y, 5.2f, Hex("#FFFFFF"));
                 DrawCircle(lastP.x, lastP.y, 3.8f, lastC);
             }
 

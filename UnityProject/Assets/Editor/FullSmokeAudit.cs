@@ -319,6 +319,9 @@ public static class FullSmokeAudit
                 menu.Nav("play");
             });
 
+            Check(ReferenceEquals(menu.StudioSet.Sim, menu.Sim), "Office scene reads the running game");
+            Check(menu.StudioSet.ModularRackMounts.Count == menu.Sim.ModularRacksBook.GetDict("racks").Count, "Every filled cabinet shows its units");
+
             // 9. Camera toggle (Iso <-> Pov via real ToggleStudioCam)
             SafeStep("ToggleStudioCam() -> Pov", () => menu.ToggleStudioCam());
             Check(menu.Walk && menu.PovCamera != null && menu.PovCamera.enabled && !menu.IsoCamera.enabled, "PovCamera active after ToggleStudioCam()");

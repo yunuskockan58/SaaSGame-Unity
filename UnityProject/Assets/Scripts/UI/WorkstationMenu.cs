@@ -19,11 +19,11 @@ namespace SaaSGame.UI
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
         public static readonly Color ObsGlass = Hex("#FFFFFFF2");
-        public static readonly Color ObsBtn = Hex("#F1F3F7");
+        public static readonly Color ObsBtn = Hex("#FFFFFF");
         public static readonly Color ObsBtnHover = Hex("#E8ECF3");
         public static readonly Color ObsHairline = Hex("#D3D9E3");
         public static readonly Color ObsText = Hex("#1F2430");
-        public static readonly Color ObsMuted = Hex("#5B6475");
+        public static readonly Color ObsMuted = Hex("#414A5C");
         public static readonly Color ObsEmerald = Hex("#14532D");
         public static readonly Color ObsActiveBg = Hex("#2F6FD0");
         public static readonly Color ObsActiveInk = Hex("#F1F5F9");
@@ -45,7 +45,7 @@ namespace SaaSGame.UI
                 Hex("#E1E5EC99"),
                 selected ? Hex("#2A5FB5") : ObsHairline,
                 selected ? ObsActiveInk : ObsText,
-                Hex("#64748B"),
+                Hex("#566177"),
                 px,
                 true);
         }

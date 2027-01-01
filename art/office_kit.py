@@ -11,6 +11,8 @@ PAL={ # name: colour, roughness, metallic
  'Felt grey':('#5B626C',.95,0),'Calm blue':('#5B8DC4',.55,0),'Black glass':('#14171C',.12,0),'Matte black':('#24272C',.6,.15),
  'Vent dark':('#15171A',.9,0),'Fabric grey':('#AEB4BB',.95,0),'Fabric light':('#C9CDD1',.95,0),'Leaf':('#4F8A4C',.6,0),'Leaf light':('#6FA85D',.6,0),
  'Soil':('#4A382B',1,0),'Ceramic':('#F2F1ED',.35,0),'Lamp glow':('#FFE3B0',.6,0),'Status blue':('#7FB4EA',.5,0),'Paper':('#F7F6F2',.9,0),'Coffee':('#3A2418',.4,0),
+ 'Steel':('#D5D9DD',.28,.5),'Mirror':('#C9DCE6',.10,.3),'Sage':('#8FAE95',.8,0),'Terracotta':('#D08A66',.8,0),'Mustard':('#E2B75A',.8,0),'Night blue':('#2F4A6B',.8,0),'Sky wash':('#BFD8E8',.9,0),
+ 'Rug blue':('#7D97B5',1,0),'Rug sand':('#DDD3C2',1,0),'Rug sage':('#A9BBA4',1,0),'Rug dark':('#4A5563',1,0),'Rug cream':('#F0EBE1',1,0),'Tile':('#E4E8EA',.35,0),
  'ScreenFace':('#152940',.25,0),'ScreenFaceChart':('#152940',.25,0)}
 M={}
 def mat(n):
@@ -226,26 +228,59 @@ box((0,.28,.336),(.34,.15,.016),'Graphite',.012); box((-.05,.28,.346),(.16,.07,.
 for x in(-.42,.42):
     for z in(-.24,.24): cyl((x,-.955,z),.045,.07,'Rubber')
 save('cooler_floor')
-def rack(w,h,d,name,fans):
-    t=.028
+# An open cabinet with empty shelves: one shelf is .185 high and the first starts at .12.
+# RackView.cs in the game uses the same two numbers to put the bought units on their shelves.
+RU,RB=.185,.12
+def rack(h,units,name):
+    w,d,t=.58,.56,.03
+    for x in(-w/2+.006,w/2-.006): box((x,h/2+.01,0),(.012,h-.06,d-.04),'Matte black',.002)
     for x in(-w/2+t/2,w/2-t/2):
-        for z in(-d/2+t/2,d/2-t/2): box((x,h/2+.02,z),(t,h-.04,t),'Matte black',.004)
-        box((x*1.0,h/2+.02,0),(.010,h-.08,d-.05),'Matte black',.002)
-        for k in range(int(h/.16)): box((x+(.007 if x>0 else -.007),.12+k*.16,0),(.004,.020,d*.55),'Vent dark',.001)
-    box((0,h-.018,0),(w,.036,d),'Matte black',.008); box((0,.055,0),(w,.036,d),'Matte black',.008); box((0,h/2+.02,-d/2+.012),(w-.05,h-.08,.008),'Vent dark',.001)
-    for i in range(fans):
-        for j in range(2): 
-            x=(i-(fans-1)/2)*w*.42; z=(j-.5)*d*.42
-            for q in range(4): box((x,h+.001,z-.045+q*.03),(w*.30,.004,.012),'Vent dark',.001)
-    for x in(-w/2+.045,w/2-.045):
-        box((x,h/2+.02,d/2-.045),(.018,h-.12,.012),'Graphite',.002)
-    for x in(-w/2+.06,w/2-.06):
-        for z in(-d/2+.07,d/2-.07): cyl((x,.018,z),.022,.036,'Rubber')
-    # open frameless door swung flat would hide the servers, so only the slim frame is modelled
-    for x in(-w/2+.010,w/2-.010): box((x,h/2+.02,d/2+.004),(.018,h-.06,.012),'Graphite',.003)
-    for y in(.07,h-.02): box((0,y,d/2+.004),(w-.004,.018,.012),'Graphite',.003)
+        for z in(-d/2+t/2,d/2-t/2): box((x,h/2+.01,z),(t,h-.04,t),'Matte black',.004)
+    box((0,h/2+.01,-d/2+.012),(w-.05,h-.08,.008),'Felt grey',0)
+    top=RB+units*RU
+    box((0,(top+h)/2,0),(w,h-top,d),'Matte black',.008); box((0,(RB+.03)/2+.005,0),(w,RB-.04,d),'Matte black',.008)
+    for x in(-.22,.22):
+        for z in(-.21,.21): cyl((x,.015,z),.022,.03,'Rubber')
+    for x in(-w/2+.042,w/2-.042): box((x,(RB+top)/2,d/2-.028),(.020,top-RB,.008),'Aluminium',.001)
+    for k in range(units+1):
+        y=RB+k*RU
+        for x in(-w/2+.042,w/2-.042): box((x,y-.004,0),(.050,.008,d-.07),'Graphite',.001)
+        box((0,y-.004,.205),(w-.09,.008,.014),'Felt grey',.001); box((0,y-.004,-d/2+.030),(w-.09,.008,.014),'Graphite',.001)
+    for x in(-.14,.14):
+        for q in range(5): box((x,h-.004,-.12+q*.06),(.16,.006,.020),'Vent dark',0)
     save(name)
-rack(.60,.80,.64,'rack_compact',2); rack(.68,1.94,.84,'rack_industrial',2)
+rack(.93,4,'rack_compact'); rack(1.65,8,'rack_industrial')
+# Rack units: front face at +z, the left end (-x) stays free for the status light the game adds.
+def unit(u,face='Light grey'):
+    h=RU*u-.02
+    box((0,h/2,0),(.47,h,.46),'Matte black',.004); box((0,h/2,.232),(.470,h,.012),face,.004)
+    for x in(-.222,.222): box((x,h/2,.2415),(.010,h*.62,.007),'Aluminium',.002)
+    return h
+def bay(x,y,w,h,m='Light grey',tab='Calm blue'):
+    box((x,y,.239),(w,h,.008),'Vent dark',.002); box((x,y,.2405),(w-.010,h-.010,.007),m,.002); box((x-w/2+.014,y,.242),(.008,h-.022,.006),tab,.001)
+h=unit(1)
+for i in range(3): bay(-.100+i*.100,h/2,.094,h-.040,'Graphite')
+for q in range(4): box((.200,h/2-.036+q*.024,.240),(.022,.010,.006),'Vent dark',0)
+save('unit_server_1u')
+h=unit(2)
+for r in range(3):
+    for i in range(3): bay(-.100+i*.100,.066+r*.109,.094,.098,'Graphite')
+for q in range(9): box((.200,.070+q*.026,.240),(.022,.010,.006),'Vent dark',0)
+save('unit_server_2u')
+h=unit(1,'Steel')
+for i in range(6): bay(-.125+i*.058,h/2,.053,h-.028,'Warm white','Mustard')
+save('unit_nas_1u')
+h=unit(2,'Warm white')
+box((.02,h*.68,.239),(.17,.090,.008),'Black glass',.004)
+for i in range(4): box((-.030+i*.032,h*.68-.008,.2425),(.022,.040+i*.0,.004),'Sage',.001)
+for q in range(5): box((.02,.050+q*.022,.239),(.30,.010,.006),'Vent dark',0)
+save('unit_ups_2u')
+h=unit(1,'Night blue')
+for r in range(2):
+    for i in range(8): box((-.120+i*.040,h/2-.030+r*.056,.239),(.032,.036,.008),'Black glass',.002)
+for i,c in enumerate(('Mustard','Calm blue','Terracotta','Sage')):
+    box((-.120+i*.080,h/2+.026,.2425),(.018,.018,.005),c,.001)
+save('unit_switch_1u')
 def server(h,name,units):
     box((0,h/2,-.01),(.47,h,.46 if h<.05 else .56),'Matte black',.004); z=.222 if h<.05 else .272
     box((0,h/2,z),(.478,h*.94,.010),'Graphite',.003)
@@ -373,3 +408,119 @@ def wall_lamp():
     cyl((0,.2365,-.105),.040,.004,'Lamp glow',v=28,bev=0); cyl((0,.0235,-.105),.040,.004,'Lamp glow',v=28,bev=0)
     save('wall_lamp')
 wall_lamp()
+
+# ---------- decoration, kitchen and toilet ----------
+def flat(pts,z,m): # filled outline in x,y that faces +z
+    poly([(x,y,z) for x,y in pts],[tuple(range(len(pts)))],m)
+def disc(cx,cy,r,z,m,a0=0,a1=360,n=28):
+    flat([(cx+r*math.cos(math.radians(a0+(a1-a0)*i/n)),cy+r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+(a1-a0<360))],z,m)
+def rect(x0,x1,y0,y1,z,m): flat([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],z,m)
+def painting(tier): # back on the wall at z=0, .54 x .74
+    W,H=.54,.74; fr=('Light oak','Matte black','Light oak')[tier]; b=.022
+    for x in(-W/2+b/2,W/2-b/2): box((x,H/2,.016),(b,H,.032),fr,.003)
+    for y in(b/2,H-b/2): box((0,y,.016),(W,b,.032),fr,.003)
+    box((0,H/2,.010),(W-.02,H-.02,.016),'Paper',0); z=.0190; x0,x1,y0,y1=-.195,.195,.085,.655
+    if tier==0: # mountains
+        rect(x0,x1,y0,y1,z,'Sky wash'); disc(.07,.50,.062,z+.0008,'Mustard')
+        flat([(x0,y0),(x1,y0),(x1,.36),(.10,.44),(.02,.37),(-.08,.47),(x0,.34)],z+.0016,'Calm blue')
+        flat([(x0,y0),(x1,y0),(x1,.25),(.06,.33),(-.05,.25),(x0,.30)],z+.0024,'Night blue')
+        flat([(x0,y0),(x1,y0),(x1,.20),(.02,.16),(x0,.19)],z+.0032,'Sage')
+    elif tier==1: # arches
+        rect(x0,x1,y0,y1,z,'Rug cream')
+        for k,(r,m) in enumerate(((.165,'Terracotta'),(.125,'Rug cream'),(.095,'Mustard'),(.058,'Rug cream'))):
+            flat([(-r,y0+.05),(r,y0+.05)]+[(r*math.cos(math.radians(180*i/24)),.33+r*math.sin(math.radians(180*i/24))) for i in range(25)],z+.0008*(k+1),m)
+        disc(.10,.575,.045,z+.0008,'Night blue')
+    else: # calm composition
+        rect(x0,x1,y0,y1,z,'Sage'); disc(-.05,.42,.13,z+.0008,'Rug cream'); disc(.06,.30,.11,z+.0016,'Calm blue'); disc(-.05,.42,.13,z+.0024,'Night blue',200,340)
+        for i in range(3): rect(-.15,.15-.05*i,.150-i*.020,.158-i*.020,z+.0008,'Rug cream')
+    save(f'painting_{tier}',1,True)
+for t in range(3): painting(t)
+def rug(tier): # 2.4 x 1.8
+    W,D=2.34,1.74
+    if tier==0:
+        slab(rrect(W,D,.05,5),0,.012,'Rug dark',.003); slab(rrect(W-.10,D-.10,.04,5),.010,.0145,'Rug blue',0); slab(rrect(W-.34,D-.34,.03,5),.012,.0160,'Rug cream',0); slab(rrect(W-.38,D-.38,.03,5),.013,.0172,'Rug blue',0)
+    elif tier==1:
+        slab(rrect(W,D,.03,5),0,.012,'Rug sand',.003)
+        for i in range(9): box((-W/2+.20+i*(W-.40)/8,.0125,0),(.045 if i%2 else .09,.004,D-.10),'Rug cream' if i%2 else 'Rug dark',0)
+        for s in(-1,1):
+            for i in range(29): box((s*(W/2+.012),.006,-D/2+.04+i*(D-.08)/28),(.05,.006,.014),'Rug cream',0)
+    else:
+        slab([(W/2*math.cos(math.pi*i/32),D/2*math.sin(math.pi*i/32)) for i in range(64)],0,.012,'Rug sage',.003)
+        for k,(s,m) in enumerate(((.86,'Rug cream'),(.82,'Rug sage'),(.50,'Rug cream'),(.46,'Rug sage'))):
+            slab([(s*W/2*math.cos(math.pi*i/32),s*D/2*math.sin(math.pi*i/32)) for i in range(64)],.008,.0140+.0012*k,m,0)
+    save(f'rug_{tier}')
+for t in range(3): rug(t)
+def bookshelf(): # 1.16 x .34 x 1.72, stands against the back of its cells
+    random.seed(11); z=-.10
+    for x in(-.565,.565): box((x,.86,z),(.03,1.72,.32),'Light oak',.004)
+    box((0,.86,z-.152),(1.10,1.68,.012),'Warm white',0); ys=(.05,.47,.88,1.29,1.705)
+    for y in ys: box((0,y,z),(1.12,.028,.315),'Light oak',.004)
+    for x in(-.28,.28): box((x,.26,z+.150),(.545,.385,.018),'Warm white',.004); box((x+(.19 if x<0 else -.19),.38,z+.166),(.10,.010,.012),'Graphite',.003)
+    def books(x,end,y,hmax):
+        while x<end-.05:
+            w=random.uniform(.024,.046); h=random.uniform(.20,.30)*hmax/.30
+            box((x+w/2,y+.014+h/2,z+.02),(w*.94,h,.20),random.choice(('Calm blue','Night blue','Terracotta','Mustard','Sage','Paper','Felt grey','Warm white')),.003); x+=w
+    books(-.52,-.05,.47,.30); books(.18,.52,.88,.28); books(-.52,-.20,1.29,.30)
+    for i,c in enumerate(('Felt grey','Calm blue')): box((.14+i*.26,.60,z+.02),(.22,.22,.24),c,.012); box((.14+i*.26,.62,z+.142),(.07,.022,.006),'Paper',.002)
+    cyl((-.36,.96,z+.02),.055,.13,'Ceramic',v=24,bev=.006,r2=.07)
+    for i in range(9):
+        a=i*2.4; tube([(-.36,1.02,z+.02),(-.36+.05*math.cos(a),1.09+.02*(i%3),z+.02+.05*math.sin(a)),(-.36+.10*math.cos(a),1.07+.05*(i%3),z+.02+.09*math.sin(a))],.011,'Leaf' if i%2 else 'Leaf light',6)
+    box((-.06,.955,z+.03),(.13,.12,.02),'Graphite',.004,(-8,0,0)); box((-.06,.956,z+.0415),(.105,.095,.003),'Mustard',.001,(-8,0,0))
+    cyl((.10,1.375,z+.02),.05,.14,'Terracotta',v=24,bev=.01,r2=.03); cyl((.34,1.345,z+.02),.075,.08,'Ceramic',v=28,bev=.01,r2=.095)
+    save('bookshelf',1,True)
+bookshelf()
+def kitchen(): # 1.76 x .56: fridge, worktop with sink, microwave, open shelf
+    box((-.60,.86,-.01),(.54,1.68,.52),'Steel',.016); box((-.60,.03,0),(.50,.06,.46),'Graphite',.004)
+    box((-.60,1.11,.256),(.53,1.15,.016),'Steel',.006); box((-.60,.285,.256),(.53,.46,.016),'Steel',.006)
+    for y,h in((.96,.44),(.40,.16)): box((-.385,y,.278),(.018,h,.018),'Graphite',.005)
+    box((-.72,1.38,.266),(.10,.13,.004),'Mustard',0,(0,0,4)); box((-.60,1.43,.266),(.08,.08,.004),'Calm blue',0,(0,0,-5))
+    X,W=.285,1.19
+    box((X,.45,-.015),(W,.78,.49),'Warm white',.006); box((X,.035,-.03),(W-.04,.07,.43),'Graphite',.003)
+    for i in range(3):
+        x=X-W/2+W*(i+.5)/3; box((x,.455,.236),(W/3-.010,.75,.018),'Warm white',.004); box((x,.800,.250),(.13,.012,.014),'Graphite',.003)
+    slab(rrect(W+.02,.56,.012,3,X,0),.845,.880,'Light oak',.004)
+    box((X,1.06,-.262),(W+.01,.36,.014),'Tile',.002)
+    for i in range(1,8): box((X-W/2+W*i/8,1.06,-.2545),(.004,.36,.002),'Light grey',0)
+    for y in(.97,1.06,1.15): box((X,y,-.2545),(W,.004,.002),'Light grey',0)
+    sx=.16; box((sx,.882,.02),(.40,.008,.34),'Steel',.003); box((sx,.8868,.02),(.34,.003,.28),'Graphite',.001); cyl((sx,.889,.02),.022,.003,'Steel')
+    tube([(sx,.88,-.185),(sx,1.12,-.185),(sx,1.165,-.150),(sx,1.165,-.070),(sx,1.12,-.045)],.011,'Graphite',10); cyl((sx+.07,.905,-.185),.011,.05,'Graphite')
+    box((.64,1.005,-.07),(.44,.25,.34),'Matte black',.010); box((.595,1.005,.1015),(.31,.20,.006),'Black glass',.002); box((.800,1.045,.1015),(.07,.03,.004),'Status blue',.001)
+    for i in range(3): box((.800,1.000-i*.03,.1015),(.07,.014,.004),'Graphite',.001)
+    cyl((-.20,.965,-.03),.062,.16,'Warm white',v=28,bev=.012,r2=.048); tube([(-.14,1.02,-.03),(-.095,1.0,-.03),(-.10,.93,-.03),(-.14,.91,-.03)],.009,'Graphite',8); cyl((-.20,1.052,-.03),.012,.02,'Graphite')
+    box((X,1.50,-.155),(W,.030,.23),'Light oak',.004)
+    for x in(X-.50,X+.50): box((x,1.44,-.23),(.016,.11,.05),'Graphite',.003)
+    for i in range(4): cyl((-.20+i*.095,1.557,-.15),.034,.08,('Ceramic','Calm blue','Ceramic','Mustard')[i],v=20,bev=.005,r2=.037)
+    for i in range(4): cyl((.32,1.522+i*.011,-.15),.085-.004*i,.009,'Ceramic',v=28,bev=.003)
+    cyl((.56,1.575,-.15),.045,.12,'Terracotta',v=22,bev=.006,r2=.055)
+    for i in range(9):
+        a=i*2.4; tube([(.56,1.62,-.15),(.56+.045*math.cos(a),1.70+.015*(i%3),-.15+.04*math.sin(a)),(.56+.10*math.cos(a),1.66+.05*(i%3),-.15+.07*math.sin(a))],.011,'Leaf' if i%2 else 'Leaf light',6)
+    for i in range(2): cyl((.74+i*.075,1.57,-.15),.030,.11,('Light oak','Graphite')[i],v=20,bev=.004)
+    save('kitchen',1,True)
+kitchen()
+def toilet(): # closed cabin 1.16 x 1.16 x 1.90 with its door at +z; the leaf is a separate model
+    W,H,T=1.16,1.90,.045; e=W/2-T/2
+    box((0,.010,0),(W,.020,W),'Tile',0)
+    for i in range(1,4):
+        box((-W/2+W*i/4,.0205,0),(.006,.002,W-.06),'Light grey',0); box((0,.0205,-W/2+W*i/4),(W-.06,.002,.006),'Light grey',0)
+    box((-e,H/2,0),(T,H,W),'Warm white',.006); box((e,H/2,0),(T,H,W),'Warm white',.006); box((0,H/2,-e),(W-2*T+.01,H,T),'Warm white',.006)
+    for s in(-1,1): box((s*.4775,H/2,e),(.205-T+.0,H,T),'Light oak',.005)
+    for s in(-1,1):
+        for i in range(3): box((s*(.420+i*.052),H/2,e+T/2+.003),(.006,H-.10,.006),'Oak edge',0)
+    box((0,H-.10,e),(.80,.20,T),'Light oak',.005)
+    for x in(-e,e): box((x,H+.008,0),(T+.014,.022,W+.014),'Graphite',.003)
+    for z in(-e,e): box((0,H+.008,z),(W,.022,T+.014),'Graphite',.003)
+    # WC sign above the door
+    box((0,H-.10,e+T/2+.006),(.24,.135,.012),'Night blue',.006); z=e+T/2+.0135
+    for a,b in(((-.085,.035),(-.066,-.035)),((-.066,-.035),(-.047,.015)),((-.047,.015),(-.028,-.035)),((-.028,-.035),(-.009,.035))): tube([(a[0],H-.10+a[1],z),(b[0],H-.10+b[1],z)],.0065,'Paper',6)
+    tube([(.060+.034*math.cos(math.radians(50+26*i)),H-.10+.034*math.sin(math.radians(50+26*i)),z) for i in range(11)],.0065,'Paper',6)
+    # bowl at the back left, basin and mirror at the back right
+    slab(rrect(.30,.42,.13,7,-.27,-.22),.02,.36,'Ceramic',.02); slab(rrect(.35,.46,.16,7,-.27,-.21),.36,.40,'Warm white',.010); box((-.27,.60,-.465),(.36,.40,.13),'Ceramic',.020); box((-.27,.806,-.465),(.09,.010,.05),'Steel',.003)
+    box((.27,.70,-.40),(.38,.13,.27),'Ceramic',.030); box((.27,.7655,-.38),(.27,.004,.17),'Light grey',.001); tube([(.27,.765,-.495),(.27,.90,-.495),(.27,.90,-.42)],.011,'Graphite',8); cyl((.27,.33,-.44),.030,.62,'Steel')
+    box((.27,1.33,-e+T/2+.008),(.36,.56,.014),'Graphite',.004); box((.27,1.33,-e+T/2+.016),(.33,.53,.003),'Mirror',0); box((.27,1.65,-e+T/2+.03),(.36,.03,.05),'Lamp glow',.006)
+    cyl((-.47,.62,-.10),.055,.10,'Paper','x',20); box((.46,1.05,-.05),(.05,.24,.22),'Steel',.010)
+    save('toilet',1,True)
+    # leaf: hinge on the origin, closed along +x seen from behind, front at -z after the turn
+    box((-.385,.845,0),(.765,1.665,.034),'Night blue',.006); box((-.385,1.20,.0178),(.16,.62,.002),'Sky wash',0)
+    for s in(-1,1): box((-.70,.86,s*.030),(.020,.16,.026),'Steel',.006); cyl((-.70,1.0,s*.018),.016,.010,'Steel','z')
+    save('toilet_door',1,True)
+toilet()

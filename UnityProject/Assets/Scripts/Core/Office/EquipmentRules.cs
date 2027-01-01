@@ -54,70 +54,16 @@ namespace SaaSGame.Core.Office
             {
                 return tier == 0;
             }
-            return ItemSpec(kind).GetString("mount", "") == "wall" && tier == 0;
+            return ItemSpec(kind).GetString("mount", "") == "wall";
         }
 
-        private static Rect2i RectFromArray(object a)
-        {
-            if (!(a is List<object>) || ((List<object>)a).Count != 4)
-            {
-                return new Rect2i();
-            }
-
-            var list = (List<object>)a;
-            return new Rect2i(new Int2((int)(long)list[0], (int)(long)list[1]), new Int2((int)(long)list[2], (int)(long)list[3]));
-        }
-
-        private static List<Rect2i> RoomRects(Dictionary<string, object> d)
-        {
-            var outRects = new List<Rect2i>();
-            var legacy = RectFromArray(d.GetOrDefault("room", new List<object>()));
-            if (legacy.HasArea())
-            {
-                outRects.Add(legacy);
-            }
-
-            var rawRooms = d.GetOrDefault("rooms", new Dictionary<string, object>());
-            if (rawRooms is Dictionary<string, object>)
-            {
-                foreach (var key in (rawRooms as Dictionary<string, object>).Keys)
-                {
-                    var entry = rawRooms[key];
-                    if (entry is Dictionary<string, object>)
-                    {
-                        var rr = RectFromArray((entry as Dictionary<string, object>).GetOrDefault("rect", new List<object>()));
-                        if (rr.HasArea())
-                        {
-                            outRects.Add(rr);
-                        }
-                    }
-                }
-            }
-            else if (rawRooms is System.Collections.IList rawRoomsList)
-            {
-                foreach (var entry in rawRoomsList)
-                {
-                    if (entry is Dictionary<string, object>)
-                    {
-                        var rr = RectFromArray((entry as Dictionary<string, object>).GetOrDefault("rect", new List<object>()));
-                        if (rr.HasArea())
-                        {
-                            outRects.Add(rr);
-                        }
-                    }
-                }
-            }
-
-            return outRects;
-        }
-
-        /// <summary>Wall a hanging item uses, as the direction from its cell to that wall. Prefers the wall behind the chosen rotation; Zero when there is none.</summary>
+        /// <summary>Wall a hanging item uses, as the direction from its cell to that wall. Prefers the wall behind the chosen rotation; walls with a door or a window do not count. Zero when there is none.</summary>
         public static Int2 WallSide(Dictionary<string, object> d, Dictionary<string, object> item)
         {
             var pos = StudioLayout.Footprint(item).Position;
             var cell = new Int2(pos.X, pos.Y);
             var walls = d.GetDict("walls");
-            var rooms = RoomRects(d);
+            var rooms = StudioLayout.AllRooms(d);
             var rot = Math.Abs(item.GetInt("rot", 0)) % 4;
             var behind = new[] { new Int2(0, -1), new Int2(-1, 0), new Int2(0, 1), new Int2(1, 0) };
             for (var i = 0; i < 4; i++)
@@ -125,59 +71,36 @@ namespace SaaSGame.Core.Office
                 var dir = behind[(rot + i) % 4];
                 var next = cell + dir;
                 var edge = FreeformWalls.EdgeBetween(cell, next);
-                if (edge != "" && walls.ContainsKey(edge)) return dir;
+                if (edge != "" && walls.ContainsKey(edge))
+                {
+                    var wall = walls.GetDict(edge);
+                    if (wall.GetBool("door", false) || wall.GetBool("window", false)) continue;
+                    return dir;
+                }
+                var opening = false;
                 foreach (var room in rooms)
-                    if (room.HasPoint(cell) != room.HasPoint(next)) return dir;
+                {
+                    var rect = StudioLayout.Rect(room.GetList("rect"));
+                    if (rect.Contains(cell) == rect.Contains(next)) continue;
+                    Int2 door = StudioLayout.RoomDoor(room), outside = StudioLayout.RoomDoorOutside(room);
+                    if ((cell != door || next != outside) && (cell != outside || next != door)) return dir;
+                    opening = true;
+                }
+                if (opening) continue;
                 if (!d.GetBool("empty_lot", false) && !StudioLayout.WorkFloor(d, next)) return dir;
             }
             return new Int2(0, 0);
         }
 
-        public static bool HasAdjacentWall(Dictionary<string, object> d, Int2 pos, Int2 span)
+        /// <summary>True when something hangs on a wall that differs between the two layouts (wall gone, or a door or window in its place).</summary>
+        public static bool HangingItemLosesWall(Dictionary<string, object> before, Dictionary<string, object> after)
         {
-            var area = new Rect2i(pos, span);
-            if (!area.HasArea())
+            foreach (var kv in after.GetDict("items"))
             {
-                return false;
+                if (kv.Value is not Dictionary<string, object> item) continue;
+                if (!StudioLayout.WallHung(item)) continue;
+                if (WallSide(before, item) != WallSide(after, item)) return true;
             }
-
-            var rawWalls = d.GetOrDefault("walls", new Dictionary<string, object>());
-            var walls = rawWalls as Dictionary<string, object>;
-            var rooms = RoomRects(d);
-
-            for (int y = area.Position.Y; y < area.End.Y; y++)
-            {
-                for (int x = area.Position.X; x < area.End.X; x++)
-                {
-                    var c = new Int2(x, y);
-                    foreach (var dir in Directions)
-                    {
-                        var n = c + dir;
-                        if (area.HasPoint(n))
-                        {
-                            continue;
-                        }
-
-                        if (walls != null && walls.Count > 0)
-                        {
-                            var ek = FreeformWalls.EdgeBetween(c, n);
-                            if (ek != "" && walls.ContainsKey(ek))
-                            {
-                                return true;
-                            }
-                        }
-
-                        foreach (var rr in rooms)
-                        {
-                            if (rr.HasPoint(c) != rr.HasPoint(n))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-
             return false;
         }
 
@@ -373,6 +296,14 @@ namespace SaaSGame.Core.Office
                     return "Akşam ışığı · Geniş alan";
                 case "wall_lamp":
                     return "Akşam ışığı · Yakın çevre";
+                case "painting":
+                case "rug":
+                case "bookshelf":
+                    return "Dekor · Yakındaki masalar";
+                case "kitchen":
+                    return "Yemek · Açlığı hızlı giderir";
+                case "toilet":
+                    return "Tuvalet · Stresi azaltır";
                 case "meeting":
                     return "Prestij +2";
                 case "coffee":

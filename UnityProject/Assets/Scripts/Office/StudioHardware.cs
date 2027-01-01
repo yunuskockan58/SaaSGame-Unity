@@ -62,6 +62,7 @@ namespace SaaSGame.Office
             go.transform.localPosition = Vector3.zero;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one;
+            if (kind == "toilet") ToiletCabin.Attach(go);
             if (kind == "pc" || kind == "monitor")
                 ApplyScreenMaterial(go, tier, string.IsNullOrEmpty(mode) ? "project" : mode, false);
             return go;

@@ -78,6 +78,7 @@ namespace SaaSGame.Core.Sim
                 if (!SimStudioAction(s, new Dictionary<string, object> { ["op"] = "put", ["kind"] = "desk", ["pos"] = config.GetList("desk"), ["pc_tier"] = 0, ["rot"] = 0 })) return false;
                 if (!SimStudioAction(s, new Dictionary<string, object> { ["op"] = "assign", ["id"] = desk, ["worker"] = role })) return false;
                 if (!SimStudioAction(s, new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = config.GetList("rack"), ["rot"] = 1 })) return false;
+                ModularRacks.StockOldCabinets(s);
                 s["cash"] = config.GetInt("cash", 0);
                 s["cash_days"] = new Dictionary<string, object> { ["today"] = new Dictionary<string, object>() };
                 s["headline"] = "Kriz Devralma";

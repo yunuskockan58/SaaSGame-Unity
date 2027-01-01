@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using static SaaSGame.Core.DictExtensions;
 using SaaSGame.Core.Office;
 using SaaSGame.Core.Sim;
 using TMPro;
@@ -131,6 +133,103 @@ namespace SaaSGame.Tests.EditMode
             }
         }
 
+        private static object Field(object of, string name) => of.GetType().GetField(name).GetValue(of);
+
+        [Test]
+        public void CrewLook_SamePersonSameLook_TeamLooksDifferent()
+        {
+            var type = GameType("SaaSGame.Office.CrewLook");
+            var seen = new HashSet<string>();
+            var hair = new HashSet<string>();
+            string Look(Dictionary<string, object> who)
+            {
+                var look = CallStatic(type, "For", who["id"], who["name"], who["role"], Convert.ToInt32(who["years"]));
+                hair.Add(Field(look, "Hair").ToString());
+                return string.Join("|", new[] { "Hair", "Beard", "Top", "Skin", "HairColor", "Extra" }.Select(n => Field(look, n).ToString()));
+            }
+            foreach (var role in new[] { "systems", "dev", "support", "network", "sales" })
+                for (var n = 0; n < 4; n++)
+                {
+                    var who = SaaSGame.Core.Sim.Hiring.Candidate(role, n, n % 3);
+                    var look = Look(who);
+                    Assert.AreEqual(look, Look(who));
+                    seen.Add(look);
+                }
+            Assert.GreaterOrEqual(hair.Count, 6);
+            Assert.GreaterOrEqual(seen.Count, 18, "Twenty people should almost never look alike");
+        }
+
+        [Test]
+        public void CrewActor_GesturesMoveTheHands_AndMoodFollowsNeeds()
+        {
+            var type = GameType("SaaSGame.Office.CrewActor");
+            var body = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("kurucu_03/kurucu_03"));
+            try
+            {
+                var actor = body.AddComponent(type);
+                var look = CallStatic(GameType("SaaSGame.Office.CrewLook"), "For", "dev", "Ece Kaya", "dev", 0);
+                type.GetMethod("Dress").Invoke(actor, new[] { look, (object)1 });
+                var hand = (Transform)type.GetMethod("Bone").Invoke(actor, new object[] { "HandR" });
+                var before = hand.localPosition;
+                var act = Enum.Parse(GameType("SaaSGame.Office.CrewAct"), "Stretch");
+                type.GetMethod("Begin").Invoke(actor, new[] { act, (object)3f });
+                var moment = Activator.CreateInstance(GameType("SaaSGame.Office.CrewMoment"));
+                moment.GetType().GetField("Standing").SetValue(moment, true);
+                type.GetMethod("Pose").Invoke(actor, new[] { moment, (object)1f });
+                Assert.Greater(hand.localPosition.y, before.y + 0.4f, "Stretching lifts the hands over the head");
+                Assert.AreEqual(Mathf.Sign(before.x), Mathf.Sign(hand.localPosition.x), "The hand stays on its own side");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body); }
+
+            string Mood(Dictionary<string, object> n, string complaint) => CallStatic(type, "MoodOf", n, complaint).ToString();
+            var needs = SaaSGame.Core.Sim.CrewNeeds.Seed();
+            Assert.AreEqual("Happy", Mood(needs, ""));
+            Assert.AreEqual("Hot", Mood(needs, "heat"));
+            needs["energy"] = 10.0;
+            Assert.AreEqual("Tired", Mood(needs, "heat"));
+            needs["stress"] = 90.0;
+            Assert.AreEqual("Stressed", Mood(needs, ""));
+        }
+
+        [Test]
+        public void OfficeCamera_MovesTheWayTheKeysSay()
+        {
+            var type = GameType("SaaSGame.Office.OfficeCamera");
+            var go = new GameObject("CameraDirectionCheck", typeof(Camera));
+            try
+            {
+                var cam = go.GetComponent<Camera>();
+                var orbit = Activator.CreateInstance(type);
+                foreach (var yaw in new[] { 45f, 135f, 225f, 315f, 10f })
+                {
+                    CallInstance(orbit, "ConfigureIso", cam, Vector3.zero, 8f, yaw, 36f, 30f);
+                    var from = cam.transform.position;
+                    CallInstance(orbit, "PanView", cam, 1f, 0f, null, true);
+                    Assert.Greater(Vector3.Dot(cam.transform.position - from, cam.transform.right), 0.9f, $"D moves right at {yaw}");
+                    from = cam.transform.position;
+                    CallInstance(orbit, "PanView", cam, 0f, 1f, null, true);
+                    Assert.Greater(Vector3.Dot(cam.transform.position - from, cam.transform.up), 0.3f, $"W moves up at {yaw}");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [TestCase(0.7f, 0.7f, true, true, false, true)]
+        [TestCase(0.7f, 0.7f, true, false, true, false)]
+        [TestCase(-0.7f, -0.7f, true, false, true, true)]
+        [TestCase(0.7f, 0.7f, false, true, false, true)]
+        [TestCase(0f, 1f, false, true, true, false)]
+        public void WallView_LowersOnlyWallsInFrontOfARoom(float cx, float cz, bool alongX, bool roomNegative, bool roomPositive, bool expected)
+        {
+            var type = GameType("SaaSGame.Office.WallView");
+            var toCamera = new Vector3(cx, 0f, cz);
+            Assert.AreEqual(expected, CallStatic(type, "Lowers", false, toCamera, alongX, roomNegative, roomPositive));
+            Assert.AreEqual(false, CallStatic(type, "Lowers", true, toCamera, alongX, roomNegative, roomPositive), "first person sees full walls");
+        }
+
         [Test]
         public void LiberationSans_DynamicFont_PopulatesTurkishAndArrowGlyphs()
         {
@@ -161,6 +260,64 @@ namespace SaaSGame.Tests.EditMode
             {
                 Assert.IsTrue(states.TryGetValue(name, out var clip) && clip != null, $"Missing state '{name}'");
                 Assert.AreEqual(wantLoop, clip.isLooping, $"State '{name}' loop mismatch");
+            }
+        }
+
+        [TestCase("painting", 0)]
+        [TestCase("painting", 1)]
+        [TestCase("painting", 2)]
+        [TestCase("rug", 0)]
+        [TestCase("rug", 1)]
+        [TestCase("rug", 2)]
+        [TestCase("bookshelf", 0)]
+        [TestCase("kitchen", 0)]
+        [TestCase("toilet", 0)]
+        public void EnrichmentModels_LoadAndFitTheirFootprint(string kind, int tier)
+        {
+            var hw = Activator.CreateInstance(GameType("SaaSGame.Office.StudioHardware"));
+            var root = new GameObject("EnrichmentRoot");
+            try
+            {
+                var model = CallInstance(hw, "InstantiateModel", kind, tier, root.transform, "project") as GameObject;
+                var parts = model.GetComponentsInChildren<Renderer>(true);
+                Assert.Greater(parts.Length, 0, "model is missing");
+                var box = parts[0].bounds;
+                foreach (var part in parts) box.Encapsulate(part.bounds);
+                var span = StudioLayout.C.GetDict("assets").GetDict(kind).GetList("span");
+                Assert.LessOrEqual(box.size.x, Convert.ToSingle(span[0]) * 0.6f + 0.05f);
+                Assert.LessOrEqual(box.size.z, Convert.ToSingle(span[1]) * 0.6f + 0.05f);
+                if (kind == "toilet") Assert.IsNotNull(model.transform.Find("ToiletDoor"), "the cabin has no door");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCase("rack_compact", 0.93f)]
+        [TestCase("rack_industrial", 1.65f)]
+        [TestCase("unit_server_1u", 0.165f)]
+        [TestCase("unit_server_2u", 0.35f)]
+        [TestCase("unit_nas_1u", 0.165f)]
+        [TestCase("unit_ups_2u", 0.35f)]
+        [TestCase("unit_switch_1u", 0.165f)]
+        public void RackModels_MatchTheShelfSizesTheGameUses(string id, float height)
+        {
+            var prefab = Resources.Load<GameObject>("ekipman/" + id);
+            Assert.IsNotNull(prefab, "model is missing");
+            var go = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var parts = go.GetComponentsInChildren<Renderer>(true);
+                var box = parts[0].bounds;
+                foreach (var part in parts) box.Encapsulate(part.bounds);
+                Assert.AreEqual(height, box.size.y, 0.01f);
+                Assert.LessOrEqual(box.size.x, 0.6f);
+                Assert.LessOrEqual(box.size.z, 0.6f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
 

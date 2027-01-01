@@ -36,7 +36,7 @@ namespace SaaSGame.UI
 
         public static void Badge(Menu080 _sc, Transform p, string id, float x, float y, float w)
         {
-            var plate = MenuStyle071.Surface(p, x, y, w, 22, Hex("#234e47"));
+            var plate = MenuStyle071.Surface(p, x, y, w, 22, Hex("#CBE3D4"));
             var lbl = Line(plate, id, DisplayText.L("Takım Lideri"), 2, 0, w - 4, 22, 13, MenuStyle071.Lime);
             lbl.alignment = TextAlignmentOptions.Center;
         }
@@ -208,7 +208,7 @@ namespace SaaSGame.UI
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[entries.Count - 1 - i] as Dictionary<string, object> ?? new Dictionary<string, object>();
-                var card = UiHelpers.CreatePanel($"PolicyEntry{i}", rows, Hex("#F1F3F7"));
+                var card = UiHelpers.CreatePanel($"PolicyEntry{i}", rows, Hex("#FFFFFF"));
                 MenuStyle071.ApplyBoxBorder(card.gameObject, Hex("#DDE2EA"), false);
                 var le = card.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = 75f;

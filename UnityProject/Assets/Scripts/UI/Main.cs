@@ -246,8 +246,8 @@ namespace SaaSGame.UI
         public virtual void OnTick(float delta)
         {
             if (!Walk || PovCamera == null) return;
-            if (Input.GetKey(KeyCode.LeftArrow)) CursorYaw += delta;
-            if (Input.GetKey(KeyCode.RightArrow)) CursorYaw -= delta;
+            if (Input.GetKey(KeyCode.LeftArrow)) CursorYaw -= delta;
+            if (Input.GetKey(KeyCode.RightArrow)) CursorYaw += delta;
             var e = PovCamera.transform.localEulerAngles;
             e.y = CursorYaw * Mathf.Rad2Deg;
             PovCamera.transform.localEulerAngles = e;

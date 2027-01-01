@@ -19,8 +19,8 @@ namespace SaaSGame.UI
 
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color CardAlt = MenuStyle071.WorkInset;
-        public static readonly Color Teal = Hex("#83dbc7");
-        public static readonly Color Red = Hex("#ffad99");
+        public static readonly Color Teal = Hex("#1B6E62");
+        public static readonly Color Red = Hex("#A8322D");
 
         public static TextMeshProUGUI Line(
             Menu080 sc,
@@ -150,7 +150,7 @@ namespace SaaSGame.UI
 
             if (hasActive)
             {
-                var box = MenuStyle071.Surface(card, 16, 256, 834, 116, active.GetInt("overdue", 0) == 0 ? Hex("#F1F3F7") : Hex("#EBD2D2"));
+                var box = MenuStyle071.Surface(card, 16, 256, 834, 116, active.GetInt("overdue", 0) == 0 ? Hex("#FFFFFF") : Hex("#EBD2D2"));
                 box.name = "LoanActiveCard";
                 string aname = active.GetString(en ? "name_en" : "name_tr", "");
                 Line(sc, box, "LoanActiveTitle", string.Format(sc.Tx("Aktif: {0}", "Active: {0}"), aname), 14, 8, 430, 26, 17, MenuStyle071.Ink);

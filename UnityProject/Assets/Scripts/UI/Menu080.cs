@@ -36,8 +36,9 @@ namespace SaaSGame.UI
         {
             new[] { "box_room", "free_wall", "free_door", "free_window", "floor_paint" },
             new[] { "station", "parts" },
-            new[] { "rack", "ac", "coffee", "sofa", "meeting", "plant", "floor_lamp", "wall_lamp" },
+            new[] { "rack", "ac", "coffee", "snack", "kitchen", "toilet", "sofa", "meeting" },
             new[] { "select", "copy_bp", "place_bp" },
+            new[] { "painting", "rug", "bookshelf", "plant", "floor_lamp", "wall_lamp" },
         };
 
         public const float FounderWalkSpeed = 2.95f;
@@ -101,6 +102,9 @@ namespace SaaSGame.UI
         public string FreeWallKind = "server";
         public string FreeWallType = "office_std";
         public string FreeDoorType = "wood";
+        /// <summary>How many wall pieces one click with the window tool opens.</summary>
+        public int WindowSpan = 3;
+        private static readonly int[] WindowSpans = { 1, 3, 5 };
         [NonSerialized] private readonly List<Dictionary<string, object>> _buildUndoStack = new List<Dictionary<string, object>>();
         public string LastHoverEdge = "";
         public bool WallDrag = false;
@@ -434,6 +438,7 @@ namespace SaaSGame.UI
             }
             if (s != "company")
             {
+                ManagementMenu.DrawerOpen = false;
                 ManagementMenu.LockedRoute = "";
                 ManagementMenu.ResetInventory();
                 ManagementMenu.LoansOpen = false;
@@ -461,14 +466,30 @@ namespace SaaSGame.UI
                 {
                     _savedCam.Clear();
                     SetActiveCamera(IsoCamera);
-                    if (Courtyard != null && Courtyard.BackScreen != null)
-                        Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
+                    SyncWallView(false);
                 }
                 else
                 {
                     FrameOffice();
                 }
             }
+        }
+
+        /// <summary>Lowers the walls between the camera and the rooms.</summary>
+        public void SyncWallView(bool pov)
+        {
+            if (IsoCamera == null) return;
+            var at = IsoCamera.transform.position;
+            if (Courtyard != null && Courtyard.BackScreen != null) Courtyard.SetView(pov, at, Orbit.Center);
+            if (StudioSet != null) StudioSet.SetWallView(pov, WallView.ToCamera(at, Orbit.Center));
+        }
+
+        /// <summary>Near walls lowered, all walls standing, all walls lowered.</summary>
+        public void CycleWalls()
+        {
+            WallView.Mode = (WallMode)(((int)WallView.Mode + 1) % 3);
+            SyncWallView(Walk);
+            Refresh();
         }
 
         public void FrameOffice()
@@ -479,8 +500,7 @@ namespace SaaSGame.UI
             {
                 Orbit.ConfigureIso(IsoCamera, new Vector3(0f, 0.25f, 0.40f), 10.5f, 45f, 36f);
                 SetActiveCamera(IsoCamera);
-                if (Courtyard != null && Courtyard.BackScreen != null)
-                    Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
+                SyncWallView(false);
                 return;
             }
             if (d.GetBool("empty_lot", false))
@@ -489,15 +509,13 @@ namespace SaaSGame.UI
                 var c = StudioLayout.Ground(new SysVector2(r.Position.X + r.Size.X * 0.5f, r.Position.Y + r.Size.Y * 0.5f));
                 Orbit.ConfigureIso(IsoCamera, new Vector3(c.X, 0.0f, c.Z), Building ? 14.5f : 12.5f, 45f, 36f);
                 SetActiveCamera(IsoCamera);
-                if (Courtyard != null && Courtyard.BackScreen != null)
-                    Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
+                SyncWallView(false);
                 return;
             }
             var focus = new Vector3(0.45f, 0.20f, Building ? 3.15f : 2.75f);
             Orbit.ConfigureIso(IsoCamera, focus, Building ? 15.2f : 13.5f, 45f, 36f);
             SetActiveCamera(IsoCamera);
-            if (Courtyard != null && Courtyard.BackScreen != null)
-                Courtyard.SetView(false, IsoCamera.transform.position, Orbit.Center);
+            SyncWallView(false);
         }
 
         public void ClearDesign(bool full = false)
@@ -895,6 +913,7 @@ namespace SaaSGame.UI
                     }
                     if (Input.GetKeyDown(KeyCode.V)) { ToggleStudioCam(); InputHandled = true; return; }
                     if (Input.GetKeyDown(KeyCode.H)) { ToggleHeatmap(); InputHandled = true; return; }
+                    if (Input.GetKeyDown(KeyCode.T)) { CycleWalls(); InputHandled = true; return; }
                     if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) && Building && Candidate.Count > 0)
                     {
                         ConfirmLayout();
@@ -1099,7 +1118,7 @@ namespace SaaSGame.UI
 
             if (IsFreeWallTool())
             {
-                var wp = PlaneHit(mousePos);
+                var wp = Tool == "free_erase" ? AimPoint(mousePos) : PlaneHit(mousePos);
                 var oList = StudioLayout.C.GetList("origin");
                 var wOrigin = new SysVector2(Convert.ToSingle(oList[0]), Convert.ToSingle(oList[1]));
                 var wCs = (float)StudioLayout.C.GetDouble("cell", 0.6);
@@ -1289,7 +1308,7 @@ namespace SaaSGame.UI
         {
             if (Pinned || StudioSet == null) return;
             var d = Data();
-            var p = PlaneHit(screen);
+            var p = AimPoint(screen);
 
             if (Tool == "copy_bp")
             {
@@ -1596,12 +1615,7 @@ namespace SaaSGame.UI
                 else if (Tool == "free_window")
                 {
                     var hasWin = d.GetDict("walls").GetDict(edge).GetBool("window", false);
-                    Candidate = new Dictionary<string, object>
-                    {
-                        ["op"] = "set_wall_window",
-                        ["edge"] = edge,
-                        ["window"] = !hasWin,
-                    };
+                    Candidate = WindowOrder(d, edge, !hasWin);
                 }
                 else
                 {
@@ -1626,7 +1640,7 @@ namespace SaaSGame.UI
             }
 
             var c = ToUnityV2i(StudioLayout.Cell(ToSys(p)));
-            if (c == CursorCell && Candidate.Count > 0) return;
+            if (c == CursorCell && Candidate.Count > 0 && (!Candidate.ContainsKey("rot") || mounted || Candidate.GetInt("rot", 0) == RotationSlot)) return;
             CursorCell = c;
 
             if (IsRoomTool())
@@ -1729,7 +1743,7 @@ namespace SaaSGame.UI
                         ["rot"] = RotationSlot,
                         ["desk"] = id,
                     };
-                    if (Tool == "desk" || Tool == "pc" || Tool == "monitor" || ((Tool == "rack" || Tool == "ac") && Tier > 0))
+                    if (Tool == "desk" || Tool == "pc" || Tool == "monitor" || ((Tool == "rack" || Tool == "ac" || HasDesigns(Tool)) && Tier > 0))
                         Candidate["tier"] = Tier;
                 }
 
@@ -1829,7 +1843,6 @@ namespace SaaSGame.UI
             Tier = 0;
             StudioNote = "";
             Tool = k;
-            if (k == "ac") RotationSlot = 0;
             ClearDesign();
             Refresh();
         }
@@ -1849,6 +1862,64 @@ namespace SaaSGame.UI
             if (Mathf.Abs(ray.direction.y) < 0.0001f) return InfVec();
             var t = -ray.origin.y / ray.direction.y;
             return t >= 0f ? ray.origin + ray.direction * t : InfVec();
+        }
+
+        /// <summary>Floor point meant by the pointer. Tools that work on walls take the wall under the pointer, not the floor hidden behind it.</summary>
+        public Vector3 AimPoint(Vector2 screen)
+        {
+            var onWall = Tool == "free_door" || Tool == "free_window" || Tool == "free_erase" || Tool == "bulldoze";
+            var hangs = HangsOnWall();
+            var cam = ActivePlayCamera();
+            if ((!onWall && !hangs) || cam == null || StudioSet == null
+                || !StudioSet.PickWall(cam.ScreenPointToRay(screen), out var at, out var facing)) return PlaneHit(screen);
+            if (!hangs) return at;
+            // Rotation whose back is this wall: 0 = -z, 1 = -x, 2 = +z, 3 = +x.
+            RotationSlot = facing.z > 0.5f ? 0 : facing.x > 0.5f ? 1 : facing.z < -0.5f ? 2 : 3;
+            return at + facing * 0.3f;
+        }
+
+        private bool HangsOnWall()
+        {
+            var d = Data();
+            if (Tool == "depot") return StudioLayout.WallHung(d.GetDict("depot").GetDict(DepotId));
+            if (Tool == "move") return StudioLayout.WallHung(d.GetDict("items").GetDict(SelectedItem));
+            return StudioLayout.WallHung(new Dictionary<string, object> { ["kind"] = Tool, ["tier"] = Tier });
+        }
+
+        /// <summary>Opens or closes a run of wall pieces around the aimed one, shifted along the wall when a corner or a door is in the way.</summary>
+        private Dictionary<string, object> WindowOrder(Dictionary<string, object> d, string edge, bool open)
+        {
+            var order = new Dictionary<string, object> { ["op"] = "set_wall_window", ["edge"] = edge, ["window"] = open };
+            var pts = FreeformWalls.EdgeEndpoints(edge);
+            var walls = d.GetDict("walls");
+            if (WindowSpan < 2 || pts.Count != 2 || !walls.ContainsKey(edge)) return order;
+            var step = pts[1] - pts[0];
+
+            List<string> Run(CoreInt2 from, CoreInt2 dir)
+            {
+                var found = new List<string>();
+                for (var i = 0; i < WindowSpan - 1; i++)
+                {
+                    var key = FreeformWalls.EdgeFromPoints(from, from + dir);
+                    if (!walls.TryGetValue(key, out var raw) || raw is not Dictionary<string, object> wall
+                        || wall.GetBool("door", false) || (!open && !wall.GetBool("window", false))) break;
+                    found.Add(key);
+                    from += dir;
+                }
+                return found;
+            }
+
+            var before = Run(pts[0], new CoreInt2(0, 0) - step);
+            var after = Run(pts[1], step);
+            var left = Mathf.Min(before.Count, (WindowSpan - 1) / 2);
+            var right = Mathf.Min(after.Count, WindowSpan - 1 - left);
+            left = Mathf.Min(before.Count, WindowSpan - 1 - right);
+            var edges = new List<object>();
+            for (var i = left - 1; i >= 0; i--) edges.Add(before[i]);
+            edges.Add(edge);
+            for (var i = 0; i < right; i++) edges.Add(after[i]);
+            if (edges.Count > 1) order["edges"] = edges;
+            return order;
         }
 
         public bool IsRoomTool(string t = "")
@@ -1932,6 +2003,14 @@ namespace SaaSGame.UI
                 {
                     UpdateStudioContext();
                 }
+                return;
+            }
+            if (Tool == "free_window")
+            {
+                WindowSpan = WindowSpans[(Array.IndexOf(WindowSpans, WindowSpan) + 1) % WindowSpans.Length];
+                OfficeAudioRef?.Cue("rotate");
+                ClearDesign();
+                Refresh();
                 return;
             }
             if (Tool == "free_door")
@@ -2028,27 +2107,6 @@ namespace SaaSGame.UI
             var level = Tier;
             if ((Tool == "select" || Tool == "move") && items.ContainsKey(SelectedItem)) level = items.GetDict(SelectedItem).GetInt("tier", 0);
             if (Tool == "depot") level = d.GetDict("depot").GetDict(DepotId).GetInt("tier", 0);
-            if (kind == "ac" && level == 0)
-            {
-                var equipment = (Tool == "select" || Tool == "move") ? items.GetDict(SelectedItem).Duplicate(true) : new Dictionary<string, object>();
-                if (Candidate.ContainsKey("pos"))
-                {
-                    equipment = new Dictionary<string, object>
-                    {
-                        ["kind"] = "ac",
-                        ["tier"] = level,
-                        ["pos"] = Candidate["pos"],
-                        ["rot"] = Candidate.GetInt("rot", RotationSlot),
-                    };
-                    StudioLayout.SetupEquipment(d, equipment, true);
-                }
-                if (equipment.Count > 0 && StudioLayout.WallAttached(equipment))
-                {
-                    StudioNote = Tx("Bu klima duvara sabitlenir; yönü duvar belirler.", "This AC uses a wall bracket; the wall sets its direction.");
-                    UpdateStudioContext();
-                    return;
-                }
-            }
             if ((Tool == "select" || Tool == "move") && Candidate.Count == 0 && items.ContainsKey(SelectedItem))
             {
                 var item = items.GetDict(SelectedItem);
@@ -2218,7 +2276,7 @@ namespace SaaSGame.UI
                     return;
                 }
             }
-            var wp = PlaneHit(screen);
+            var wp = AimPoint(screen);
             if (!IsFinite(wp)) return;
             var oList = StudioLayout.C.GetList("origin");
             var wOrigin = new SysVector2(Convert.ToSingle(oList[0]), Convert.ToSingle(oList[1]));
@@ -2507,6 +2565,7 @@ namespace SaaSGame.UI
             var snap = _buildUndoStack[_buildUndoStack.Count - 1];
             _buildUndoStack.RemoveAt(_buildUndoStack.Count - 1);
             Sim.Studio = snap.GetDict("studio");
+            ModularRacks.DropMissing(Sim.State);
             Sim.Cash = snap.GetInt("cash", Sim.Cash);
             ClearDesign();
             StudioNote = Tx("Geri alındı", "Undone");
@@ -2622,7 +2681,7 @@ namespace SaaSGame.UI
                         Section(0);
                         return;
                     }
-                    if (hKind == "sofa" || hKind == "snack" || hKind == "meeting" || hKind == "ops_kiosk")
+                    if (StudioNavigation.SocialKind(hKind) || hKind == "ops_kiosk")
                     {
                         Quick.OpenSocial(this, id);
                         return;
@@ -3123,7 +3182,7 @@ namespace SaaSGame.UI
             SyncLiveFeedback(delta);
             if (StudioSet != null && Courtyard != null && Courtyard.BackScreen != null && IsoCamera != null)
             {
-                Courtyard.SetView(Walk && Stage == "play", IsoCamera.transform.position, Orbit.Center);
+                SyncWallView(Walk && Stage == "play");
                 if (FoundersCup != null) FoundersCup.SetActive(CoffeeTime > 0f && !Walk && (Stage == "play" || Stage == "pause"));
             }
             if (Crew != null)
@@ -3974,6 +4033,7 @@ namespace SaaSGame.UI
                 FounderAnimator.speed = ((Stage != "play" && Stage != "title") || (Stage == "play" && Sim.Phase <= 8 && (Building || Sim.Office.GetInt("speed", 1) == 0))) ? 0f : 1f;
 
             base.Render();
+            ViewShift.Set(IsoCamera, Stage == "company" ? OfficeManagement.OfficeShift : 0f);
             if (PovCamera != null) OfficeCamera.ApplyPovFov(PovCamera);
             if (Stage == "slots") SlotsPage();
             if (Sim.Phase <= 8 && (Stage == "play" || Stage == "company" || Stage == "pause")) CalendarLight();
@@ -4019,6 +4079,8 @@ namespace SaaSGame.UI
         public void SyncStudio()
         {
             if (StudioSet == null) return;
+            // A new or loaded game is a new Shift; the office has to read that one.
+            StudioSet.Sim = Sim;
             StudioSet.gameObject.SetActive(Stage != "title" && Stage != "slots" && Stage != "settings" && Stage != "create");
             var d = Data();
             var isEmptyLot = (Stage == "play" || Stage == "pause" || Stage == "company") && d.GetBool("empty_lot", false);
@@ -4047,7 +4109,7 @@ namespace SaaSGame.UI
             if (key != SiteKey)
             {
                 SiteKey = key;
-                StudioSet.Draw(d, Walk, SelectedItem);
+                StudioSet.Draw(d, SelectedItem);
             }
             StudioSet.Signals(d, Person != null ? Person.transform.position : Vector3.zero);
             if (Building && Stage == "play")
@@ -4193,7 +4255,7 @@ namespace SaaSGame.UI
             var ink = selected ? MenuStyle071.OnPrimary : MenuStyle071.Ink;
             var tmp = b.GetComponentInChildren<TextMeshProUGUI>();
             var fsize = tmp != null ? Mathf.RoundToInt(tmp.fontSize) : 13;
-            MenuStyle071.ApplyButtonColors(b, normal, hover, pressed, MenuStyle071.Hex("#E1E5EC99"), border, ink, MenuStyle071.Hex("#64748B"), fsize, true);
+            MenuStyle071.ApplyButtonColors(b, normal, hover, pressed, MenuStyle071.Hex("#E1E5EC99"), border, ink, MenuStyle071.Hex("#566177"), fsize, true);
         }
 
         private void DrawBuildBar()
@@ -4204,7 +4266,8 @@ namespace SaaSGame.UI
             var hasPartsRow = BuildCategory == 1 && (Tool == "parts" || Tool == "desk" || Tool == "pc" || Tool == "monitor");
             var hasEquipModels = BuildCategory == 2 && Sim.Phase == 8 && Sim.Product && (Tool == "rack" || Tool == "ac");
             var hasSelectActions = Tool == "select" && (items.ContainsKey(SelectedItem) || (!string.IsNullOrEmpty(SelectedRoom) && StudioLayout.RoomById(d, SelectedRoom).Count > 0));
-            var hasMatPills = Tool == "box_room" || Tool == "free_wall" || Tool == "free_door" || Tool == "floor_paint";
+            var hasDesigns = BuildCategory == 4 && HasDesigns(Tool);
+            var hasMatPills = Tool == "box_room" || Tool == "free_wall" || Tool == "free_door" || Tool == "free_window" || Tool == "floor_paint" || hasDesigns;
             var hasPillRow = hasMatPills || hasPartsRow || hasStationArea || hasEquipModels || hasSelectActions;
             var height = hasPillRow ? 150 : 112;
 
@@ -4218,11 +4281,11 @@ namespace SaaSGame.UI
             var bottomY = height - 26;
 
             // Bottom main category strip
-            string[] catNames = { Tx("Yapı", "Build"), Tx("İstasyon", "Station"), Tx("Ekipman", "Equipment"), Tx("Araçlar", "Tools") };
-            int[] catWidths = { 128, 136, 148, 132 };
-            string[] catSymbols = { "room", "station", "rack", "select" };
+            string[] catNames = { Tx("Yapı", "Build"), Tx("İstasyon", "Station"), Tx("Ekipman", "Equipment"), Tx("Araçlar", "Tools"), Tx("Dekor", "Decor") };
+            int[] catWidths = { 128, 136, 148, 132, 128 };
+            string[] catSymbols = { "room", "station", "rack", "select", "painting" };
             var catX = 10;
-            for (var i = 0; i < catNames.Length; i++)
+            foreach (var i in new[] { 0, 1, 2, 4, 3 })
             {
                 var idx = i;
                 var selCat = Tool != "bulldoze" && BuildCategory == i;
@@ -4233,7 +4296,7 @@ namespace SaaSGame.UI
             }
             var bdSel = Tool == "bulldoze";
             var bdBtn = Btn("BuildBulldoze", Tx("Sil", "Bulldoze"), () => ChooseTool("bulldoze"), catX, catY, 128, 32, false, tools);
-            MenuStyle071.ActionBtn(bdBtn, 128, 32, bdSel, 13, "light");
+            MenuStyle071.ActionBtn(bdBtn, 128, 32, bdSel, 13, "light", "bulldoze");
             StyleGlassBuildButton(bdBtn, bdSel, true);
 
             var exitBtn = Btn("BuildHUD", Tx("Çık [B]", "Exit [B]"), ToggleBuild, 1090, catY, 136, 32, false, tools);
@@ -4310,8 +4373,10 @@ namespace SaaSGame.UI
                         }
                     }
                 }
-                else if (BuildCategory == 2)
+                else if (BuildCategory == 2 || BuildCategory == 4)
                 {
+                    var group = BuildGroups[BuildCategory];
+                    var toolW = BuildCategory == 4 ? 148 : 115;
                     var eqShort = new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["rack"] = "Rack",
@@ -4320,21 +4385,37 @@ namespace SaaSGame.UI
                         ["sofa"] = Tx("Kanepe", "Sofa"),
                         ["meeting"] = Tx("Toplantı", "Meeting"),
                         ["plant"] = Tx("Bitki", "Plant"),
-                        ["floor_lamp"] = Tx("Ayaklı lamba", "Floor lamp"),
-                        ["wall_lamp"] = Tx("Duvar lambası", "Wall lamp"),
+                        ["snack"] = Tx("Atıştırma", "Snacks"),
+                        ["kitchen"] = Tx("Mutfak", "Kitchen"),
+                        ["toilet"] = Tx("Tuvalet", "Toilet"),
+                        ["painting"] = Tx("Tablo", "Painting"),
+                        ["rug"] = Tx("Halı", "Rug"),
+                        ["bookshelf"] = Tx("Kitaplık", "Bookshelf"),
+                        ["floor_lamp"] = Tx("Lambader", "Floor lamp"),
+                        ["wall_lamp"] = Tx("Aplik", "Wall lamp"),
                     };
-                    for (var i = 0; i < BuildGroups[2].Length; i++)
+                    for (var i = 0; i < group.Length; i++)
                     {
-                        var k = BuildGroups[2][i];
+                        var k = group[i];
                         var selT = Tool == k;
-                        var eb = Btn("Tool" + k, eqShort[k], () => ChooseTool(k), 10 + i * 132, rowY, 126, 36, false, tools);
-                        MenuStyle071.ActionBtn(eb, 126, 36, selT, 12, "soft", k);
+                        var eb = Btn("Tool" + k, eqShort[k], () => ChooseTool(k), 10 + i * toolW, rowY, toolW - 4, 36, false, tools);
+                        MenuStyle071.ActionBtn(eb, toolW - 4, 36, selT, 12, "soft", k);
                         StyleGlassBuildButton(eb, selT);
+                    }
+                    if (hasDesigns)
+                    {
+                        for (var i = 0; i < 3; i++)
+                        {
+                            var di = i;
+                            var design = Btn($"Model{i}", $"{DesignName(Tool, i)} · ${StudioLayout.Price(Tool, i)}", () => PickModel(di), 10 + i * 248, pillY, 240, 30, false, tools);
+                            MenuStyle071.ActionBtn(design, 240, 30, Tier == i, 12, "soft");
+                            StyleGlassBuildButton(design, Tier == i);
+                        }
                     }
                     if (hasEquipModels)
                     {
                         string[] variants = Tool == "rack"
-                            ? new[] { "Kompakt kabin", "Endüstriyel kabin" }
+                            ? new[] { Tx("Kompakt kabin · 4U", "Compact rack · 4U"), Tx("Endüstriyel kabin · 8U", "Industrial rack · 8U") }
                             : new[] { "Duvar kliması", "Kule tipi klima" };
                         for (var i = 0; i < variants.Length; i++)
                         {
@@ -4386,6 +4467,23 @@ namespace SaaSGame.UI
                             Refresh();
                         }, 10 + i * (wPw + 6), pillY, wPw, 30, false, tools);
                         MenuStyle071.ActionBtn(wb, wPw, 30, wsel, 12, "soft");
+                        StyleGlassBuildButton(wb, wsel);
+                    }
+                }
+                else if (Tool == "free_window")
+                {
+                    for (var i = 0; i < WindowSpans.Length; i++)
+                    {
+                        var span = WindowSpans[i];
+                        var wname = span == 1 ? Tx("Tek pencere · 0,6 m", "Single window · 0.6 m") : span == 3 ? Tx("Geniş pencere · 1,8 m", "Wide window · 1.8 m") : Tx("Cam cephe · 3 m", "Window wall · 3 m");
+                        var wsel = WindowSpan == span;
+                        var wb = Btn($"WindowSpan{span}", $"{wname} · ${span * FreeformWalls.WindowCost}", () =>
+                        {
+                            WindowSpan = span;
+                            ClearDesign();
+                            Refresh();
+                        }, 10 + i * 248, pillY, 240, 30, false, tools);
+                        MenuStyle071.ActionBtn(wb, 240, 30, wsel, 12, "soft");
                         StyleGlassBuildButton(wb, wsel);
                     }
                 }
@@ -4483,10 +4581,16 @@ namespace SaaSGame.UI
             }
         }
 
+        /// <summary>Items sold in three looks that differ in design only.</summary>
+        public static bool HasDesigns(string kind) => kind == "painting" || kind == "rug";
+
+        public string DesignName(string kind, int tier) => kind == "painting"
+            ? tier == 0 ? Tx("Dağ manzarası", "Mountains") : tier == 1 ? Tx("Kemerler", "Arches") : Tx("Soyut", "Abstract")
+            : tier == 0 ? Tx("Mavi", "Blue") : tier == 1 ? Tx("Çizgili", "Striped") : Tx("Yuvarlak", "Round");
+
         public void PickModel(int i)
         {
             Tier = i;
-            if (Tool == "ac" && i == 0) RotationSlot = 0;
             ClearDesign();
             Refresh();
         }
@@ -4542,8 +4646,8 @@ namespace SaaSGame.UI
             }
             else if (Tool == "free_window")
             {
-                hint = FmtD(Tx("Mevcut bir duvara tıkla: pencere ekle ($%d) / kaldır (+$%d iade) · Gün ışığı +%%3", "Click a solid wall: add window ($%d) / remove (+$%d refund) · Daylight +3%%"),
-                    FreeformWalls.WindowCost, FreeformWalls.WindowRefund);
+                hint = Tx("Duvara tıkla: pencere açılır, tekrar tıkla: kapanır · Yan yana pencereler birleşir · Gündüz odadakilere konfor ve hız katar · R: Genişlik",
+                    "Click a wall to open a window, click again to close it · Neighbours merge · Daylight adds comfort and speed in the room · R: Width");
             }
             else if (Tool == "bulldoze")
             {
@@ -4579,11 +4683,19 @@ namespace SaaSGame.UI
                 hint = ProductName(Tool) + "  ·  " + Tx("Bir masaya tıkla, sonra onayla.", "Click a desk, then confirm.");
             if (Tool == "plant")
                 hint = Tx("Yakın masalara konfor sağlayacak boş bir karo seç.", "Choose a free tile near the desks you want to improve.");
+            if (Tool == "painting")
+                hint = Tx("Duvara tıkla; altına koltuk veya masa konabilir. Yakındaki masalara konfor katar. R: duvar değiştir.", "Click a wall; a sofa or desk fits below. Adds comfort to nearby desks. R: change wall.");
+            if (Tool == "rug")
+                hint = Tx("Zemine serilir; üstüne eşya konur ve üzerinde yürünür. Yakındaki masalara konfor katar.", "Lies on the floor; items stand on it and people walk over it. Adds comfort to nearby desks.");
+            if (Tool == "bookshelf")
+                hint = Tx("Arkasını duvara ver. Yakındaki masalara konfor katar.", "Put its back to a wall. Adds comfort to nearby desks.");
             if (Tool == "floor_lamp")
                 hint = Tx("Masaların yakınına koy: akşam çevresindeki herkes daha verimli olur.", "Place it near desks: everyone around it works better in the evening.");
             if (Tool == "wall_lamp")
                 hint = Tx("Duvar dibindeki bir kareye tıkla; altındaki zemin boş kalır. R: duvar değiştir.", "Click a tile beside a wall; the floor below stays free. R: change wall.");
-            if (Tool == "sofa" || Tool == "snack" || Tool == "meeting" || Tool == "ops_kiosk")
+            if (Tool == "ac" && Tier == 0)
+                hint = Tx("Duvar dibindeki bir kareye tıkla: klima duvara asılır, altı boş kalır. R: duvar değiştir.", "Click a tile beside a wall: the AC hangs on it, the floor below stays free. R: change wall.");
+            if (StudioNavigation.SocialKind(Tool) || Tool == "ops_kiosk")
                 hint = Quick.PlacementTip(this, Tool);
             if (StudioLayout.C.GetDict("assets").ContainsKey(Tool))
             {
@@ -4855,6 +4967,7 @@ namespace SaaSGame.UI
                 case "no_facility_route": return Tx("Cihazın servis yüzüne giden yol kapalı", "No clear route to the device’s service side");
                 case "booked_station": return Tx("Masa bu dönem için ayrıldı; dönem kapanınca değiştir.", "This desk is booked; change it between periods.");
                 case "plant_in_use": return Tx("Önce sunucuyu sabit tesise veya boş kabine taşı", "Return the server to the plant or another empty rack first");
+                case "rack_filled": return Tx("Önce kabindeki sunucuları çıkar", "Take the servers out of the cabinet first");
                 case "plant_busy": return Tx("Önce açık işletim kararını tamamla", "Finish the pending operations decision first");
                 case "worker_here": return Tx("Burada çalışan var", "Employee in the way");
                 case "unassign": return Tx("Önce personel atamasını kaldır", "Unassign the employee first");
@@ -4871,6 +4984,7 @@ namespace SaaSGame.UI
                 case "room_occupied": return Tx("Oda bir masayı veya ofis eşyasını kapsıyor; eşyayı taşı ya da sınırı değiştir.", "Room overlaps a desk or furnishing; move it or change the outline.");
                 case "room_overlap": return Tx("Başka bir odayla çakışıyor", "Overlaps another room");
                 case "needs_room": return Tx("Önce kapılı teknik oda", "Build a server room first");
+                case "wall_item": return Tx("Önce bu duvardaki klimayı veya apliği sök", "Take the AC or lamp off this wall first");
                 case "needs_wall": return Tx("Duvara monte edilmeli", "Must be mounted on a wall");
                 case "wall_cross": return Tx("Eşya duvarı kesiyor", "Wall crosses an item");
                 case "doorway": return Tx("Kapının önü açık kalmalı", "Keep the doorway clear");
@@ -4895,6 +5009,11 @@ namespace SaaSGame.UI
                 case "monitor": return Tx("Monitör", "Monitor");
                 case "headset": return Tx("Kulaklık", "Headset");
                 case "lamp": return Tx("Lamba", "Lamp");
+                case "painting": return Tx("Tablo", "Painting");
+                case "rug": return Tx("Halı", "Rug");
+                case "bookshelf": return Tx("Kitaplık", "Bookshelf");
+                case "kitchen": return Tx("Mutfak", "Kitchen");
+                case "toilet": return Tx("Tuvalet", "Toilet");
                 case "floor_lamp": return Tx("Ayaklı lamba", "Floor lamp");
                 case "wall_lamp": return Tx("Duvar lambası", "Wall lamp");
                 case "plant": return Tx("Bitki", "Plant");

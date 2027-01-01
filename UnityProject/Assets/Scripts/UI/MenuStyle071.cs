@@ -16,7 +16,7 @@ namespace SaaSGame.UI
         public static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
         public static readonly Color Glass = Hex("#FFFFFFF2");
         public static readonly Color GlassSheet = Hex("#FAFBFCF7");
-        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color GlassSoft = Hex("#FFFFFF");
         public static readonly Color WorkInset = Hex("#E9ECF2");
         public static readonly Color Border = Hex("#DDE2EA");
         public static readonly Color Hairline = Hex("#D3D9E3");
@@ -45,7 +45,7 @@ namespace SaaSGame.UI
 
         // Core palette (exact names preserved for Menu071..Menu080 callers)
         public static readonly Color Ink = Hex("#1F2430");
-        public static readonly Color Muted = Hex("#5B6475");
+        public static readonly Color Muted = Hex("#414A5C");
         public static readonly Color Lime = Emerald;
         public static readonly Color Gold = Amber;
         public static readonly Color SurfaceColor = GlassSheet;
@@ -57,13 +57,13 @@ namespace SaaSGame.UI
         public static readonly Color Paper = GlassSheet;
         public static readonly Color Blue = Head;
         public static readonly Color Mint = Emerald;
-        public static readonly Color Slate = Hex("#5B6475");
+        public static readonly Color Slate = Hex("#414A5C");
         private static readonly Color HoverLight = Hex("#E8ECF3");
         private static readonly Color PressedLight = Hex("#DCE2EC");
         private static readonly Color HoverPri = Hex("#3D7FE0");
         private static readonly Color PressedPri = Hex("#24549F");
         private static readonly Color DisabledBg = Hex("#E1E5EC99");
-        private static readonly Color DisabledInk = Hex("#64748B");
+        private static readonly Color DisabledInk = Hex("#566177");
         private static readonly Color CardSelected = Hex("#E3EDFB");
 
         private static readonly Dictionary<string, Texture2D> FadeCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
@@ -105,7 +105,7 @@ namespace SaaSGame.UI
             return _roundedSprite;
         }
 
-        private static void ApplyRounded(Image img)
+        public static void ApplyRounded(Image img)
         {
             if (img == null) return;
             img.sprite = GetRoundedSprite();
@@ -228,7 +228,7 @@ namespace SaaSGame.UI
             var tmp = b.GetComponentInChildren<TextMeshProUGUI>();
             if (tmp != null)
             {
-                tmp.fontSize = px;
+                UiHelpers.SetReadable(tmp, px);
                 tmp.alignment = TextAlignmentOptions.Center;
             }
             var rt = b.GetComponent<RectTransform>();
@@ -417,7 +417,7 @@ namespace SaaSGame.UI
             var tmp = b.GetComponentInChildren<TextMeshProUGUI>();
             if (tmp != null)
             {
-                tmp.fontSize = fontSize;
+                UiHelpers.SetReadable(tmp, fontSize);
                 tmp.color = b.interactable ? textColor : disabledTextColor;
                 tmp.raycastTarget = false;
             }

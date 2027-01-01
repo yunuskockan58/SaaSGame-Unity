@@ -33,6 +33,7 @@ namespace SaaSGame.Tests
 
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 1, 1, 3, 3 } }));
             Assert.NotEqual("", Hr99Case.Put(s, "rack", new[] { 1, 2 }));
+            ModularRacks.StockOldCabinets(s.State);
             Assert.NotEqual("", Hr99Case.Put(s, "ac", new[] { 1, 3 }));
 
             Assert.True(ContractBoard.UnlockedV2(s.State));

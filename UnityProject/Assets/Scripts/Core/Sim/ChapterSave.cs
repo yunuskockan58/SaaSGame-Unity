@@ -192,6 +192,7 @@ namespace SaaSGame.Core.Sim
             if (s.ContainsKey("vps_hosting")) { extra++; if (!VpsHostingValid(s["vps_hosting"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("prepaid_contracts")) { extra++; if (!PrepaidContractsValid(s["prepaid_contracts"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("modular_racks")) { extra++; if (!ModularRacksValid(s["modular_racks"], s)) return new Dictionary<string, object>(); }
+            if (s.ContainsKey("rack_servers")) { extra++; if (s["rack_servers"] is not bool rs || !rs) return new Dictionary<string, object>(); }
             if (s.ContainsKey("annual_fairs")) { extra++; if (!AnnualFairs.ValidSave(s["annual_fairs"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("tech_evolution")) { extra++; if (!TechEvolutionValid(s["tech_evolution"], s)) return new Dictionary<string, object>(); }
             if (s.ContainsKey("growth_history")) { extra++; if (!GrowthHistoryValid(s["growth_history"], s)) return new Dictionary<string, object>(); }
@@ -785,6 +786,7 @@ namespace SaaSGame.Core.Sim
             if (s.ContainsKey("studio") || s.ContainsKey("office") || s.ContainsKey("founder"))
                 new Shift(obj).EnsureLayoutScope();
             CompanyInventory.AdoptLegacy(obj);
+            if (!s.ContainsKey("rack_servers")) ModularRacks.StockOldCabinets(obj);
 
             var ms = new Dictionary<string, object>();
             foreach (var kv in s.GetDict("milestones"))
@@ -860,6 +862,8 @@ namespace SaaSGame.Core.Sim
                 if (outcomeShown && scCopy.ContainsKey("result")) scCopy["acknowledged"] = true;
                 s["scenario"] = scCopy;
             }
+            // Written since customers are carried by servers; a save without it still has to be stocked on load.
+            if (IsNonEmpty(state, "studio")) s["rack_servers"] = true;
             if (IsNonEmpty(state, "office_style"))
                 s["office_style"] = state["office_style"];
             if (phase > 9 && IsNonEmpty(state, "calendar_archive"))

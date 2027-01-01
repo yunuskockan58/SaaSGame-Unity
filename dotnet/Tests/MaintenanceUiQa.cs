@@ -47,7 +47,7 @@ namespace SaaSGame.Tests
             }
             Assert.NotEqual("", pcId);
             Hr99Case.Put(s, "rack", new[] { 8, 2 });
-            var acId = Hr99Case.Put(s, "ac", new[] { 9, 2 });
+            var acId = Hr99Case.Put(s, "ac", new[] { 12, 2 });
 
             s.Office["part_minutes"] = new Dictionary<string, object>
             {

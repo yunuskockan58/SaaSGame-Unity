@@ -27,7 +27,7 @@ namespace SaaSGame.UI
         public static readonly Color ObsScrim = MenuStyle071.Hex("#1F243066");
         public static readonly Color ObsSheet = MenuStyle071.Hex("#FAFBFCF7");
         public static readonly Color ObsHeader = MenuStyle071.Hex("#E9ECF2");
-        public static readonly Color ObsCard = MenuStyle071.Hex("#F1F3F7");
+        public static readonly Color ObsCard = MenuStyle071.Hex("#FFFFFF");
         public static readonly Color ObsInset = MenuStyle071.Hex("#E9ECF2");
         public static readonly Color ObsHairline = MenuStyle071.Hex("#DDE2EA");
         public static readonly Color ObsHairlineStrong = MenuStyle071.Hex("#D3D9E3");
@@ -35,8 +35,8 @@ namespace SaaSGame.UI
         public static readonly Color ObsHeadLip = MenuStyle071.Hex("#2A5FB5");
         public static readonly Color ObsOnHead = MenuStyle071.Hex("#F1F5F9");
         public static readonly Color ObsText = MenuStyle071.Hex("#1F2430");
-        public static readonly Color ObsMuted = MenuStyle071.Hex("#5B6475");
-        public static readonly Color ObsSubtle = MenuStyle071.Hex("#5B6B80");
+        public static readonly Color ObsMuted = MenuStyle071.Hex("#414A5C");
+        public static readonly Color ObsSubtle = MenuStyle071.Hex("#414A5C");
         public static readonly Color ObsEmerald = MenuStyle071.Hex("#14532D");
         public static readonly Color ObsAmber = MenuStyle071.Hex("#78350F");
         public static readonly Color ObsIce = MenuStyle071.Hex("#2F6FD0");
@@ -93,13 +93,13 @@ namespace SaaSGame.UI
 
         private static readonly string[] Fittable = { "pc", "monitor" };
 
-        private static readonly (string Num, string Tr, string En)[] DeptShort =
+        private static readonly (string Icon, string Tr, string En)[] DeptShort =
         {
-            ("01", "İŞLER", "JOBS"),
-            ("02", "ALTYAPI", "INFRA"),
-            ("03", "PAZAR", "MARKET"),
-            ("04", "EKİP", "TEAM"),
-            ("05", "FİNANS", "FINANCE"),
+            ("jobs", "İşler", "Work"),
+            ("rack", "Altyapı", "Infra"),
+            ("marketing", "Pazar", "Market"),
+            ("team", "Ekip", "Team"),
+            ("finance", "Finans", "Finance"),
         };
 
         private static readonly (string Label, string EnFallback, string Id, (string Route, string Label, string EnFallback, string BtnId)[] Tabs)[] Departments =
@@ -354,22 +354,15 @@ namespace SaaSGame.UI
         private static void ObsBadge(Button b, float w, float h, int count)
         {
             if (b == null || count <= 0) return;
-            var badge = Box(b.transform, "Badge", w - 32f, Mathf.Floor((h - 18f) * 0.5f), 26f, 18f, MenuStyle071.WarnBg, MenuStyle071.WarnEdge);
-            var img = badge.GetComponent<Image>();
-            if (img != null) img.raycastTarget = false;
-            var num = UiHelpers.CreateLabel("Count", badge, count < 100 ? count.ToString() : "99+", 11);
-            num.color = ObsAmber;
-            num.alignment = TextAlignmentOptions.Center;
-            num.raycastTarget = false;
-            MenuStyle071.Place(num.rectTransform, 0f, 0f, 26f, 18f);
+            OfficeHud.CountBadge(b.transform, w - 28f, Mathf.Floor((h - 17f) * 0.5f), count);
             var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
             if (lbl != null)
             {
-                lbl.rectTransform.offsetMax = new Vector2(-34f, lbl.rectTransform.offsetMax.y);
+                lbl.rectTransform.offsetMax = new Vector2(-30f, lbl.rectTransform.offsetMax.y);
             }
         }
 
-        private void AttachTooltip(GameObject target, Menu080 sc, string text)
+        public void AttachTooltip(GameObject target, Menu080 sc, string text)
         {
             if (target == null || sc == null || string.IsNullOrEmpty(text)) return;
             var trigger = target.GetComponent<EventTrigger>() ?? target.AddComponent<EventTrigger>();
@@ -390,21 +383,25 @@ namespace SaaSGame.UI
 
             var corners = new Vector3[4];
             anchor.GetWorldCorners(corners);
-            var topLeft = sc.Paper.InverseTransformPoint(corners[1]);
-            var x = Mathf.Clamp(topLeft.x + 640f, 20f, 900f);
-            var y = Mathf.Clamp(360f - topLeft.y - 44f, 16f, 650f);
+            Vector2 low = sc.Paper.InverseTransformPoint(corners[0]), high = sc.Paper.InverseTransformPoint(corners[2]);
 
-            var w = Mathf.Clamp(text.Length * 7.2f + 24f, 180f, 440f);
-            var h = text.Length > 55 ? 46f : 30f;
-            var tip = Box(sc.Paper, "ManagementTooltip", x, y, w, h, ObsHead, ObsHeadLip);
-            var tipImg = tip.GetComponent<Image>();
-            if (tipImg != null) tipImg.raycastTarget = false;
-            var lbl = UiHelpers.CreateLabel("Text", tip, text, 12);
+            var tip = Box(sc.Paper, "ManagementTooltip", 0, 0, 10, 10, ObsText, Color.clear);
+            MenuStyle071.ApplyRounded(tip.GetComponent<Image>());
+            tip.GetComponent<Image>().raycastTarget = false;
+            var lbl = UiHelpers.CreateLabel("Text", tip, text, 14);
             lbl.color = ObsOnHead;
             lbl.textWrappingMode = TextWrappingModes.Normal;
-            lbl.alignment = TextAlignmentOptions.MidlineLeft;
+            lbl.alignment = TextAlignmentOptions.Center;
             lbl.raycastTarget = false;
-            MenuStyle071.Place(lbl.rectTransform, 10f, 3f, w - 20f, h - 6f);
+            var size = lbl.GetPreferredValues(text, 420f, 0f);
+            float w = Mathf.Min(size.x, 420f) + 24f, h = size.y + 12f;
+            // Above the button; below it when the button sits at the top of the screen.
+            var x = Mathf.Clamp((low.x + high.x) * 0.5f + 640f - w * 0.5f, 12f, 1268f - w);
+            var y = 360f - high.y - h - 8f;
+            if (y < 8f) y = 360f - low.y + 8f;
+            MenuStyle071.Place(tip, x, y, w, h);
+            MenuStyle071.Place(lbl.rectTransform, 12f, 6f, w - 24f, h - 12f);
+            UiDensity.Keep(tip);
             _activeTooltip = tip;
         }
 
@@ -424,165 +421,149 @@ namespace SaaSGame.UI
             line.overflowMode = TextOverflowModes.Ellipsis;
             line.enableAutoSizing = true;
             line.fontSizeMin = Mathf.Min(13, sizePx);
-            line.fontSizeMax = sizePx;
+            line.fontSizeMax = Mathf.Max(UiHelpers.ComfortSize, sizePx);
             return line;
+        }
+
+        // The side panel: every section is laid out on a 941x576 sheet under a two-row header.
+        private const float SheetW = 941f;
+        private const float SheetH = 576f;
+        private const float HeaderH = 92f;
+        private const float DrawerScale = 0.87f;
+        private const float DrawerX = 1268f - SheetW * DrawerScale;
+
+        /// <summary>How far the office picture moves so its middle stays in the area the panel leaves free.</summary>
+        public const float OfficeShift = DrawerX / 1280f - 1f;
+
+        public bool DrawerOpen = false;
+
+        private Dictionary<string, int> SectionCounts(Menu080 sc)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var kv in NotificationCenter.Counts(NotificationCenter.Collect(sc)))
+            {
+                var key = CanonicalRoute(kv.Key);
+                counts[key] = (counts.TryGetValue(key, out var cur) ? cur : 0) + kv.Value;
+            }
+            return counts;
+        }
+
+        /// <summary>The company sections as toolbar buttons. Pressing the open one again closes the panel.</summary>
+        public IEnumerable<(string Id, string Label, string Hint, string Icon, bool Active, int Count, Action Open)> DockSections(Menu080 sc)
+        {
+            var open = sc.Stage == "company";
+            var active = open ? DepartmentFor(SelectedRoute(sc)) : -1;
+            var counts = SectionCounts(sc);
+            for (var i = 0; i < Departments.Length; i++)
+            {
+                var index = i;
+                var total = 0;
+                foreach (var tab in Departments[i].Tabs)
+                    total += counts.TryGetValue(tab.Route, out var c) ? c : 0;
+                Action press = () => OpenDepartment(sc, index);
+                if (i == active) press = () => sc.Nav("play");
+                yield return (Departments[i].Id, sc.Tx(DeptShort[i].Tr, DeptShort[i].En),
+                    LocalizedOr(Departments[i].Label, Departments[i].EnFallback) + " [Tab]", DeptShort[i].Icon, i == active, total, press);
+            }
         }
 
         public void Draw(Menu080 sc)
         {
             HideTooltip();
             var s = sc.Sim;
+            var en = DisplayText.Locale == "en";
             var selected = SelectedRoute(sc);
             var active = DepartmentFor(selected);
-            var rawCounts = NotificationCenter.Counts(NotificationCenter.Collect(sc));
-            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var kv in rawCounts)
-            {
-                var ck = CanonicalRoute(kv.Key);
-                counts[ck] = (counts.TryGetValue(ck, out var cur) ? cur : 0) + kv.Value;
-            }
+            var counts = SectionCounts(sc);
 
-            var bg = UiHelpers.CreatePanel("ManagementScrim", sc.Paper, ObsScrim);
-            MenuStyle071.Place(bg, 0, 0, 1280, 720);
-            var frame = Box(sc.Paper, "ManagementWindow", 14, 12, 1252, 696, ObsSheet, ObsHairlineStrong);
+            // Clicking the office next to the panel closes it.
+            var outside = UiHelpers.CreatePanel("ManagementScrim", sc.Paper, MenuStyle071.Hex("#1F24301A"));
+            MenuStyle071.Place(outside, -1280, -720, 3840, 2160);
+            UiDensity.Keep(outside);
+            var away = outside.gameObject.AddComponent<Button>();
+            away.transition = Selectable.Transition.None;
+            away.navigation = new Navigation { mode = Navigation.Mode.None };
+            away.onClick.AddListener(() => sc.Nav("play"));
 
-            // Row 1: Steel-indigo numbered department strip
-            var side = Box(frame, "Departments", 0, 0, 1252, 48, ObsHead, ObsHeadLip);
-            MenuStyle071.Icon(side, "main", 16, 12, 24, false);
-            BoardLine(sc, side, "CompanyName", s.Founder.GetString("company", "SaaSGame"), 46, 11, 144, 26, 14, ObsOnHead);
-            Hairline(side, 196, 10, 1, 28, new Color(1f, 1f, 1f, 0.19f));
-            var en = DisplayText.Locale == "en";
-            Button activeDeptBtn = null;
-            for (var i = 0; i < Departments.Length; i++)
-            {
-                var idx = i;
-                var total = 0;
-                foreach (var tab in Departments[i].Tabs)
-                    total += counts.TryGetValue(tab.Route, out var c) ? c : 0;
-                var caption = $"{DeptShort[i].Num} {(en ? DeptShort[i].En : DeptShort[i].Tr)}";
-                var isAct = i == active;
-                var b = sc.Btn(Departments[i].Id, caption, () => OpenDepartment(sc, idx), 204 + 166 * i, 0, 162, 47, isAct, side);
-                MenuStyle071.FlatFill(b, isAct ? MenuStyle071.Hex("#2A5FB5") : Color.clear, MenuStyle071.Hex("#436494"), MenuStyle071.Hex("#223654"));
-                var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
-                if (lbl != null)
-                {
-                    lbl.color = isAct ? ObsOnHead : MenuStyle071.Hex("#E1E5EC");
-                    lbl.fontSize = 13;
-                }
-                if (isAct)
-                {
-                    activeDeptBtn = b;
-                    Hairline(b.transform, 0, 45, 162, 2, MenuStyle071.Hex("#93C5FD"), "ActiveRule");
-                }
-                ObsBadge(b, 162, 47, total);
-            }
-            Hairline(side, 1036, 10, 1, 28, new Color(1f, 1f, 1f, 0.19f));
+            if (s.Phase <= 8) sc.OfficeHudRef.Top(sc);
+            else sc.LegacyTop();
+            sc.OfficeHudRef.Dock(sc);
+
+            var frame = Box(sc.Paper, "ManagementWindow", DrawerX, OfficeHud.StripBottom + 6f, SheetW, HeaderH + SheetH, MenuStyle071.Hex("#EEF1F6"), ObsHairlineStrong);
+            MenuStyle071.ApplyRounded(frame.GetComponent<Image>());
+            var shadow = frame.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = MenuStyle071.Hex("#1F243026");
+            shadow.effectDistance = new Vector2(0f, -3f);
+            frame.localScale = new Vector3(DrawerScale, DrawerScale, 1f);
+            UiDensity.Keep(frame);
+            if (!DrawerOpen) DrawerSlide.Play(frame, 1280f - DrawerX);
+            DrawerOpen = true;
+
+            // Row 1: section name and close button
+            var header = Box(frame, "ManagementHeader", 0, 0, SheetW, HeaderH, Color.white, Color.clear);
+            MenuStyle071.ApplyRounded(header.GetComponent<Image>());
+            var dept = Departments[active];
+            MenuStyle071.Icon(header, DeptShort[active].Icon, 24, 12, 26);
+            BoardLine(sc, header, "DepartmentTitle", LocalizedOr(dept.Label, dept.EnFallback), 60, 8, s.Phase > 8 ? 250 : 560, 34, 21, ObsText).alignment = TextAlignmentOptions.MidlineLeft;
             if (s.Phase > 8)
             {
                 var info = sc.BridgeStageCopy();
-                var clk = BoardLine(sc, side, "ClockSummary", info.title, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#E1E5EC"));
-                clk.alignment = TextAlignmentOptions.Right;
+                BoardLine(sc, header, "BridgeStage", $"{info.title}  ·  {info.goal}", 320, 8, 480, 34, 14, ObsMuted).alignment = TextAlignmentOptions.MidlineLeft;
             }
-            else
-            {
-                var minVal = Mathf.FloorToInt((float)s.Office.GetDouble("minute", 540.0));
-                var t = ((minVal % 1440) + 1440) % 1440;
-                var today = s.Office.GetInt("day", 1) + Mathf.FloorToInt(minVal / 1440f);
-                string[] dows = en
-                    ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-                    : new[] { "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz" };
-                var dow = dows[((today - 1) % 7 + 7) % 7];
-                var clkTxt = string.Format(sc.Tx("Gün {0} · {1} {2:D2}:{3:D2}", "Day {0} · {1} {2:D2}:{3:D2}"), today, dow, t / 60, t % 60);
-                var clk = BoardLine(sc, side, "ClockSummary", clkTxt, 1046, 11, 192, 26, 12, MenuStyle071.Hex("#E1E5EC"));
-                clk.alignment = TextAlignmentOptions.Right;
-            }
+            var closeBtn = sc.Btn("Close", sc.Tx("Kapat", "Close"), () => sc.Nav("play"), 824, 9, 92, 32, false, header);
+            closeBtn.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Center;
+            AttachTooltip(closeBtn.gameObject, sc, sc.Tx("Ofise dön [Esc]", "Back to the office [Esc]"));
 
-            // Row 2: Compact title/cash/close row + primary section tab strip
-            var header = Box(frame, "ManagementHeader", 0, 48, 1252, 72, ObsHeader, Color.clear);
-            var dept = Departments[active];
-            BoardLine(sc, header, "DepartmentTitle", $"{DeptShort[active].Num}  ·  {LocalizedOr(dept.Label, dept.EnFallback)}", 22, 6, 420, 26, 16, ObsText);
-            var tabHint = BoardLine(sc, header, "TabHint", sc.Tx("Tab · Sekme değiştir", "Tab · Switch section"), 492, 8, 250, 22, 11, ObsSubtle);
-            tabHint.alignment = TextAlignmentOptions.Center;
-            var cashText = $"{DisplayText.L("Kasa")}  ${s.Cash}";
-            var cashLbl = BoardLine(sc, header, "CompanyCash", cashText, 810, 6, 214, 26, 14, ObsEmerald);
-            cashLbl.alignment = TextAlignmentOptions.Right;
-            var cashW = cashLbl.GetPreferredValues(cashText).x;
-            MenuStyle071.Icon(header, "finance", Mathf.Max(792, Mathf.RoundToInt(1024f - cashW - 24f)), 9, 18, true);
-            var closeBtn = sc.Btn("Close", sc.Tx("× Sahneye Dön   Esc", "× Back   Esc"), () => sc.Nav("play"), 1040, 4, 192, 28, false, header);
-            var closeImg = closeBtn.GetComponent<Image>();
-            if (closeImg != null) closeImg.color = ObsCard;
-            var closeLbl = closeBtn.GetComponentInChildren<TextMeshProUGUI>();
-            if (closeLbl != null) { closeLbl.color = ObsText; closeLbl.fontSize = 12; }
-            if (activeDeptBtn != null && activeDeptBtn.interactable) activeDeptBtn.Select();
-            else if (closeBtn != null && closeBtn.interactable) closeBtn.Select();
-            Hairline(header, 16, 36, 1220, 1);
-
-            var strip = new GameObject("DepartmentTabs", typeof(RectTransform)).GetComponent<RectTransform>();
-            strip.SetParent(header, false);
-            MenuStyle071.Place(strip, 16, 38, 1220, 33);
-            var tabW = Mathf.FloorToInt((1220f - 4f * (dept.Tabs.Length - 1)) / dept.Tabs.Length);
+            // Row 2: pages of the section, and the views of the open page on the right
+            var subItems = SubViewItems(sc, selected);
+            const int tabsX = 20, tabsY = 52, tabH = 40, viewsW = 304;
+            var tabsW = subItems.Count > 0 ? (int)SheetW - viewsW - 52 : (int)SheetW - 40;
+            var tabW = Mathf.Min(196, Mathf.FloorToInt(tabsW / (float)dept.Tabs.Length));
+            Button activeTab = null;
             for (var i = 0; i < dept.Tabs.Length; i++)
             {
                 var tab = dept.Tabs[i];
                 var isAct = selected == tab.Route;
-                var tabCount = counts.TryGetValue(tab.Route, out var tc) ? tc : 0;
-                var b = sc.Btn(tab.BtnId, LocalizedOr(tab.Label, tab.EnFallback), () => OpenRoute(sc, tab.Route), i * (tabW + 4), 0, tabW, 33, isAct, strip);
-                MenuStyle071.FlatFill(b, isAct ? ObsCard : Color.clear, MenuStyle071.Hex("#F1F3F7B0"), MenuStyle071.Hex("#E6EAF1"));
+                var b = sc.Btn(tab.BtnId, LocalizedOr(tab.Label, tab.EnFallback), () => OpenRoute(sc, tab.Route), tabsX + i * tabW, tabsY, tabW, tabH, isAct, header);
+                MenuStyle071.FlatFill(b, Color.clear, MenuStyle071.Hex("#2F6FD014"), MenuStyle071.Hex("#2F6FD029"));
                 var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
                 if (lbl != null)
                 {
-                    lbl.color = isAct ? ObsText : ObsMuted;
-                    lbl.fontSize = 13;
+                    lbl.color = isAct ? MenuStyle071.Hex("#24549F") : ObsMuted;
+                    lbl.fontSize = 15;
+                    lbl.alignment = TextAlignmentOptions.Center;
                 }
-                if (isAct) Hairline(b.transform, 14, 31, tabW - 28, 2, ObsHead, "ActiveRule");
-                ObsBadge(b, tabW, 33, tabCount);
+                if (isAct)
+                {
+                    activeTab = b;
+                    Hairline(b.transform, 12, tabH - 3, tabW - 24, 3, ObsHead, "ActiveRule");
+                }
+                ObsBadge(b, tabW, tabH, counts.TryGetValue(tab.Route, out var tc) ? tc : 0);
             }
-            Hairline(header, 0, 71, 1252, 1);
-
-            // Row 3: Expanded editorial stage
-            var outer = Box(frame, "ManagementContent", 0, 120, 1252, 576, MenuStyle071.Hex("#D8E0EA"), Color.clear);
-            var canvasX = 16;
-            var canvasW = 1220;
-            if (s.Phase > 8)
-            {
-                canvasX = 152;
-                canvasW = 948;
-                BoardLine(sc, outer, "IndexWatermark", DeptShort[active].Num, 22, 22, 108, 52, 40, new Color(0.12f, 0.16f, 0.23f, 0.13f));
-                Hairline(outer, 24, 78, 36, 1, ObsHairlineStrong);
-                var info = sc.BridgeStageCopy();
-                var bs = sc.Put(info.title, 22, 94, 112, 56, 12, ObsText, outer);
-                bs.name = "BridgeStage";
-                bs.textWrappingMode = TextWrappingModes.Normal;
-                var bgLbl = sc.Put(info.goal, 22, 158, 112, 96, 11, ObsMuted, outer);
-                bgLbl.name = "BridgeGoal";
-                bgLbl.textWrappingMode = TextWrappingModes.Normal;
-                Hairline(outer, 151, 0, 1, 576);
-                Hairline(outer, 1100, 0, 1, 576);
-            }
-
-            var main = Box(outer, "EditorialCanvas", canvasX, 0, canvasW, 576, Color.clear, Color.clear);
-            var mainImg = main.GetComponent<Image>();
-            if (mainImg != null) mainImg.raycastTarget = false;
-            var subItems = SubViewItems(sc, selected);
             if (subItems.Count > 0)
             {
-                var swW = 302;
-                var swX = s.Phase <= 8 ? canvasX + canvasW - swW - 2 : canvasX + 12;
-                var sw = Box(outer, "SubViewSwitch", swX, 8, swW, 28, ObsInset, ObsHairlineStrong);
-                var btnW = Mathf.FloorToInt((swW - 6f - 2f * (subItems.Count - 1)) / subItems.Count);
+                var sw = Box(header, "SubViewSwitch", SheetW - viewsW - 24, 54, viewsW, 32, ObsInset, Color.clear);
+                MenuStyle071.ApplyRounded(sw.GetComponent<Image>());
+                var btnW = Mathf.FloorToInt((viewsW - 6f - 2f * (subItems.Count - 1)) / subItems.Count);
                 for (var i = 0; i < subItems.Count; i++)
                 {
                     var si = subItems[i];
-                    var sb = sc.Btn("SubView_" + si.Route, si.Label, () => OpenRoute(sc, si.Route), 3 + i * (btnW + 2), 2, btnW, 24, si.Active, sw);
-                    MenuStyle071.FlatFill(sb, si.Active ? ObsHead : Color.clear, si.Active ? MenuStyle071.Hex("#436494") : MenuStyle071.Hex("#F1F3F7B0"), MenuStyle071.Hex("#E6EAF1"));
+                    var sb = sc.Btn("SubView_" + si.Route, si.Label, () => OpenRoute(sc, si.Route), 3 + i * (btnW + 2), 3, btnW, 26, si.Active, sw);
+                    MenuStyle071.FlatFill(sb, si.Active ? Color.white : Color.clear, si.Active ? Color.white : MenuStyle071.Hex("#FFFFFF90"), Color.white);
                     var lbl = sb.GetComponentInChildren<TextMeshProUGUI>();
                     if (lbl != null)
                     {
-                        lbl.color = si.Active ? ObsOnHead : ObsMuted;
-                        lbl.fontSize = 12;
+                        lbl.color = si.Active ? ObsText : ObsMuted;
+                        lbl.fontSize = 14;
+                        lbl.alignment = TextAlignmentOptions.Center;
                     }
                 }
             }
+            Hairline(header, 0, HeaderH - 1, SheetW, 1);
+            (activeTab != null ? activeTab : closeBtn).Select();
+
+            var main = Box(frame, "ManagementContent", 0, HeaderH, SheetW, SheetH, Color.clear, Color.clear);
+            main.GetComponent<Image>().raycastTarget = false;
 
             if (!string.IsNullOrEmpty(LockedRoute))
             {
@@ -1650,7 +1631,7 @@ namespace SaaSGame.UI
             }
 
             sc.Put(sc.Tx("Parçalar ve ofis düzeni", "Components and layout"), 28, 335, 568, 34, 19, MenuStyle071.Ink, p);
-            string[] catalog = { "desk", "pc", "coffee", "room", "rack", "ac", "monitor", "floor_lamp", "wall_lamp", "plant", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
+            string[] catalog = { "desk", "pc", "coffee", "room", "rack", "ac", "monitor", "floor_lamp", "wall_lamp", "plant", "painting", "rug", "bookshelf", "sofa", "snack", "kitchen", "toilet", "meeting", "project_board", "ops_kiosk" };
             var roomCfg = StudioLayout.C.GetDict("room");
             for (var i = 0; i < catalog.Length; i++)
             {
@@ -1660,14 +1641,14 @@ namespace SaaSGame.UI
                     ? string.Format(sc.Tx("${0}/kenar", "${0}/edge"), roomCfg.GetInt("wall", 0))
                     : $"${StudioLayout.Price(key)}";
                 if (key == "desk" || key == "pc" || key == "monitor") price += " +";
-                var b = sc.Btn("Buy" + key, caption + "   " + price, () => Place(sc, key, 0), 28 + (i % 4) * 223, 370 + (i / 4) * 45, 214, 42, false, p);
+                var b = sc.Btn("Buy" + key, caption + "   " + price, () => Place(sc, key, 0), 28 + (i % 4) * 223, 368 + (i / 4) * 38, 214, 34, false, p);
                 if (key == "room")
                 {
                     AttachTooltip(b.gameObject, sc, string.Format(
                         sc.Tx("Duvar: ${0}/kenar + ilk kapı ${1}. Kesin fiyat önizlemede.", "Wall: ${0}/edge + first door ${1}. Preview shows exact quote."),
                         roomCfg.GetInt("wall", 0), roomCfg.GetInt("door", 0)));
                 }
-                else if (key == "sofa" || key == "snack" || key == "meeting" || key == "ops_kiosk")
+                else if (StudioNavigation.SocialKind(key) || key == "ops_kiosk")
                 {
                     AttachTooltip(b.gameObject, sc, sc.Quick.PlacementTip(sc, key));
                 }
@@ -1987,11 +1968,11 @@ namespace SaaSGame.UI
 
             var choice = Box(p, "StockChoices", 28, 137, 364, 389, ObsInset, ObsHairline);
             sc.Put(sc.Tx("PARÇA TÜRÜ", "PART TYPE"), 16, 13, 321, 32, 16, Sea, choice);
-            string[] products = { "pc", "desk", "monitor", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "ops_kiosk" };
+            string[] products = { "pc", "desk", "monitor", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "kitchen", "toilet", "painting", "rug", "bookshelf", "meeting", "ops_kiosk" };
             for (var i = 0; i < products.Length; i++)
             {
                 var k = products[i];
-                sc.Btn("StockKind_" + k, sc.ProductName(k), () => ChooseStock(sc, k, 0), 14 + (i % 2) * 171, 46 + (i / 2) * 47, 164, 42, k == StockKind, choice);
+                sc.Btn("StockKind_" + k, sc.ProductName(k), () => ChooseStock(sc, k, 0), 14 + (i % 2) * 171, 46 + (i / 2) * 37, 164, 33, k == StockKind, choice);
             }
 
             var panel = Box(p, "StockPurchase", 406, 137, 506, 389, Card, ObsHairline);
@@ -1999,12 +1980,12 @@ namespace SaaSGame.UI
             sc.Put(sc.ProductName(StockKind), 18, 40, 305, 46, 28, MenuStyle071.Ink, panel);
             PartPreview(sc, panel, StockKind, StockTier, 336);
 
-            sc.Put(sc.Tx("Donanım seviyesi", "Hardware tier"), 18, 106, 442, 30, 17, MenuStyle071.Muted, panel);
+            sc.Put(Menu080.HasDesigns(StockKind) ? sc.Tx("Desen", "Design") : sc.Tx("Donanım seviyesi", "Hardware tier"), 18, 106, 442, 30, 17, MenuStyle071.Muted, panel);
             var tiers = 1 + StudioLayout.C.GetDict("assets").GetDict(StockKind).GetList("upgrades").Count;
             for (var i = 0; i < tiers; i++)
             {
                 var tierIdx = i;
-                sc.Btn($"StockTier{i}", string.Format(sc.Tx("Seviye {0}", "Tier {0}"), i + 1), () => ChooseStock(sc, StockKind, tierIdx), 18 + 157 * i, 145, 147, 44, i == StockTier, panel);
+                sc.Btn($"StockTier{i}", Menu080.HasDesigns(StockKind) ? sc.DesignName(StockKind, i) : string.Format(sc.Tx("Seviye {0}", "Tier {0}"), i + 1), () => ChooseStock(sc, StockKind, tierIdx), 18 + 157 * i, 145, 147, 44, i == StockTier, panel);
             }
 
             var price = StudioLayout.Price(StockKind, StockTier);

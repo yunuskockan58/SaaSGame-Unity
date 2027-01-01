@@ -26,7 +26,10 @@ namespace SaaSGame.Office
         public const float Quantum = 0.25f;
         public static readonly string[] Duties = { "auto", "support_first", "project_first", "support", "project", "off" };
         public static readonly string[] Modes = { "away", "walking", "work", "break", "idle" };
-        public static readonly string[] Goals = { "desk", "coffee", "rest", "window", "aisle", "entry", "exit", "sofa", "snack" };
+        public static readonly string[] Goals = { "desk", "coffee", "rest", "window", "aisle", "entry", "exit", "sofa", "snack", "toilet" };
+
+        /// <summary>Goals for which a person claims one piece of furniture.</summary>
+        private static bool AtFurniture(string goal) => goal == "sofa" || goal == "snack" || goal == "toilet";
 
         public static readonly Vector3[] Rest = { new Vector3(1.54f, 0f, 0.78f), new Vector3(-0.53f, 0f, 1.55f) };
         public static readonly Vector3[] Window = { new Vector3(1.68f, 0f, -0.31f), new Vector3(-0.48f, 0f, -0.20f) };
@@ -41,17 +44,6 @@ namespace SaaSGame.Office
         public const float SocialRange = 2.2f;
         public const float CoffeeCarrySeconds = 12.0f;
 
-        private static readonly Dictionary<string, Color> RoleCoats = new Dictionary<string, Color>
-        {
-            ["sales"] = Hex("#d79852"),
-            ["support"] = Hex("#24ae9c"),
-            ["network"] = Hex("#437cc9"),
-        };
-
-        private static readonly Color[] HairPalette = { Hex("#241b17"), Hex("#42352f"), Hex("#6a4630"), Hex("#8d4f2f"), Hex("#b8915d"), Hex("#565c66") };
-        private static readonly Color[] SkinPalette = { Hex("#f0cbb0"), Hex("#e5b895"), Hex("#dda886"), Hex("#c58a66"), Hex("#a46b4d") };
-        private static readonly Color[] AccessoryPalette = { Hex("#263342"), Hex("#5e4835"), Hex("#3d6175"), Hex("#b0864a") };
-        private static readonly Dictionary<string, Sprite> OverheadSprites = new Dictionary<string, Sprite>();
         private static RuntimeAnimatorController _founderController;
 
         [NonSerialized] public List<int> MentorIndices = new List<int>();
@@ -77,7 +69,11 @@ namespace SaaSGame.Office
         [NonSerialized] public List<bool> PrevDrinkingCoffee = new List<bool>();
         [NonSerialized] public List<int> SocialPartners = new List<int>();
         [NonSerialized] public List<float> ChairSlideT = new List<float>();
-        [NonSerialized] public List<SpriteRenderer> OverheadIcons = new List<SpriteRenderer>();
+        [NonSerialized] public List<CrewActor> Actors = new List<CrewActor>();
+        [NonSerialized] private readonly Dictionary<int, float> _facing = new Dictionary<int, float>();
+        [NonSerialized] private readonly Dictionary<int, (Vector3 spot, float t)> _cabins = new Dictionary<int, (Vector3, float)>();
+        [NonSerialized] private IdleSpots _spots;
+        [NonSerialized] private int _spotsRevision = -1;
         [NonSerialized] public List<string> WorkerComplaints = new List<string>();
         [NonSerialized] public List<string> CoatRoles = new List<string>();
 
@@ -163,49 +159,6 @@ namespace SaaSGame.Office
             return a;
         }
 
-        private static int StableSeed(string key)
-        {
-            unchecked
-            {
-                long h = 2166136261L;
-                foreach (var b in Encoding.UTF8.GetBytes(key ?? ""))
-                    h = ((h ^ b) * 16777619L) & 0x7fffffffL;
-                return (int)h;
-            }
-        }
-
-        public static Dictionary<string, object> AppearanceFor(string workerId, string role, int slot = 0)
-        {
-            var basisId = !string.IsNullOrEmpty(workerId) ? workerId : $"slot:{slot}:{role}";
-            var seedVal = StableSeed(basisId);
-            Color baseTint;
-            if (RoleCoats.TryGetValue(role ?? "", out var rc)) baseTint = rc;
-            else if (slot < 2) baseTint = Colors[slot];
-            else baseTint = Color.HSVToRGB((0.61f * slot) % 0.99f, 0.55f, 0.87f);
-
-            var jacket = baseTint;
-            if (!string.IsNullOrEmpty(workerId))
-            {
-                Color.RGBToHSV(baseTint, out var h, out var s, out var v);
-                var hOff = (PosMod(seedVal, 15) - 7) * 0.0045f;
-                var vOff = (PosMod(seedVal >> 4, 11) - 5) * 0.015f;
-                jacket = Color.HSVToRGB(((h + hOff) % 1f + 1f) % 1f, Mathf.Clamp(s, 0.35f, 0.82f), Mathf.Clamp(v + vOff, 0.42f, 0.92f));
-            }
-
-            var seam = new Color(jacket.r * 0.72f, jacket.g * 0.72f, jacket.b * 0.72f, jacket.a);
-            return new Dictionary<string, object>
-            {
-                ["seed"] = seedVal,
-                ["hair_color"] = HairPalette[PosMod(seedVal >> 3, HairPalette.Length)],
-                ["skin_color"] = SkinPalette[PosMod(seedVal >> 7, SkinPalette.Length)],
-                ["jacket_color"] = jacket,
-                ["seam_color"] = seam,
-                ["hair_style"] = PosMod(seedVal >> 11, 4),
-                ["accessory"] = PosMod(seedVal >> 13, 4),
-                ["accessory_color"] = AccessoryPalette[PosMod(seedVal >> 15, AccessoryPalette.Length)],
-            };
-        }
-
         private static float LerpAngleRad(float a, float b, float t) => a + WrapAngle(b - a) * Mathf.Clamp01(t);
 
         private static Transform FindRigBone(GameObject body, string baseName)
@@ -265,7 +218,7 @@ namespace SaaSGame.Office
                 PrevDrinkingCoffee.Add(false);
                 SocialPartners.Add(-1);
                 ChairSlideT.Add(0f);
-                OverheadIcons.Add(null);
+                Actors.Add(null);
                 WorkerComplaints.Add("");
                 CoatRoles.Add("");
                 _queuedClips.Add("");
@@ -274,7 +227,6 @@ namespace SaaSGame.Office
                 if (ModelPrefab != null && (kind >= Members.Count || Members[kind].Count > 0))
                 {
                     SpawnBody(kind);
-                    ApplyCoat(kind, "base");
                 }
 
                 var baseGo = NodeHelpers.CreateNode3D($"WorkerDeskAnchor_{kind}", transform);
@@ -295,6 +247,7 @@ namespace SaaSGame.Office
             body.name = $"WorkerBody_{i}";
             body.SetActive(false);
             People[i] = body;
+            Actors[i] = body.AddComponent<CrewActor>();
 
             var cup = OfficeMug.AttachTo(body);
             if (cup != null)
@@ -304,14 +257,6 @@ namespace SaaSGame.Office
                     cup.transform.SetParent(handBone, false);
             }
             Cups[i] = cup;
-
-            var iconGo = new GameObject("OverheadReaction");
-            iconGo.transform.SetParent(body.transform, false);
-            var sr = iconGo.AddComponent<SpriteRenderer>();
-            sr.shadowCastingMode = ShadowCastingMode.Off;
-            iconGo.SetActive(false);
-            if (i < OverheadIcons.Count) OverheadIcons[i] = sr;
-            else OverheadIcons.Add(sr);
 
             if (_founderController == null)
                 _founderController = Resources.Load<RuntimeAnimatorController>("kurucu_03/FounderController");
@@ -341,7 +286,7 @@ namespace SaaSGame.Office
             People[i] = placeholder;
             Animators[i] = null;
             Cups[i] = null;
-            if (i < OverheadIcons.Count) OverheadIcons[i] = null;
+            if (i < Actors.Count) Actors[i] = null;
             if (i < WorkerComplaints.Count) WorkerComplaints[i] = "";
             VisualDuties[i] = "";
             if (i < _queuedClips.Count) _queuedClips[i] = "";
@@ -363,107 +308,17 @@ namespace SaaSGame.Office
             CoatRoles[i] = "";
         }
 
-        private void ApplyCoat(int i, string role, string workerId = "")
+        private void Dress(int i, Dictionary<string, object> member)
         {
-            var key = $"{role}:{workerId}";
+            var id = member.GetString("id", "");
+            var name = member.GetString("name", "");
+            var role = member.GetString("role", "");
+            var key = $"{role}:{id}:{name}";
             if (i >= People.Count || CoatRoles[i] == key) return;
             if (Animators[i] == null && ModelPrefab != null) SpawnBody(i);
+            if (Actors[i] == null) return;
             CoatRoles[i] = key;
-            var look = AppearanceFor(workerId, role, i);
-            var hairStyle = look.GetInt("hair_style", 0);
-            var jacketColor = (Color)look["jacket_color"];
-            var seamColor = (Color)look["seam_color"];
-            var hairColor = (Color)look["hair_color"];
-            var skinColor = (Color)look["skin_color"];
-
-            foreach (var r in People[i].GetComponentsInChildren<Renderer>(true))
-            {
-                var n = r.gameObject.name;
-                if (n == "Dalga sac") r.enabled = hairStyle != 3;
-                else if (n == "Dalga sac_001" || n == "Dalga sac.001") r.enabled = hairStyle != 2;
-                else if (n == "Dalga sac_002" || n == "Dalga sac.002") r.enabled = hairStyle != 1;
-                else if (n == "Dalga sac_003" || n == "Dalga sac.003") r.enabled = hairStyle == 0 || hairStyle == 2;
-
-                NodeHelpers.SetGltfTint(r, jacketColor, "jacket");
-                NodeHelpers.SetGltfTint(r, seamColor, "seam");
-                NodeHelpers.SetGltfTint(r, hairColor, "hair");
-                NodeHelpers.SetGltfTint(r, skinColor, "skin");
-
-                var shared = r.sharedMaterials;
-                if (shared != null)
-                {
-                    for (var s = 0; s < shared.Length; s++)
-                    {
-                        var m = shared[s];
-                        if (m == null) continue;
-                        var mname = m.name ?? "";
-                        if (mname.IndexOf("warm", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            var baseWarm = m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor")
-                                : (m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color);
-                            NodeHelpers.SetGltfTint(r, Color.Lerp(skinColor, baseWarm, 0.58f), "warm");
-                            break;
-                        }
-                    }
-                }
-            }
-            AttachAccessory(People[i], look.GetInt("accessory", 0), (Color)look["accessory_color"], jacketColor);
-        }
-
-        private static void AttachAccessory(GameObject body, int kind, Color tint, Color accent)
-        {
-            if (body == null) return;
-            var head = FindRigBone(body, "Head");
-            if (head == null) return;
-            var existing = head.Find("HeadAccessory");
-            if (existing != null) NodeHelpers.SafeDestroy(existing.gameObject);
-            if (kind == 0) return;
-
-            var attach = NodeHelpers.CreateNode3D("HeadAccessory", head);
-            var mat = NodeHelpers.CreateStandardMaterial(tint, 0.42f, 0.62f);
-            mat.hideFlags = HideFlags.HideAndDontSave;
-            if (kind == 1)
-            {
-                foreach (var sx in new[] { -1f, 1f })
-                {
-                    var cx = 0.071f * sx;
-                    foreach (var y in new[] { 0.09f, 0.188f })
-                        AccBox(attach.transform, new Vector3(cx, y, 0.182f), new Vector3(0.104f, 0.007f, 0.007f), mat);
-                    foreach (var dx in new[] { -0.050f, 0.050f })
-                        AccBox(attach.transform, new Vector3(cx + dx, 0.139f, 0.182f), new Vector3(0.007f, 0.100f, 0.007f), mat);
-                    AccBox(attach.transform, new Vector3(0.158f * sx, 0.153f, 0.121f), new Vector3(0.008f, 0.008f, 0.149f), mat, new Vector3(0f, -sx * 0.51f, 0f));
-                }
-                AccBox(attach.transform, new Vector3(0f, 0.151f, 0.181f), new Vector3(0.045f, 0.007f, 0.007f), mat);
-            }
-            else if (kind == 2)
-            {
-                var dotMat = NodeHelpers.CreateStandardMaterial(accent, 0f, 0.68f);
-                dotMat.hideFlags = HideFlags.HideAndDontSave;
-                AccBox(attach.transform, new Vector3(0.205f, 0.100f, 0.018f), new Vector3(0.028f, 0.056f, 0.044f), mat);
-                AccBox(attach.transform, new Vector3(0.221f, 0.100f, 0.018f), new Vector3(0.006f, 0.025f, 0.022f), dotMat);
-                AccBox(attach.transform, new Vector3(0.178f, 0.081f, 0.081f), new Vector3(0.008f, 0.008f, 0.138f), mat, new Vector3(0.27f, -0.42f, 0f));
-            }
-            else if (kind == 3)
-            {
-                var bandMat = NodeHelpers.CreateStandardMaterial(Color.Lerp(accent, Color.white, 0.12f), 0f, 0.45f);
-                bandMat.hideFlags = HideFlags.HideAndDontSave;
-                foreach (var y in new[] { 0.247f, 0.264f })
-                    AccBox(attach.transform, new Vector3(0.121f, y, 0.125f), new Vector3(0.066f, 0.009f, 0.012f), bandMat, new Vector3(0f, 0.55f, 0.21f));
-            }
-        }
-
-        private static void AccBox(Transform parent, Vector3 pos, Vector3 size, Material mat, Vector3 rotRad = default)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = size;
-            if (rotRad != Vector3.zero) go.transform.localEulerAngles = rotRad * Mathf.Rad2Deg;
-            var col = go.GetComponent<Collider>();
-            if (col != null) NodeHelpers.SafeDestroy(col);
-            var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
+            Actors[i].Dress(CrewLook.For(id, name, role, member.GetInt("years", 0)), i * 7919 + 17);
         }
 
         public static Dictionary<string, object> VacantRecord()
@@ -525,7 +380,7 @@ namespace SaaSGame.Office
             var optionalKeys = new[]
             {
                 "completed", "duty", "nav", "defer_until", "needs", "credits", "bank",
-                "work_task", "ot", "social_id", "snack_after", "worker_id",
+                "work_task", "ot", "social_id", "snack_after", "toilet_after", "worker_id",
                 "sales_remainder", "lead_sales_remainder", "feature_bank",
             };
 
@@ -556,6 +411,7 @@ namespace SaaSGame.Office
                     var sv = Convert.ToDouble(w["sales_remainder"]);
                     if ((int)sv != sv) return false;
                 }
+                if (w.ContainsKey("toilet_after") && !IsNum(w["toilet_after"], 0, 1440)) return false;
                 if (w.ContainsKey("snack_after") && !IsNum(w["snack_after"], 0, 1440)) return false;
                 if (w.ContainsKey("credits"))
                 {
@@ -597,7 +453,7 @@ namespace SaaSGame.Office
                     || Array.IndexOf(Modes, w.GetString("mode", "")) < 0) return false;
 
                 var goal = w.GetString("goal", "");
-                if (goal == "sofa" || goal == "snack")
+                if (AtFurniture(goal))
                 {
                     if (!w.TryGetValue("social_id", out var sidObj) || sidObj is not string sid
                         || string.IsNullOrEmpty(sid) || sid.Length > 128 || claimed.Contains(sid)) return false;
@@ -693,95 +549,11 @@ namespace SaaSGame.Office
             while (PrevDrinkingCoffee.Count <= kind) PrevDrinkingCoffee.Add(false);
             while (SocialPartners.Count <= kind) SocialPartners.Add(-1);
             while (ChairSlideT.Count <= kind) ChairSlideT.Add(0f);
-            while (OverheadIcons.Count <= kind) OverheadIcons.Add(null);
+            while (Actors.Count <= kind) Actors.Add(null);
             while (WorkerComplaints.Count <= kind) WorkerComplaints.Add("");
             while (VisualDuties.Count <= kind) VisualDuties.Add("");
             while (_queuedClips.Count <= kind) _queuedClips.Add("");
             while (_animFresh.Count <= kind) _animFresh.Add(true);
-        }
-
-        private static void PxDot(Texture2D tex, int cx, int cy, float r, Color col)
-        {
-            var ri = Mathf.CeilToInt(r);
-            for (var dy = -ri; dy <= ri; dy++)
-            {
-                for (var dx = -ri; dx <= ri; dx++)
-                {
-                    var px = cx + dx;
-                    var py = cy + dy;
-                    if (px < 0 || py < 0 || px >= 32 || py >= 32) continue;
-                    if (dx * dx + dy * dy <= r * r) tex.SetPixel(px, 31 - py, col);
-                }
-            }
-        }
-
-        private static void PxRect(Texture2D tex, int x0, int y0, int w, int h, Color col)
-        {
-            for (var py = Mathf.Max(0, y0); py < Mathf.Min(32, y0 + h); py++)
-                for (var px = Mathf.Max(0, x0); px < Mathf.Min(32, x0 + w); px++)
-                    tex.SetPixel(px, 31 - py, col);
-        }
-
-        private static Sprite OverheadSprite(string kind)
-        {
-            if (OverheadSprites.TryGetValue(kind, out var cached) && cached != null) return cached;
-            var ring = Hex("#38bdf8");
-            switch (kind)
-            {
-                case "heat": ring = Hex("#ef4444"); break;
-                case "noise": ring = Hex("#f59e0b"); break;
-                case "both": ring = Hex("#f43f5e"); break;
-                case "coffee": ring = Hex("#d97706"); break;
-                case "social": ring = Hex("#14b8a6"); break;
-            }
-            const int size = 32;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.hideFlags = HideFlags.HideAndDontSave;
-            var clearPixels = new Color[size * size];
-            tex.SetPixels(clearPixels);
-
-            PxDot(tex, 16, 16, 14.5f, ring);
-            PxDot(tex, 16, 16, 12.2f, new Color(0.09f, 0.13f, 0.20f, 0.92f));
-            switch (kind)
-            {
-                case "heat":
-                    PxRect(tex, 14, 7, 4, 12, Hex("#fca5a5"));
-                    PxDot(tex, 16, 21, 4.2f, Hex("#ef4444"));
-                    PxRect(tex, 15, 11, 2, 9, Hex("#ef4444"));
-                    break;
-                case "noise":
-                    PxRect(tex, 8, 13, 4, 6, Hex("#fde68a"));
-                    PxRect(tex, 12, 10, 2, 12, Hex("#fde68a"));
-                    PxDot(tex, 19, 16, 2.2f, Hex("#f59e0b"));
-                    PxRect(tex, 21, 11, 2, 10, Hex("#fbbf24"));
-                    PxRect(tex, 24, 8, 2, 16, Hex("#f59e0b"));
-                    break;
-                case "both":
-                    PxRect(tex, 10, 8, 3, 11, Hex("#fca5a5"));
-                    PxDot(tex, 11, 21, 3.3f, Hex("#ef4444"));
-                    PxRect(tex, 18, 10, 2, 12, Hex("#fbbf24"));
-                    PxRect(tex, 22, 8, 2, 16, Hex("#f59e0b"));
-                    break;
-                case "coffee":
-                    PxRect(tex, 10, 14, 11, 10, Hex("#fef3c7"));
-                    PxRect(tex, 21, 16, 3, 5, Hex("#fcd34d"));
-                    PxRect(tex, 11, 15, 9, 3, Hex("#92400e"));
-                    PxRect(tex, 12, 9, 2, 3, Hex("#e2e8f0"));
-                    PxRect(tex, 17, 8, 2, 4, Hex("#e2e8f0"));
-                    break;
-                case "social":
-                    PxRect(tex, 8, 10, 16, 11, Hex("#ccfbf1"));
-                    PxRect(tex, 11, 21, 4, 3, Hex("#ccfbf1"));
-                    PxDot(tex, 12, 15, 1.3f, Hex("#0f766e"));
-                    PxDot(tex, 16, 15, 1.3f, Hex("#0f766e"));
-                    PxDot(tex, 20, 15, 1.3f, Hex("#0f766e"));
-                    break;
-            }
-            tex.Apply();
-            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 128f);
-            sp.hideFlags = HideFlags.HideAndDontSave;
-            OverheadSprites[kind] = sp;
-            return sp;
         }
 
         public static Dictionary<string, object> GaitProfile(Dictionary<string, object> needs, bool urgent = false, float distressBoost = 0f)
@@ -1085,16 +857,22 @@ namespace SaaSGame.Office
 
             StationWindow = band;
             SocialItems = d.GetDict("items");
-            SocialIds = new Dictionary<string, List<string>> { ["sofa"] = new List<string>(), ["snack"] = new List<string>() };
+            SocialIds = new Dictionary<string, List<string>> { ["sofa"] = new List<string>(), ["snack"] = new List<string>(), ["toilet"] = new List<string>() };
             foreach (var kv in SocialItems)
             {
                 if (kv.Value is Dictionary<string, object> item)
                 {
-                    var k = item.GetString("kind", "");
+                    var k = StudioNavigation.SocialGoal(item.GetString("kind", ""));
                     if (SocialIds.TryGetValue(k, out var list)) list.Add(kv.Key);
                 }
             }
             foreach (var list in SocialIds.Values) list.Sort();
+            // A real meal first, the snack corner when the kitchen is taken.
+            SocialIds["snack"].Sort((a, b) =>
+            {
+                var order = IsKitchen(b).CompareTo(IsKitchen(a));
+                return order != 0 ? order : string.CompareOrdinal(a, b);
+            });
             Revision = version;
             Scheduled.Clear();
             LunchHere.Clear();
@@ -1263,7 +1041,7 @@ namespace SaaSGame.Office
                 var w = Records[i];
                 if (id == "")
                 {
-                    if (i >= 2 || (i < CoatRoles.Count && CoatRoles[i] != "" && CoatRoles[i] != "base")) RetireBody(i);
+                    if (i >= 2 || (i < CoatRoles.Count && CoatRoles[i] != "")) RetireBody(i);
                     if (w.GetString("worker_id", null) != "" || w.GetString("mode", "") != "away" || w.ContainsKey("needs"))
                         Records[i] = VacantRecord();
                     if (i < Paths.Count) Paths[i].Clear();
@@ -1271,7 +1049,7 @@ namespace SaaSGame.Office
                 }
                 if (w.ContainsKey("worker_id") && w.GetString("worker_id", "") != id) Records[i] = NewWorker(i, day);
                 Records[i]["worker_id"] = id;
-                ApplyCoat(i, Members[i].GetString("role", ""), id);
+                Dress(i, Members[i]);
             }
 
             if (at < 0.0) at = office.GetDouble("minute", 540.0);
@@ -1293,7 +1071,7 @@ namespace SaaSGame.Office
                 OfficeClock.ApplyOvertimeCost(sim.State, w, Members[i]);
                 if (w.ContainsKey("social_id"))
                 {
-                    if (SocialItems.GetDict(w.GetString("social_id", "")).GetString("kind", "") != w.GetString("goal", ""))
+                    if (StudioNavigation.SocialGoal(SocialItems.GetDict(w.GetString("social_id", "")).GetString("kind", "")) != w.GetString("goal", ""))
                         ClearSocial(w);
                     else if (w.GetDict("nav").GetInt("revision", -1) != Revision)
                         w["mode"] = "walking";
@@ -1474,8 +1252,8 @@ namespace SaaSGame.Office
         private Vector3 Target(int kind, string goal)
         {
             if (goal == "exit") return Entry;
-            if (goal == "entry") return (kind < Seats.Count && IsFinite(Seats[kind])) ? Seats[kind] : WaitingPlace(kind);
-            if ((goal == "coffee" || goal == "sofa" || goal == "snack") && kind < Records.Count)
+            if (goal == "entry" && (kind < Seats.Count && IsFinite(Seats[kind]) || !Records[kind].ContainsKey("nav"))) return (kind < Seats.Count && IsFinite(Seats[kind])) ? Seats[kind] : WaitingPlace(kind);
+            if (goal != "desk" && kind < Records.Count)
             {
                 var n = Records[kind].GetDict("nav");
                 if (n.GetString("goal", "") == goal && n.GetInt("revision", -1) == Revision)
@@ -1486,6 +1264,7 @@ namespace SaaSGame.Office
                 }
             }
             if (goal == "desk") return kind < Seats.Count ? Seats[kind] : InfVec();
+            if (goal == "entry") return WaitingPlace(kind);
             if (kind >= 2 && goal != "coffee") return WaitingPlace(kind) + new Vector3(0f, 0f, goal == "aisle" ? 0.15f : 0f);
             if (goal == "window") return Window[kind];
             if (goal == "aisle") return Aisle[kind];
@@ -1510,6 +1289,37 @@ namespace SaaSGame.Office
             }
             return (Coffee, "");
         }
+
+        /// <summary>Steps through the cabin door to the washbasin and back out again.</summary>
+        private void StandInCabin(int kind, Dictionary<string, object> w, bool inside, Vector3 at, Transform body, float delta)
+        {
+            _cabins.TryGetValue(kind, out var step);
+            if (inside)
+            {
+                var cabin = SocialItems.GetDict(w.GetString("social_id", ""));
+                var back = Quaternion.AngleAxis(StudioNavigation.SocialHeading(cabin) * Mathf.Rad2Deg, Vector3.up);
+                step.spot = StudioSceneCenter(cabin) + back * new Vector3(0.22f, 0f, 0.05f);
+            }
+            else if (step.t <= 0f) return;
+            step.t = delta < 0f ? (inside ? 1f : 0f) : Mathf.MoveTowards(step.t, inside ? 1f : 0f, delta * 1.3f);
+            _cabins[kind] = step;
+            if (step.t > 0f) body.localPosition = Vector3.Lerp(at, step.spot, Mathf.SmoothStep(0f, 1f, step.t));
+        }
+
+        private static Vector3 StudioSceneCenter(Dictionary<string, object> item)
+        {
+            var f = StudioLayout.Footprint(item);
+            return ToUnity(StudioLayout.Ground(new System.Numerics.Vector2(f.Position.X + f.Size.X * 0.5f, f.Position.Y + f.Size.Y * 0.5f)));
+        }
+
+        private void MarkBusyCabins()
+        {
+            ToiletCabin.Busy.Clear();
+            foreach (var w in Records)
+                if (w.GetString("goal", "") == "toilet" && w.GetString("mode", "") == "break") ToiletCabin.Busy.Add(w.GetString("social_id", ""));
+        }
+
+        private bool IsKitchen(string id) => SocialItems.GetDict(id).GetString("kind", "") == "kitchen";
 
         private bool ClaimSocial(Shift sim, Dictionary<string, object> w, string kind, double duration)
         {
@@ -1572,6 +1382,36 @@ namespace SaaSGame.Office
             return trail;
         }
 
+        /// <summary>A walk to somewhere pleasant inside the player's rooms; empty when there are none.</summary>
+        private (List<Vector3>, Vector3) StrollPath(Dictionary<string, object> plan, int i, string goal, Vector3 pos, Vector3 fallback, int day, double minute)
+        {
+            if (_spots == null || _spotsRevision != Revision)
+            {
+                _spots = plan.GetBool("empty_lot", false) ? IdleSpots.In(plan) : new IdleSpots();
+                _spotsRevision = Revision;
+            }
+            if (!_spots.Any) return (new List<Vector3>(), fallback);
+            var taken = new List<Vector3>();
+            var company = new List<Vector3>();
+            for (var k = 0; k < Records.Count; k++)
+            {
+                if (k == i || Records[k].GetString("mode", "away") == "away") continue;
+                var there = Target(k, Records[k].GetString("goal", ""));
+                if (!IsFinite(there)) continue;
+                taken.Add(there);
+                if (SocialEligible(Records[k])) company.Add(there);
+            }
+            if (FounderVisualActive) taken.Add(FounderVisualPos);
+            foreach (var (at, facing) in _spots.For(goal, day * 7919 + i * 131 + (int)minute, taken, company))
+            {
+                var trail = WalkPath(plan, pos, at);
+                if (trail.Count == 0) continue;
+                if (!float.IsNaN(facing)) _facing[i] = facing;
+                return (trail, at);
+            }
+            return (new List<Vector3>(), fallback);
+        }
+
         private bool Travel(Shift sim, int i, Dictionary<string, object> w, double dt, double minute)
         {
             var pos = new Vector3((float)w.GetDouble("x", 0), 0f, (float)w.GetDouble("z", 0));
@@ -1589,10 +1429,10 @@ namespace SaaSGame.Office
             {
                 var floorPlan = sim.Studio.Count > 0 ? sim.Studio : StudioLayout.Seed();
                 if (goal == "coffee") dest = CoffeeSpot(floorPlan, pos);
-                if (goal == "sofa" || goal == "snack")
+                if (AtFurniture(goal))
                 {
                     var item = floorPlan.GetDict("items").GetDict(w.GetString("social_id", ""));
-                    dest = item.GetString("kind", "") == goal
+                    dest = StudioNavigation.SocialGoal(item.GetString("kind", "")) == goal
                         ? ToUnity(StudioNavigation.SocialSpot(floorPlan, ToSys(pos), item))
                         : InfVec();
                     if (!IsFinite(dest))
@@ -1601,7 +1441,11 @@ namespace SaaSGame.Office
                         return false;
                     }
                 }
-                var trail = WalkPath(floorPlan, pos, dest);
+                var trail = new List<Vector3>();
+                _facing.Remove(i);
+                if (goal == "rest" || goal == "window" || goal == "aisle" || (goal == "entry" && !(i < Seats.Count && IsFinite(Seats[i]))))
+                    (trail, dest) = StrollPath(floorPlan, i, goal, pos, dest, sim.Office.GetInt("day", 1), minute);
+                if (trail.Count == 0) trail = WalkPath(floorPlan, pos, dest);
                 if (trail.Count == 0 && goal == "coffee" && Vector3.Distance(dest, Coffee) <= 0.001f)
                 {
                     foreach (var near in new[] { new Vector3(1.20f, 0f, -0.24f), new Vector3(0.96f, 0f, -0.24f), new Vector3(1.44f, 0f, -0.24f) })
@@ -1648,7 +1492,7 @@ namespace SaaSGame.Office
                 {
                     w["speed"] = 0.0;
                     w["mode"] = "idle";
-                    if (goal == "sofa" || goal == "snack") ClearSocial(w);
+                    if (AtFurniture(goal)) ClearSocial(w);
                     if (goal == "coffee")
                     {
                         Release(i);
@@ -1781,6 +1625,34 @@ namespace SaaSGame.Office
                 && (due.GetInt("day", 1) - sim.Office.GetInt("day", 1)) * 1440.0 + due.GetDouble("minute", 0.0) - minute <= 60.0);
         }
 
+        /// <summary>People in a chat take turns, a few seconds each.</summary>
+        private bool Speaks(int kind, int partner) => (Mathf.FloorToInt(Time.time / 3.4f) + (kind < partner ? 0 : 1)) % 2 == 0;
+
+        /// <summary>The bubble over an employee: a problem first, then what they are up to.</summary>
+        public string Bubble(int kind, bool delivered)
+        {
+            var w = Records[kind];
+            var mode = w.GetString("mode", "away");
+            var goal = w.GetString("goal", "rest");
+            if (mode == "away" || goal == "exit") return "";
+            if (delivered) return "delivered";
+            if (mode == "break" && goal == "toilet") return "";
+            var atDesk = mode == "work" && goal == "desk";
+            switch (CrewActor.MoodOf(w.GetDict("needs"), atDesk && kind < WorkerComplaints.Count ? WorkerComplaints[kind] : ""))
+            {
+                case CrewMood.Stressed: return "stress";
+                case CrewMood.Tired: return "tired";
+                case CrewMood.Hungry: return "hungry";
+                case CrewMood.Hot: return "heat";
+                case CrewMood.Disturbed: return "noise";
+            }
+            var partner = GetSocialPartner(kind);
+            if (partner >= 0 && (mode == "break" || mode == "idle") && Speaks(kind, partner)) return "talk";
+            if (mode == "break" && (goal == "coffee" || goal == "sofa" || goal == "snack")) return goal;
+            if (mode == "idle" && kind < Seats.Count && !IsFinite(Seats[kind])) return "deskless";
+            return kind < Actors.Count && Actors[kind] != null && Actors[kind].ShowsJoy ? "happy" : "";
+        }
+
         private static bool SocialEligible(Dictionary<string, object> w)
         {
             var m = w.GetString("mode", "away");
@@ -1881,14 +1753,20 @@ namespace SaaSGame.Office
             }
 
             body.transform.localPosition = basePos + VisualOffsets[kind];
+            var inCabin = mode == "break" && goal == "toilet" && SocialItems.ContainsKey(w.GetString("social_id", ""));
+            StandInCabin(kind, w, inCabin, basePos, body.transform, mustSnap ? -1f : delta);
 
             var heading = goal == "desk" && kind < Headings.Count ? Headings[kind] : Mathf.PI;
             if (direction.x * direction.x + direction.z * direction.z > 0.001f)
                 heading = Mathf.Atan2(direction.x, direction.z);
+            else if (_facing.TryGetValue(kind, out var facing) && mode != "walking")
+                heading = facing;
             else if (goal == "rest")
                 heading = (kind == 0 ? -1.2f : 1.9f) + 0.24f * Mathf.Sin((float)w.GetDouble("need", 0.0) * 0.37f + kind);
             else if (goal == "aisle")
                 heading = 0.26f * Mathf.Sin((float)w.GetDouble("need", 0.0) * 0.19f + kind);
+
+            if (inCabin) heading = StudioNavigation.SocialHeading(SocialItems.GetDict(w.GetString("social_id", "")));
 
             var partner = GetSocialPartner(kind);
             var lounging = mode == "break" && goal == "sofa" && SocialItems.ContainsKey(w.GetString("social_id", ""));
@@ -2019,11 +1897,10 @@ namespace SaaSGame.Office
                 Mathf.Clamp(HeadLookAngles[kind].x, -HeadYawMax, HeadYawMax),
                 Mathf.Clamp(HeadLookAngles[kind].y, -HeadPitchMax, HeadPitchMax));
 
+            var actor = Actors[kind];
             var skinned = body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            var headBone = FindRigBone(body, "Head");
-            var hipBone = FindRigBone(body, "Body");
-            var upperLBone = FindRigBone(body, "UpperL");
-            var upperRBone = FindRigBone(body, "UpperR");
+            var headBone = actor != null ? actor.Bone("Head") : null;
+            var hipBone = actor != null ? actor.Bone("Body") : null;
 
             if (lounging)
             {
@@ -2052,56 +1929,31 @@ namespace SaaSGame.Office
             }
 
             if (headBone != null)
+                ApplyBoneEulerOffset(headBone, new Vector3(HeadLookAngles[kind].y, HeadLookAngles[kind].x, 0f));
+
+            if (animReady && actor != null)
             {
-                var nod = (partner >= 0 && (mode == "break" || mode == "idle")) ? Mathf.Sin(VisualTime * 3.8f + kind * 1.3f) * 0.065f : 0f;
-                var headPitch = Mathf.Clamp(HeadLookAngles[kind].y + nod, -HeadPitchMax, HeadPitchMax);
-                ApplyBoneEulerOffset(headBone, new Vector3(headPitch, HeadLookAngles[kind].x, 0f));
-            }
-            if (clip == "Walk")
-            {
-                var slouch = (float)gait.GetDouble("slouch", 0.0);
-                var leanX = (float)gait.GetDouble("lean_x", 0.0);
-                ApplyBoneEulerOffset(hipBone, new Vector3(leanX, 0f, 0f), new Vector3(0f, -slouch * 0.25f, 0f));
-                if (slouch > 0f)
+                var talking = partner >= 0 && (mode == "break" || mode == "idle") && Speaks(kind, partner);
+                var near = FounderVisualActive && Vector3.Distance(basePos, FounderVisualPos) < 2.2f && desiredLook.sqrMagnitude > 0f;
+                actor.Pose(new CrewMoment
                 {
-                    ApplyBoneEulerOffset(upperLBone, new Vector3(slouch * 1.4f, 0f, -slouch * 0.6f));
-                    ApplyBoneEulerOffset(upperRBone, new Vector3(slouch * 1.4f, 0f, slouch * 0.6f));
-                }
-            }
-            else if (mode == "work")
-            {
-                var breath = Mathf.Sin(VisualTime * 1.35f + kind * 2.1f);
-                ApplyBoneEulerOffset(hipBone, new Vector3(breath * 0.022f, 0f, 0f), new Vector3(0f, breath * 0.005f, 0f));
-                ApplyBoneEulerOffset(upperLBone, new Vector3(breath * 0.018f, 0f, 0f));
-                ApplyBoneEulerOffset(upperRBone, new Vector3(breath * 0.018f, 0f, 0f));
+                    Working = mode == "work" && string.IsNullOrEmpty(_queuedClips[kind]),
+                    Walking = mode == "walking",
+                    Standing = clip == "Idle",
+                    Lounging = lounging,
+                    CupInHand = drinking || carryingCoffee,
+                    Talking = talking,
+                    Listening = partner >= 0 && !talking && (mode == "break" || mode == "idle"),
+                    FounderNear = near && mode == "walking",
+                    Lean = clip == "Walk" ? (float)gait.GetDouble("lean_x", 0.0) * Mathf.Rad2Deg : 0f,
+                    Mood = CrewActor.MoodOf(w.GetDict("needs"), mode == "work" && goal == "desk" ? WorkerComplaints[kind] : ""),
+                }, delta > 0f ? Mathf.Min(Time.deltaTime > 0f ? Time.deltaTime : delta, delta) : 0f);
             }
 
             if (drinking && goal == "snack" && SocialItems.ContainsKey(w.GetString("social_id", "")))
             {
                 var snackItem = SocialItems.GetDict(w.GetString("social_id", ""));
                 body.transform.localRotation = Quaternion.AngleAxis(StudioNavigation.SocialHeading(snackItem) * Mathf.Rad2Deg, Vector3.up);
-            }
-
-            var sr = kind < OverheadIcons.Count ? OverheadIcons[kind] : null;
-            if (sr != null)
-            {
-                var complaint = kind < WorkerComplaints.Count ? WorkerComplaints[kind] : "";
-                var iconKey = "";
-                if (mode == "work" && goal == "desk" && (complaint == "heat" || complaint == "noise" || complaint == "both"))
-                    iconKey = complaint;
-                else if (drinking || carryingCoffee)
-                    iconKey = "coffee";
-                else if (partner >= 0 || (mode == "break" && (goal == "sofa" || goal == "rest")))
-                    iconKey = "social";
-                if (string.IsNullOrEmpty(iconKey) || mode == "away") sr.gameObject.SetActive(false);
-                else
-                {
-                    sr.sprite = OverheadSprite(iconKey);
-                    var baseY = (mode == "work" || lounging) ? 1.66f : 1.98f;
-                    sr.transform.localPosition = new Vector3(0f, baseY + Mathf.Sin(VisualTime * 3.2f + kind * 1.7f) * 0.025f, 0f);
-                    if (Camera.main != null) sr.transform.rotation = Camera.main.transform.rotation;
-                    sr.gameObject.SetActive(true);
-                }
             }
         }
 
@@ -2132,6 +1984,7 @@ namespace SaaSGame.Office
             _cachedUrgent = IsUrgent(sim, end);
             _cachedInsolvencyBoost = (float)InsolvencyTracker.StressBoost(sim.State);
             RefreshSocialPartners();
+            MarkBusyCabins();
 
             var drawDelta = Mathf.Min(Mathf.Max(0f, delta) * gameSpeed, (float)(minutes * 1.5));
             var bestCadence = 0f;
@@ -2224,7 +2077,7 @@ namespace SaaSGame.Office
             if (activity == "break")
             {
                 var g = w.GetString("goal", "");
-                activity = g == "snack" ? "snack" : g == "sofa" ? (minute >= 720.0 && minute < 780.0 ? "sofa_lunch" : "sofa") : (minute >= 720.0 && minute < 780.0 ? "lunch" : "coffee");
+                activity = g == "toilet" ? "toilet" : g == "snack" ? (IsKitchen(w.GetString("social_id", "")) ? "meal" : "snack") : g == "sofa" ? (minute >= 720.0 && minute < 780.0 ? "sofa_lunch" : "sofa") : (minute >= 720.0 && minute < 780.0 ? "lunch" : "coffee");
             }
             CrewNeeds.Advance(w.GetDict("needs"), dt, activity, readings, queue, urgentDue, matched);
             return changed;
@@ -2324,12 +2177,24 @@ namespace SaaSGame.Office
                 ClearSocial(w);
                 w["need"] = 0.0;
             }
+            if (!w.ContainsKey("social_id") && w.GetString("goal", "") != "coffee" && !lunch && !wrapUp
+                && SocialIds.TryGetValue("toilet", out var cabins) && cabins.Count > 0)
+            {
+                // Twice a day or so, each at their own time. A taken or walled-off cabin is tried again a little later.
+                if (!w.ContainsKey("toilet_after"))
+                    w["toilet_after"] = Math.Max(minute, 590.0) + Math.Floor(100.0 * OfficeSchedule.Variation(day, kind, 41));
+                else if (minute >= w.GetDouble("toilet_after", 0.0))
+                    w["toilet_after"] = Math.Min(1440.0, minute + (ClaimSocial(sim, w, "toilet", 4.0)
+                        ? 190.0 + Math.Floor(70.0 * OfficeSchedule.Variation(day, kind, 42))
+                        : 8.0));
+            }
             if (!w.ContainsKey("social_id") && w.GetString("goal", "") != "coffee")
             {
                 var tired = needs.GetDouble("energy", 82.0) <= 65.0 || needs.GetDouble("stress", 22.0) >= 39.0;
                 var hungry = needs.GetDouble("hunger", 18.0) >= 39.0;
                 var wantsSofa = tired && (lunch || w.GetDouble("need", 0.0) >= limit);
-                var wantsSnack = hungry && !lunch && minute >= w.GetDouble("snack_after", 0.0);
+                var kitchen = SocialIds.TryGetValue("snack", out var meals) && meals.Count > 0 && IsKitchen(meals[0]);
+                var wantsSnack = hungry && (!lunch || kitchen) && minute >= w.GetDouble("snack_after", 0.0);
                 var hasSofa = SocialIds.TryGetValue("sofa", out var sofaList) && sofaList.Count > 0;
                 var hasSnack = SocialIds.TryGetValue("snack", out var snackList) && snackList.Count > 0;
                 if ((wantsSofa && hasSofa) || (wantsSnack && hasSnack))
@@ -2338,7 +2203,7 @@ namespace SaaSGame.Office
                         w["defer_until"] = minute + 12.0;
                     if (!wrapUp && (lunch || minute >= w.GetDouble("defer_until", 0.0)))
                     {
-                        if (wantsSnack) ClaimSocial(sim, w, "snack", 7.0);
+                        if (wantsSnack) ClaimSocial(sim, w, "snack", kitchen ? 8.0 : 7.0);
                         if (wantsSofa && !w.ContainsKey("social_id")) ClaimSocial(sim, w, "sofa", 12.0);
                     }
                 }
@@ -2462,7 +2327,12 @@ namespace SaaSGame.Office
                     CompanyInventory.RecordUse(sim.State, StationIds[kind], actual);
                     if (sim.Cash > cash) OfficeClock.AfterReceipt(sim.State, sim.Cash - cash);
                     if ((was == "client" || was == "custom" || was == "product" || was == "contract") && sim.Office.GetString("job", "") == "")
+                    {
                         DeliveryCompleted?.Invoke(kind);
+                        // The whole team celebrates, not only the person who pressed the last key.
+                        foreach (var mate in Actors)
+                            if (mate != null && mate.Look != null) mate.Begin(CrewAct.Cheer, 2.6f);
+                    }
                     return sim.Office.GetString("job", "") != was;
                 }
                 CompanyInventory.RecordUse(sim.State, StationIds[kind], dt);

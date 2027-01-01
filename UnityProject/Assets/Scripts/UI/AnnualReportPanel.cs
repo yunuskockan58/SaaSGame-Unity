@@ -20,8 +20,8 @@ namespace SaaSGame.UI
         public static readonly Color CardBg = Hex("#FAFBFCF7");
         public static readonly Color TileBg = MenuStyle071.WorkCard;
         public static readonly Color BadgeBg = Hex("#CBE3D4");
-        public static readonly Color Teal = Hex("#83dbc7");
-        public static readonly Color Coral = Hex("#ffad99");
+        public static readonly Color Teal = Hex("#1B6E62");
+        public static readonly Color Coral = Hex("#A8322D");
 
         public static readonly Dictionary<string, string[]> IncomeLabels = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {

@@ -44,6 +44,7 @@ namespace SaaSGame.Tests
             Assert.True(Saas109Case.Start(phys, true));
             Assert.True(phys.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 1, 1, 3, 3 } }));
             var rack = Hr99Case.Put(phys, "rack", new[] { 1, 2 }, new Dictionary<string, object> { ["tier"] = 1 });
+            ModularRacks.StockOldCabinets(phys.State);
             var ac = Hr99Case.Put(phys, "ac", new[] { 1, 3 });
             Assert.Equal(6, CloudDatacenter.Snapshot(phys.State).GetInt("nominal_capacity", 0));
             Assert.True(phys.StudioAction(new Dictionary<string, object> { ["op"] = "power", ["id"] = ac }));

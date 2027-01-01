@@ -8,7 +8,7 @@ namespace SaaSGame.Core.Office
     {
         public static readonly List<string> Ops = new List<string> { "store", "install", "upgrade", "sell", "stock", "event_stock" };
         public static readonly List<string> Mounted = new List<string> { "pc", "chair", "monitor", "headset", "lamp" };
-        public static readonly List<string> Tradable = new List<string> { "desk", "pc", "chair", "monitor", "headset", "lamp", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "project_board", "ops_kiosk" };
+        public static readonly List<string> Tradable = new List<string> { "desk", "pc", "chair", "monitor", "headset", "lamp", "floor_lamp", "wall_lamp", "plant", "coffee", "rack", "ac", "sofa", "snack", "meeting", "project_board", "ops_kiosk", "painting", "rug", "bookshelf", "kitchen", "toilet" };
         public static readonly int MaxDay = 1000001;
         public static int MAX_DAY => MaxDay;
         public static readonly int MaxTicks = 2000000000;
@@ -291,7 +291,8 @@ namespace SaaSGame.Core.Office
             {
                 var e = sim.GetDict("studio").GetDict("items", new Dictionary<string, object>())[id] as Dictionary<string, object>;
                 var logical = e.GetString("kind", "") != "rack" ? "" : (id == connections.GetString("annex", "-") ? "annex" : (id == connections.GetString("rack", "-") ? "rack" : ""));
-                var cloudRack = sim.GetInt("phase", 0) == 8 && sim.GetBool("product", false) && e.GetString("kind", "") == "rack" && e.GetBool("power", true) && !e.GetBool("fault", false);
+                var cloudRack = sim.GetInt("phase", 0) == 8 && sim.GetBool("product", false) && e.GetString("kind", "") == "rack" && e.GetBool("power", true) && !e.GetBool("fault", false)
+                    && Sim.ModularRacks.FilledU(sim, id) > 0;
                 if (cloudRack || (e.GetString("kind", "") == "ac" && e.GetBool("power", true) && !e.GetBool("fault", false)) || (logical != "" && logical != sim.GetDict("hosts").GetString("fault", "")))
                 {
                     if (Portable(sim.GetDict("studio"), id))
@@ -331,7 +332,7 @@ namespace SaaSGame.Core.Office
                 return;
             }
             var item = sim.GetDict("studio").GetDict("items", new Dictionary<string, object>()).GetDict(id, new Dictionary<string, object>());
-            if (new List<string> { "sofa", "snack", "meeting" }.Contains(item.GetString("kind", "")))
+            if (StudioNavigation.SocialKind(item.GetString("kind", "")))
             {
                 _Credit(sim, id, minutes);
             }
@@ -575,7 +576,9 @@ namespace SaaSGame.Core.Office
                     return "bounds";
                 }
             }
-            return StudioLayout.ItemReason(trial, _Target(d, a), id);
+            var target = _Target(d, a);
+            if (EquipmentRules.RequiresWallMount(kind, target.GetInt("tier", 0)) && EquipmentRules.WallSide(d, target) == Int2.Zero) return "needs_wall";
+            return StudioLayout.ItemReason(trial, target, id);
         }
 
         private static void _StoreOne(Dictionary<string, object> d, string id, int today)

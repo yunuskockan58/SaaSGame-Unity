@@ -38,6 +38,7 @@ namespace SaaSGame.Tests
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "room", ["rect"] = new List<object> { 1, 1, 8, 7 } }));
             var deskId = Hr99Case.Put(s, "desk", new[] { 2, 4 }, new Dictionary<string, object> { ["tier"] = 0, ["pc_tier"] = 0 });
             Hr99Case.Put(s, "rack", new[] { 4, 4 });
+            ModularRacks.StockOldCabinets(s.State);
 
             var bare = WorkstationConditions.Measure(s.State, deskId, 1040);
             var tired = Expose(bare);

@@ -26,7 +26,7 @@ namespace SaaSGame.UI
         public static readonly Color Ice = Hex("#E1E5EC");
 
         private static readonly Color DarkInk = Hex("#1F2430");
-        private static readonly Color DarkMuted = Hex("#5B6475");
+        private static readonly Color DarkMuted = Hex("#414A5C");
         private static readonly Color DarkSky = Hex("#2F6FD0");
         private static readonly Color DarkMint = Hex("#14532D");
         private static readonly Color DarkSun = Hex("#92400E");
@@ -284,6 +284,42 @@ namespace SaaSGame.UI
                     p.OutlinePoly(new float[] { 24, 21, 13, 18, 12, 10, 21, 12 }, mint, sw, fill);
                     p.OutlinePoly(new float[] { 24, 17, 35, 14, 36, 6, 27, 9 }, mint, sw, fill);
                     break;
+                case "painting":
+                    p.StrokeRect(8, 11, 32, 28, fg, sw, 2, fill);
+                    p.Path(new float[] { 12, 34, 20, 24, 26, 30, 31, 25, 36, 34 }, mint, sw);
+                    p.Dot(31, 18, 2.6f, sun);
+                    break;
+                case "rug":
+                    p.StrokeRect(8, 14, 32, 20, fg, sw, 2, fill);
+                    p.StrokeRect(13, 19, 22, 10, sky, sw, 1, Color.clear);
+                    foreach (int ry in new[] { 17, 24, 31 })
+                    {
+                        p.Path(new float[] { 4, ry, 8, ry }, sub, sw);
+                        p.Path(new float[] { 40, ry, 44, ry }, sub, sw);
+                    }
+                    break;
+                case "bookshelf":
+                    p.StrokeRect(10, 7, 28, 34, fg, sw, 2, fill);
+                    p.Path(new float[] { 10, 24, 38, 24 }, fg, sw);
+                    p.Path(new float[] { 16, 12, 16, 23 }, coral, sw);
+                    p.Path(new float[] { 21, 12, 21, 23 }, sky, sw);
+                    p.Path(new float[] { 26, 14, 30, 23 }, mint, sw);
+                    p.Path(new float[] { 32, 29, 32, 40 }, sun, sw);
+                    p.Path(new float[] { 27, 29, 27, 40 }, sky, sw);
+                    break;
+                case "kitchen":
+                    p.StrokeRect(8, 22, 32, 19, fg, sw, 2, fill);
+                    p.Path(new float[] { 6, 22, 42, 22 }, fg, sw);
+                    p.Path(new float[] { 24, 22, 24, 41 }, sub, sw);
+                    p.Path(new float[] { 17, 22, 17, 11, 25, 11, 25, 15 }, sky, sw);
+                    p.StrokeRect(31, 13, 7, 9, sun, sw, 1, Color.clear);
+                    break;
+                case "toilet":
+                    p.StrokeRect(14, 7, 20, 11, fg, sw, 2, fill);
+                    p.OutlinePoly(new float[] { 11, 21, 37, 21, 34, 31, 28, 35, 20, 35, 14, 31 }, fg, sw, fill);
+                    p.Path(new float[] { 20, 35, 19, 41, 29, 41, 28, 35 }, fg, sw);
+                    p.Path(new float[] { 21, 12, 27, 12 }, sky, sw);
+                    break;
                 case "floor_lamp":
                 case "wall_lamp":
                     p.Path(new float[] { 13, 40, 33, 40 }, fg, sw);
@@ -329,6 +365,54 @@ namespace SaaSGame.UI
                 case "rotate":
                     p.Arc(24, 25, 12.5f, -Mathf.PI * 0.45f, Mathf.PI * 1.18f, fg, sw);
                     p.Path(new float[] { 20, 8, 28, 13, 20, 18 }, sky, sw);
+                    break;
+                case "box_room":
+                    p.StrokeRect(9, 9, 30, 30, fg, sw, 2, fill);
+                    p.Path(new float[] { 9, 27, 23, 27, 23, 39 }, sky, sw);
+                    break;
+                case "free_wall":
+                    p.StrokeRect(6, 13, 36, 23, fg, sw, 2, fill);
+                    p.Path(new float[] { 6, 24, 42, 24 }, fg, sw);
+                    p.Path(new float[] { 24, 13, 24, 24 }, sky, sw);
+                    p.Path(new float[] { 15, 24, 15, 36 }, sky, sw);
+                    p.Path(new float[] { 33, 24, 33, 36 }, sky, sw);
+                    break;
+                case "walls":
+                    p.OutlinePoly(new float[] { 6, 14, 24, 7, 24, 27, 6, 35 }, fg, sw, fill);
+                    p.OutlinePoly(new float[] { 24, 7, 42, 14, 42, 35, 24, 27 }, fg, sw, fill);
+                    p.Path(new float[] { 6, 41, 24, 33, 42, 41 }, sky, sw);
+                    break;
+                case "free_door":
+                    p.StrokeRect(13, 7, 22, 33, fg, sw, 2, fill);
+                    p.Path(new float[] { 7, 40, 41, 40 }, sub, sw);
+                    p.Dot(30, 24, 2.4f, sky);
+                    break;
+                case "free_window":
+                    p.StrokeRect(8, 9, 32, 30, fg, sw, 2, fill);
+                    p.Path(new float[] { 24, 9, 24, 39 }, sky, sw);
+                    p.Path(new float[] { 8, 24, 40, 24 }, sky, sw);
+                    break;
+                case "floor_paint":
+                    p.OutlinePoly(new float[] { 24, 10, 43, 24, 24, 38, 5, 24 }, fg, sw, fill);
+                    p.Path(new float[] { 14.5f, 17, 33.5f, 31 }, sky, sw);
+                    p.Path(new float[] { 33.5f, 17, 14.5f, 31 }, sky, sw);
+                    break;
+                case "bulldoze":
+                    p.Path(new float[] { 9, 13, 39, 13 }, fg, sw);
+                    p.Path(new float[] { 19, 13, 19, 8, 29, 8, 29, 13 }, fg, sw);
+                    p.StrokeRect(13, 13, 22, 27, fg, sw, 3, fill);
+                    p.Path(new float[] { 20, 20, 20, 33 }, coral, sw);
+                    p.Path(new float[] { 28, 20, 28, 33 }, coral, sw);
+                    break;
+                case "copy_bp":
+                    p.StrokeRect(8, 8, 23, 23, sub, sw, 3, Color.clear);
+                    p.StrokeRect(17, 17, 23, 23, fg, sw, 3, fill);
+                    break;
+                case "place_bp":
+                    p.StrokeRect(10, 11, 28, 30, fg, sw, 3, fill);
+                    p.StrokeRect(18, 7, 12, 8, fg, sw, 2, fill);
+                    p.Path(new float[] { 24, 20, 24, 34 }, sky, sw);
+                    p.Path(new float[] { 18, 28, 24, 34, 30, 28 }, sky, sw);
                     break;
                 case "pause":
                     p.StrokeRect(14, 11, 7, 26, fg, sw, 2, fill);

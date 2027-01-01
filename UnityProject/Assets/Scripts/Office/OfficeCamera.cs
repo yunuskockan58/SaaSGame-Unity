@@ -325,9 +325,10 @@ namespace SaaSGame.Office
                 Mathf.Clamp(raw.z, -20f - extra, 36f + extra));
         }
 
+        /// <summary>Screen right and screen up on the floor. The camera sits at (sin, cos) of the yaw and looks back at the centre.</summary>
         private static void GroundAxes(float yRad, out Vector3 right, out Vector3 forward)
         {
-            right = new Vector3(Mathf.Cos(yRad), 0f, -Mathf.Sin(yRad));
+            right = new Vector3(-Mathf.Cos(yRad), 0f, Mathf.Sin(yRad));
             forward = new Vector3(-Mathf.Sin(yRad), 0f, -Mathf.Cos(yRad));
         }
 
@@ -397,7 +398,7 @@ namespace SaaSGame.Office
                     TargetCenter = ClampTarget(TargetCenter + right * (dir.x * speed) + forward * (dir.y * speed), layout);
                 }
 
-                var rotDir = (Input.GetKey(KeyCode.Q) ? 1f : 0f) - (Input.GetKey(KeyCode.E) ? 1f : 0f);
+                var rotDir = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
                 if (rotDir != 0f)
                 {
                     _keyRotHeld += dt;
@@ -488,8 +489,8 @@ namespace SaaSGame.Office
             var overUi = IsPointerOverUi();
             if (!IsTextInputFocused())
             {
-                if (Input.GetKeyDown(KeyCode.Q)) { RotateView(iso, KeyRotTap); handled = true; }
-                if (Input.GetKeyDown(KeyCode.E)) { RotateView(iso, -KeyRotTap); handled = true; }
+                if (Input.GetKeyDown(KeyCode.Q)) { RotateView(iso, -KeyRotTap); handled = true; }
+                if (Input.GetKeyDown(KeyCode.E)) { RotateView(iso, KeyRotTap); handled = true; }
                 if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.C)) { ResetHome(iso, false); handled = true; }
                 if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown(KeyCode.KeypadPlus))
                 {
@@ -561,7 +562,7 @@ namespace SaaSGame.Office
                     }
                     else
                     {
-                        RotateView(iso, -mouseDelta.x * OrbitYawSens, -mouseDelta.y * OrbitPitchSens);
+                        RotateView(iso, mouseDelta.x * OrbitYawSens, -mouseDelta.y * OrbitPitchSens);
                     }
                     handled = true;
                 }

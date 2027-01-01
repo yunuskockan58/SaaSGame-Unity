@@ -18,10 +18,10 @@ namespace SaaSGame.UI
     {
         private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.white;
 
-        public static readonly Color Sea = Hex("#83dbc7");
+        public static readonly Color Sea = Hex("#1B6E62");
         public static readonly Color Card = MenuStyle071.WorkCard;
         public static readonly Color CardInner = MenuStyle071.WorkInset;
-        public static readonly Color Danger = Hex("#ff8a7a");
+        public static readonly Color Danger = Hex("#A8322D");
 
         private static TextMeshProUGUI Line(Menu080 sc, Transform p, string id, string value, float x, float y, float w, float h, int sz, Color tint, TextAlignmentOptions align = TextAlignmentOptions.Left)
         {
@@ -121,23 +121,6 @@ namespace SaaSGame.UI
             sc.Refresh();
         }
 
-        private static void Migrate(Menu080 sc)
-        {
-            var res = ModularRacks.MigrateFromStudio(sc.Sim.State);
-            var data = res.GetDict("data");
-            if (res.GetBool("ok", false))
-            {
-                var mig = data.GetList("migrated");
-                var asg = data.GetList("assigned");
-                if (mig.Count > 0) sc.ManagementMenu.SelectedRackId = mig[0]?.ToString() ?? "";
-                SetNote(sc, string.Format(sc.Tx("{0} kabin aktarıldı · {1} servis otomatik yerleştirildi.", "{0} rack(s) converted · {1} service(s) auto-assigned."), mig.Count, asg.Count));
-            }
-            else
-            {
-                SetNote(sc, ReasonText(sc, res.GetString("reason", ""), data));
-            }
-        }
-
         private static void SelectRack(Menu080 sc, string rid)
         {
             sc.ManagementMenu.SelectedRackId = rid;
@@ -150,7 +133,7 @@ namespace SaaSGame.UI
             var res = ModularRacks.InstallModule(sc.Sim.State, rid, mtype);
             var data = res.GetDict("data");
             if (res.GetBool("ok", false))
-                SetNote(sc, string.Format(sc.Tx("{0} takıldı (U{1}) · −${2}", "{0} installed (U{1}) · −${2}"), ModTitle(sc, mtype), data.GetInt("slot", 1), data.GetInt("cost", 0)));
+                SetNote(sc, string.Format(sc.Tx("{0} takıldı (U{1}) · −${2}", "{0} installed (U{1}) · −${2}"), ModTitle(sc, mtype), data.GetInt("slot", 0) + 1, data.GetInt("cost", 0)));
             else
                 SetNote(sc, ReasonText(sc, res.GetString("reason", ""), data));
         }
@@ -246,6 +229,33 @@ namespace SaaSGame.UI
 
         private static Color NocColor(string lvl) => lvl == "critical" ? Danger : (lvl == "warning" ? MenuStyle071.Gold : Sea);
 
+        /// <summary>One cell per shelf, first shelf (the lowest one in the cabinet) on the left.</summary>
+        private static void ShelfMap(Menu080 sc, Transform p, List<object> modules, int maxU, float x, float y, float w)
+        {
+            float step = w / maxU;
+            var taken = new bool[maxU];
+            foreach (var raw in modules)
+            {
+                if (!(raw is Dictionary<string, object> m)) continue;
+                int slot = m.GetInt("slot", 0), size = m.GetInt("u", 1);
+                for (int k = slot; k < slot + size && k < maxU; k++) taken[k] = true;
+                bool healthy = m.GetBool("healthy", true);
+                string name = m.GetString("kind", "") switch { "storage" => "NAS", "ups" => "UPS", "switch" => "Switch", _ => sc.Tx("Sunucu", "Server") };
+                Cell(slot, size, name, healthy ? Hex("#DCE9FB") : Hex("#F6D9D6"), healthy ? MenuStyle071.Ink : Danger);
+            }
+            for (int k = 0; k < maxU; k++)
+                if (!taken[k]) Cell(k, 1, sc.Tx("boş", "free"), CardInner, MenuStyle071.Muted);
+
+            void Cell(int slot, int size, string name, Color fill, Color ink)
+            {
+                var cell = UiHelpers.CreatePanel($"RackShelf_{slot + 1}", p, fill);
+                cell.GetComponent<Image>().raycastTarget = false;
+                MenuStyle071.ApplyBoxBorder(cell.gameObject, MenuStyle071.Border, false);
+                MenuStyle071.Place(cell, x + slot * step, y, step * size - 3f, 24);
+                Line(sc, cell, $"RackShelfName_{slot + 1}", $"{slot + 1} {name}", 2, 2, step * size - 7f, 20, 12, ink, TextAlignmentOptions.Center);
+            }
+        }
+
         public static void Draw(Menu080 sc, Transform parent)
         {
             if (sc == null || parent == null) return;
@@ -255,8 +265,6 @@ namespace SaaSGame.UI
             MenuStyle071.Place(p, 0, 0, 941, 576);
 
             Line(sc, p, "RackTitle", sc.Tx("Modüler Rack & Sunucu Atama", "Modular Racks & Assignment"), 22, 8, 474, 38, 26, MenuStyle071.Ink);
-            if (snap.GetList("unmigrated_racks").Count > 0)
-                Btn(sc, p, "RackMigrateBtn", sc.Tx("Kabinleri Aktar", "Migrate Racks"), () => Migrate(sc), 504, 10, 194, 34, true);
 
             // Top NOC summary strip
             var noc = snap.GetDict("noc");
@@ -266,7 +274,7 @@ namespace SaaSGame.UI
             bool active = snap.GetBool("active", false);
             int nocCost = snap.GetInt("noc_cost", 0);
 
-            Color bandBg = lvl == "critical" ? Hex("#2a161be6") : (lvl == "warning" ? Hex("#261f12e6") : MenuStyle071.WorkCard);
+            Color bandBg = lvl == "critical" ? Hex("#EBD2D2") : (lvl == "warning" ? Hex("#E8DEC1") : MenuStyle071.WorkCard);
             var band = MenuStyle071.Surface(p, 22, 52, 896, 60, bandBg);
             band.name = "NocSummaryCard";
             Line(sc, band, "NocULabel", sc.Tx("U Doluluğu", "U Usage"), 12, 6, 130, 18, 13, Sea);
@@ -289,11 +297,11 @@ namespace SaaSGame.UI
             }
 
             var racks = snap.GetList("racks");
-            if (!active || racks.Count == 0)
+            if (racks.Count == 0)
             {
                 var empty = MenuStyle071.Surface(p, 22, 130, 896, 380, Card);
                 empty.name = "RackEmptyCard";
-                Line(sc, empty, "RackEmptyTitle", sc.Tx("Modüler kabin sistemini etkinleştir", "Enable modular rack cabinets"), 26, 36, 844, 34, 24, MenuStyle071.Ink);
+                Line(sc, empty, "RackEmptyTitle", sc.Tx("Henüz sunucu kabini yok", "No server cabinet yet"), 26, 36, 844, 34, 24, MenuStyle071.Ink);
                 var body = MenuStyle071.Label(empty,
                     sc.Tx("Kompakt kabinler 4U, endüstriyel kabinler 8U yuva sunar. 1U/2U sunucu, NAS depolama, UPS ve Fiber Switch takabilir; vCPU/RAM/TB yükselterek servisleri sunucu bazlı yalıtabilirsiniz.",
                           "Compact racks hold 4U and industrial racks hold 8U. Install 1U/2U servers, NAS storage, UPS and Fiber Switch, upgrade vCPU/RAM/TB in place, and isolate faults per server."),
@@ -302,18 +310,10 @@ namespace SaaSGame.UI
                 body.textWrappingMode = TextWrappingModes.Normal;
                 MenuStyle071.Place(body.rectTransform, 26, 86, 844, 72);
 
-                int studioRackCount = snap.GetInt("studio_rack_count", 0);
-                if (studioRackCount > 0)
-                {
-                    Btn(sc, empty, "RackStartMigrateBtn", string.Format(sc.Tx("Mevcut kabinleri modüler yapıya geçir ({0} kabin)", "Convert existing racks to modular ({0} racks)"), studioRackCount), () => Migrate(sc), 26, 180, 460, 46, true);
-                }
-                else
-                {
-                    Line(sc, empty, "RackNoRackHint", sc.Tx("Sistem odasında henüz kabin yok. Önce bir kabin yerleştir.", "No rack installed in the server room yet. Place a rack first."), 26, 184, 844, 28, 16, MenuStyle071.Gold);
-                    Btn(sc, empty, "RackGoBuildBtn", sc.Tx("Kabin ekle", "Place rack"), () => sc.ManagementMenu.Place(sc, "rack", 0), 26, 224, 220, 42, true);
-                }
+                Line(sc, empty, "RackNoRackHint", sc.Tx("Önce ofise bir kabin yerleştir, sonra rafları buradan doldur.", "Place a cabinet in the office first, then fill its shelves here."), 26, 184, 844, 28, 16, MenuStyle071.Gold);
+                Btn(sc, empty, "RackGoBuildBtn", sc.Tx("Kabin ekle", "Place rack"), () => sc.ManagementMenu.Place(sc, "rack", 0), 26, 224, 220, 42, true);
                 string note0 = sc.ManagementMenu.SubscriberNote ?? "";
-                Line(sc, p, "RackFeedback", !string.IsNullOrEmpty(note0) ? note0 : sc.Tx("Eski kayıtlar etkilenmez; etkinleştirme ücretsizdir.", "Legacy saves are untouched; conversion is free."), 22, 526, 896, 30, 15, !string.IsNullOrEmpty(note0) ? MenuStyle071.Gold : MenuStyle071.Muted);
+                Line(sc, p, "RackFeedback", !string.IsNullOrEmpty(note0) ? note0 : sc.Tx("Kabin boş gelir. Müşterileri taktığın sunucular taşır: her 4 vCPU bir müşteri.", "A cabinet arrives empty. The servers you install carry customers: one per 4 vCPU."), 22, 526, 896, 30, 15, !string.IsNullOrEmpty(note0) ? MenuStyle071.Gold : MenuStyle071.Muted);
                 return;
             }
 
@@ -349,7 +349,7 @@ namespace SaaSGame.UI
             string rKind = selRack.GetInt("tier", 0) >= 1 ? sc.Tx("Endüstriyel Kabin", "Industrial Rack") : sc.Tx("Kompakt Kabin", "Compact Rack");
             int usedU = selRack.GetInt("used_u", 0);
             int maxU = selRack.GetInt("max_u", 4);
-            Line(sc, modBox, "RackModulesHeader", $"{rKind} {selId.ToUpperInvariant()} · {usedU}/{maxU}U · NAS {selRack.GetInt("nas_tb", 0)} TB", 12, 6, 542, 24, 16, MenuStyle071.Ink);
+            Line(sc, modBox, "RackModulesHeader", $"{rKind} {selId.ToUpperInvariant()} · {usedU}/{maxU}U · NAS {selRack.GetInt("nas_tb", 0)} TB · {sc.Tx("Müşteri", "Customers")} {selRack.GetInt("customers", 0)}/{selRack.GetInt("customer_limit", 0)}", 12, 6, 542, 24, 16, MenuStyle071.Ink);
 
             var modBtns = new (string Type, string Label)[]
             {
@@ -369,12 +369,13 @@ namespace SaaSGame.UI
                 b.interactable = fitsU && sc.Sim.Cash >= md.GetInt("cost", 0);
             }
 
-            var modRows = MakeList(modBox, "RackModulesScroll", 10, 70, 546, 278);
             var modules = selRack.GetList("modules");
+            ShelfMap(sc, modBox, modules, maxU, 10, 68, 546);
+            var modRows = MakeList(modBox, "RackModulesScroll", 10, 98, 546, 250);
             if (modules.Count == 0)
             {
                 var emptyM = MakeRow(modRows, 56);
-                Line(sc, emptyM, "RackNoModules", sc.Tx("Bu kabinde henüz modül yok. Yukarıdan ekleyin.", "No modules in this rack yet. Add one above."), 12, 16, 508, 24, 14, MenuStyle071.Muted);
+                Line(sc, emptyM, "RackNoModules", sc.Tx("Bu kabin boş, müşteri taşımıyor. Yukarıdan sunucu ekle.", "This cabinet is empty and carries no customers. Add a server above."), 12, 16, 508, 24, 14, MenuStyle071.Muted);
             }
             else
             {
@@ -389,7 +390,7 @@ namespace SaaSGame.UI
                     bool healthy = m.GetBool("healthy", true);
                     double temp = m.GetDouble("temp", 22.0);
 
-                    Color border = (fault || overheat) ? Danger : (healthy ? Hex("#3b645c") : Hex("#4a4a50"));
+                    Color border = (fault || overheat) ? Danger : (healthy ? Hex("#96C2A7") : Hex("#C3CAD6"));
                     string statusTxt = sc.Tx("Sağlıklı", "Healthy");
                     Color statusCol = Sea;
                     if (!power) { statusTxt = sc.Tx("Kapalı", "Off"); statusCol = MenuStyle071.Muted; }
@@ -406,7 +407,7 @@ namespace SaaSGame.UI
                         bool hasGenUp = uq.GetString("current", "gen1") != uq.GetString("target", "gen1");
                         var card = MakeRow(modRows, hasGenUp ? 166 : 134, border);
                         string gTag = m.GetString("gen", "gen1").ToUpperInvariant();
-                        int slot = m.GetInt("slot", 1);
+                        int slot = m.GetInt("slot", 0) + 1;
                         int mu = m.GetInt("u", 1);
                         Line(sc, card, $"RackModTitle_{mid}", $"{mid.ToUpperInvariant()} · {ModTitle(sc, m.GetString("type", ""))} [{gTag}] (U{slot}–{slot + mu - 1})", 10, 5, 316, 22, 14, MenuStyle071.Ink);
                         Line(sc, card, $"RackModStatus_{mid}", statusTxt, 330, 5, 102, 22, 13, statusCol, TextAlignmentOptions.Right);
@@ -414,7 +415,7 @@ namespace SaaSGame.UI
 
                         int cpuUsed = m.GetInt("cpu_used", 0), cpu = m.GetInt("cpu", 1), cpuMax = m.GetInt("cpu_max", 1);
                         int ramUsed = m.GetInt("ram_used", 0), ram = m.GetInt("ram", 1), ramMax = m.GetInt("ram_max", 1);
-                        Line(sc, card, $"RackCpu_{mid}", $"vCPU {cpuUsed}/{cpu} ({sc.Tx("maks", "max")} {cpuMax})", 10, 29, 248, 18, 12, MenuStyle071.Muted);
+                        Line(sc, card, $"RackCpu_{mid}", $"vCPU {cpuUsed}/{cpu} ({sc.Tx("maks", "max")} {cpuMax}) · {cpu / ModularRacks.CpuPerCustomer} {sc.Tx("müşteri", "customers")}", 10, 29, 248, 18, 12, MenuStyle071.Muted);
                         Bar(card, 10, 48, 248, 6, (float)cpuUsed / Mathf.Max(1, cpu), cpuUsed >= cpu ? MenuStyle071.Gold : Sea);
                         Line(sc, card, $"RackRam_{mid}", $"RAM {ramUsed}/{ram} GB ({sc.Tx("maks", "max")} {ramMax})", 268, 29, 248, 18, 12, MenuStyle071.Muted);
                         Bar(card, 268, 48, 248, 6, (float)ramUsed / Mathf.Max(1, ram), ramUsed >= ram ? MenuStyle071.Gold : Sea);
@@ -450,7 +451,7 @@ namespace SaaSGame.UI
                     else if (kind == "storage")
                     {
                         var card = MakeRow(modRows, 96, border);
-                        Line(sc, card, $"RackModTitle_{mid}", $"{mid.ToUpperInvariant()} · {ModTitle(sc, m.GetString("type", ""))} (U{m.GetInt("slot", 1)})", 10, 5, 316, 22, 14, MenuStyle071.Ink);
+                        Line(sc, card, $"RackModTitle_{mid}", $"{mid.ToUpperInvariant()} · {ModTitle(sc, m.GetString("type", ""))} (U{m.GetInt("slot", 0) + 1})", 10, 5, 316, 22, 14, MenuStyle071.Ink);
                         Line(sc, card, $"RackModStatus_{mid}", statusTxt, 330, 5, 102, 22, 13, statusCol, TextAlignmentOptions.Right);
                         Line(sc, card, $"RackModTemp_{mid}", $"{temp:F1} °C", 436, 5, 82, 22, 13, statusCol, TextAlignmentOptions.Right);
                         int tb = m.GetInt("tb", 1), tbMax = m.GetInt("tb_max", 1);
@@ -466,7 +467,7 @@ namespace SaaSGame.UI
                     else
                     {
                         var card = MakeRow(modRows, 76, border);
-                        int slot = m.GetInt("slot", 1), mu = m.GetInt("u", 1);
+                        int slot = m.GetInt("slot", 0) + 1, mu = m.GetInt("u", 1);
                         string slotLbl = mu > 1 ? $"U{slot}–{slot + mu - 1}" : $"U{slot}";
                         Line(sc, card, $"RackModTitle_{mid}", $"{mid.ToUpperInvariant()} · {ModTitle(sc, m.GetString("type", ""))} ({slotLbl})", 10, 6, 340, 22, 14, MenuStyle071.Ink);
                         Line(sc, card, $"RackModStatus_{mid}", statusTxt, 360, 6, 156, 22, 13, statusCol, TextAlignmentOptions.Right);

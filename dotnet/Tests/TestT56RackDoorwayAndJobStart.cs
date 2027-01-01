@@ -29,6 +29,7 @@ namespace SaaSGame.Tests
             BuildBoxRoom(s, 0, 0, 5, 5, "office_std");
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "set_wall_door", ["edge"] = "h:2,5", ["door"] = true, ["door_type"] = "wood" }));
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "rack", ["pos"] = new List<object> { 1, 1 }, ["rot"] = 0 }));
+            ModularRacks.StockOldCabinets(s.State);
             Assert.True(s.StudioAction(new Dictionary<string, object> { ["op"] = "put", ["kind"] = "desk", ["pos"] = new List<object> { 2, 2 }, ["rot"] = 0 }));
 
             string rackId = "", deskId = "";

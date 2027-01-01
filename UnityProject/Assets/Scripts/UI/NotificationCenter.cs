@@ -20,13 +20,13 @@ namespace SaaSGame.UI
 
         public static readonly Color Glass = Hex("#FFFFFFF2");
         public static readonly Color GlassSheet = Hex("#FAFBFCF7");
-        public static readonly Color GlassSoft = Hex("#F1F3F7");
+        public static readonly Color GlassSoft = Hex("#FFFFFF");
         public static readonly Color Border = Hex("#DDE2EA");
         public static readonly Color Hairline = Hex("#D3D9E3");
         public static readonly Color Lip = Hex("#D3D9E3");
         public static readonly Color Head = Hex("#2F6FD0");
         public static readonly Color TextPri = Hex("#1F2430");
-        public static readonly Color TextSec = Hex("#5B6475");
+        public static readonly Color TextSec = Hex("#414A5C");
         public static readonly Color Amber = Hex("#78350F");
         public static readonly Color WarnBg = Hex("#E8DEC1");
         public static readonly Color WarnEdge = Hex("#CBB985");
@@ -224,47 +224,14 @@ namespace SaaSGame.UI
             return outList;
         }
 
-        private void ApplyBellStyle(bool hasItems)
-        {
-            if (ButtonRef == null) return;
-            Color edge = (hasItems || Opened) ? WarnEdge : Lip;
-            Color bg = hasItems ? WarnBg : (Opened ? Hex("#D0DAE6") : Glass);
-            MenuStyle071.ApplyButtonColors(
-                ButtonRef,
-                bg,
-                hasItems ? Hex("#EFE6CB") : Hex("#E8ECF3"),
-                hasItems ? Hex("#DDD0AA") : Hex("#DCE2EC"),
-                Glass,
-                edge,
-                hasItems ? Amber : TextPri,
-                TextSec,
-                13,
-                true);
-        }
-
+        /// <summary>Last button of the toolbar.</summary>
         public void Draw(Menu080 sc)
         {
             if (sc == null || sc.Paper == null) return;
-            float bx = 1190f, by = 662f;
-            var dockRt = sc.Paper.Find("OfficeDock") as RectTransform;
-            if (dockRt != null)
-            {
-                bx = dockRt.anchoredPosition.x + dockRt.sizeDelta.x + 8f;
-                by = -dockRt.anchoredPosition.y;
-                if (bx + 68f > 1260f) bx = 1260f - 68f;
-            }
-            ButtonRef = sc.Btn("NotificationCenter", "", () => Toggle(sc), Mathf.RoundToInt(bx), Mathf.RoundToInt(by), 68, 46);
-            MenuStyle071.Place(ButtonRef.GetComponent<RectTransform>(), bx, by, 68, 46);
-            var tmp = ButtonRef.GetComponentInChildren<TextMeshProUGUI>();
-            if (tmp != null)
-            {
-                tmp.alignment = TextAlignmentOptions.Right;
-                tmp.raycastTarget = false;
-                tmp.rectTransform.offsetMin = new Vector2(28, 0);
-                tmp.rectTransform.offsetMax = new Vector2(-12, 0);
-            }
-            MenuStyle071.Icon(ButtonRef.transform, "bell", 11, 14, 18, true);
-            ApplyBellStyle(false);
+            var dock = sc.Paper.Find("OfficeDock") as RectTransform;
+            if (dock == null) return;
+            ButtonRef = OfficeHud.DockButton(sc, dock, "NotificationCenter", sc.Tx("Bildirim", "Alerts"), DisplayText.L("Bildirim Merkezi"), "bell",
+                dock.sizeDelta.x - 73f, Opened, 0, () => Toggle(sc));
             Rows.Clear();
             Update(sc, true);
         }
@@ -290,14 +257,19 @@ namespace SaaSGame.UI
             Rows = current;
             int total = 0;
             foreach (var item in Rows) total += item.GetInt("n", 0);
-            var tmp = ButtonRef.GetComponentInChildren<TextMeshProUGUI>();
-            if (tmp != null) tmp.text = total.ToString();
-            ApplyBellStyle(total > 0);
+            var old = ButtonRef.transform.Find("Badge");
+            if (old != null)
+            {
+                old.SetParent(null, false);
+                NodeHelpers.SafeDestroy(old.gameObject);
+            }
+            if (total > 0) OfficeHud.CountBadge(ButtonRef.transform, 41, 2, total);
             if (Opened && !force) DrawDrawer(sc);
         }
 
         public void Toggle(Menu080 sc)
         {
+            if (sc.Stage == "company") sc.Nav("play");
             Opened = !Opened;
             _focusPending = Opened;
             sc.Refresh();
@@ -338,21 +310,15 @@ namespace SaaSGame.UI
 
             float w = 496f;
             float h = Mathf.Min(462f, 72f + Mathf.Max(1, Rows.Count) * 50f);
-            float x = 764f, y = 104f;
-            var dockRt = sc.Paper.Find("OfficeDock") as RectTransform;
-            if (dockRt != null)
-            {
-                float anchorRight = dockRt.anchoredPosition.x + dockRt.sizeDelta.x + 76f;
-                x = Mathf.Clamp(anchorRight - w, 20f, 1260f - w);
-                y = Mathf.Max(96f, (-dockRt.anchoredPosition.y) - 10f - h);
-            }
-            else if (sc.Paper.Find("EmergencyStrip") != null)
-            {
-                y = 98f;
-            }
+            const float scale = 0.9f;
+            float right = 1268f;
+            if (sc.Paper.Find("OfficeDock") is RectTransform dockRt) right = dockRt.anchoredPosition.x + dockRt.sizeDelta.x;
+            float x = right - w * scale, y = OfficeHud.DockTop - 8f - h * scale;
 
             var panel = MenuStyle071.Surface(sc.Paper, x, y, w, h, GlassSheet);
             panel.name = "NotificationDrawer";
+            panel.localScale = new Vector3(scale, scale, 1f);
+            UiDensity.Keep(panel);
             MenuStyle071.ApplyBoxBorder(panel.gameObject, Hairline, true);
             panel.GetComponent<Image>().raycastTarget = true;
 
@@ -387,6 +353,7 @@ namespace SaaSGame.UI
                     var le = b.gameObject.AddComponent<LayoutElement>();
                     le.preferredHeight = 44f;
                     le.minHeight = 44f;
+                    b.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 44f);
                     MenuStyle071.ApplyButtonColors(b, GlassSoft, Hex("#E8ECF3"), Hex("#D0DAE6"), GlassSoft, Border, TextPri, TextSec, 13, true);
                     var bTmp = b.GetComponentInChildren<TextMeshProUGUI>();
                     if (bTmp != null)
@@ -399,14 +366,7 @@ namespace SaaSGame.UI
                     MenuStyle071.Icon(b.transform, route, 10, 12, 20, true);
                     if (n > 0)
                     {
-                        var badge = UiHelpers.CreatePanel("Badge", b.transform, WarnBg);
-                        badge.GetComponent<Image>().raycastTarget = false;
-                        MenuStyle071.ApplyBoxBorder(badge.gameObject, WarnEdge, false);
-                        MenuStyle071.Place(badge, 416, 12, 28, 20);
-                        var num = MenuStyle071.Label(badge, n < 100 ? n.ToString() : "99+", 11, Amber);
-                        num.raycastTarget = false;
-                        num.alignment = TextAlignmentOptions.Center;
-                        MenuStyle071.Place(num.rectTransform, 0, 0, 28, 20);
+                        OfficeHud.CountBadge(b.transform, 420, 13, n);
                     }
                     if (first == null) first = b;
                 }

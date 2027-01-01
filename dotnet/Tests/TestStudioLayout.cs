@@ -28,7 +28,7 @@ namespace SaaSGame.Tests
             Assert.True(StudioNavigation.Open(s, p + new Vector3(0, 0, -0.2f), p + new Vector3(0, 0, 0.2f)));
             Assert.False(StudioNavigation.Open(s, p + new Vector3(-0.55f, 0, -0.2f), p + new Vector3(-0.55f, 0, 0.2f)));
             Assert.Equal("doorway", StudioLayout.Reason(s, Item("rack", 5, 3), 999));
-            Assert.Equal("needs_wall", StudioLayout.Reason(s, Item("ac", 4, 4), 999));
+            Assert.Equal("needs_wall", StudioLayout.Reason(s, Item("ac", 5, 4), 999));
 
             Assert.True(StudioLayout.Apply(s, Item("ac", 4, 5), 999));
             Assert.True(StudioLayout.Apply(s, Item("ac", 6, 5), 999));

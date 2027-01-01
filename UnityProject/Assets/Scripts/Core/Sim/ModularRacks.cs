@@ -265,6 +265,82 @@ namespace SaaSGame.Core.Sim
             }
         }
 
+        /// <summary>vCPU one customer needs; upgrading a server therefore makes room for more customers.</summary>
+        public const int CpuPerCustomer = 4;
+
+        private static bool Serves(Dictionary<string, object> mod)
+            => ModuleDef(mod.GetString("type", "")).GetString("kind", "") == "compute"
+                && mod.GetBool("power", false) && !mod.GetBool("fault", false);
+
+        /// <summary>
+        /// Customers the working servers of a cabinet can carry. Overheating is not counted here:
+        /// the server room already halves its capacity when it is too hot.
+        /// </summary>
+        public static int ServerSlots(Dictionary<string, object> s, string rackId)
+        {
+            int slots = 0;
+            foreach (var obj in s.GetDict("modular_racks").GetDict("racks").GetDict(rackId).GetDict("modules").Values)
+                if (obj is Dictionary<string, object> mod && Serves(mod)) slots += mod.GetInt("cpu", 0) / CpuPerCustomer;
+            return slots;
+        }
+
+        private static Dictionary<string, object> RackEntry(Dictionary<string, object> s, string rackId, int tier)
+        {
+            var racks = Ensure(s).GetDict("racks");
+            if (!racks.ContainsKey(rackId))
+                racks[rackId] = new Dictionary<string, object>
+                {
+                    ["tier"] = tier, ["max_u"] = RackMaxU(tier), ["modules"] = new Dictionary<string, object>(),
+                };
+            return racks.GetDict(rackId);
+        }
+
+        /// <summary>Adds servers, free of charge, until the cabinet carries as many customers as its size allows.</summary>
+        private static void Stock(Dictionary<string, object> s, string rackId, int tier)
+        {
+            var rack = RackEntry(s, rackId, tier);
+            int goal = CloudDatacenter.CabinetLimit(tier);
+            while (ServerSlots(s, rackId) < goal)
+            {
+                string type = FreeSlot(rack, 2) >= 0 ? "server_2u" : "server_1u";
+                int slot = FreeSlot(rack, ModuleDef(type).GetInt("u", 1));
+                if (slot < 0) return;
+                rack.GetDict("modules")[NextModId(s.GetDict("modular_racks"))] = NewModule(type, slot);
+            }
+        }
+
+        /// <summary>
+        /// Cabinets used to carry customers without any server in them. Games saved back then, and companies
+        /// taken over with a cabinet, get the servers that capacity needs. A cabinet the player already
+        /// filled is only topped up while customers would otherwise lose their place.
+        /// </summary>
+        public static void StockOldCabinets(Dictionary<string, object> s)
+        {
+            var cabinets = StudioRacks(s);
+            foreach (var kv in cabinets)
+                if (FilledU(s, kv.Key) == 0) Stock(s, kv.Key, kv.Value);
+            if (s.GetInt("phase", 0) != 8 || !s.GetBool("product", false)) return;
+            foreach (var kv in cabinets)
+                if (CloudDatacenter.Snapshot(s).GetInt("shortage", 0) > 0) Stock(s, kv.Key, kv.Value);
+        }
+
+        /// <summary>How many shelves of a cabinet are taken; a cabinet nobody filled yet has none.</summary>
+        public static int FilledU(Dictionary<string, object> s, string rackId)
+            => UsedU(s.GetDict("modular_racks").GetDict("racks").GetDict(rackId));
+
+        /// <summary>Forgets cabinets that are no longer in the office, with the services that ran on them.</summary>
+        public static void DropMissing(Dictionary<string, object> s)
+        {
+            if (!IsActive(s)) return;
+            var book = s.GetDict("modular_racks");
+            var placed = StudioRacks(s);
+            var racks = book.GetDict("racks");
+            foreach (var rid in racks.Keys.Where(k => !placed.ContainsKey(k)).ToList()) racks.Remove(rid);
+            var assignments = book.GetDict("assignments");
+            foreach (var key in assignments.Keys.Where(k => !racks.ContainsKey(assignments.GetDict(k).GetString("rack_id", ""))).ToList())
+                assignments.Remove(key);
+        }
+
         public static List<string> UnmigratedRacks(Dictionary<string, object> s)
         {
             var outList = new List<string>();
@@ -364,18 +440,8 @@ namespace SaaSGame.Core.Sim
             if (cash < cost) return Answer(false, "cash", new Dictionary<string, object> { ["cost"] = cost });
 
             var book = Ensure(s);
-            var racks = book.GetDict("racks");
-            if (!racks.ContainsKey(rackId))
-            {
-                racks[rackId] = new Dictionary<string, object>
-                {
-                    ["tier"] = tier,
-                    ["max_u"] = RackMaxU(tier),
-                    ["modules"] = new Dictionary<string, object>(),
-                };
-            }
+            var rack = RackEntry(s, rackId, tier);
             SyncRacks(s);
-            var rack = racks.GetDict(rackId);
             int uNeed = d.GetInt("u", 1);
             int slot = FreeSlot(rack, uNeed);
             if (slot < 0)
@@ -1033,6 +1099,17 @@ namespace SaaSGame.Core.Sim
                 ["totals"] = tot,
                 ["noc"] = NocSummary(s),
             };
+            foreach (var id in UnmigratedRacks(s))
+            {
+                int tier = StudioRacks(s)[id];
+                tot["max_u"] = tot.GetInt("max_u") + RackMaxU(tier);
+                outRacks.Add(new Dictionary<string, object>
+                {
+                    ["id"] = id, ["tier"] = tier, ["used_u"] = 0, ["max_u"] = RackMaxU(tier),
+                    ["ups"] = false, ["switch"] = false, ["nas_tb"] = 0, ["modules"] = new List<object>(),
+                    ["customers"] = 0, ["customer_limit"] = CloudDatacenter.CabinetLimit(tier),
+                });
+            }
             if (!active) return outDict;
             SyncRacks(s);
             var book = s.GetDict("modular_racks");
@@ -1138,8 +1215,11 @@ namespace SaaSGame.Core.Sim
                     ["switch"] = rSw,
                     ["nas_tb"] = RackLocalNasTb(s, rid),
                     ["modules"] = modsOut,
+                    ["customers"] = CloudDatacenter.CabinetCustomers(s, rid, rack.GetInt("tier", 0)),
+                    ["customer_limit"] = CloudDatacenter.CabinetLimit(rack.GetInt("tier", 0)),
                 });
             }
+            outRacks.Sort((a, b) => string.CompareOrdinal(((Dictionary<string, object>)a).GetString("id", ""), ((Dictionary<string, object>)b).GetString("id", "")));
 
             var seenKeys = new HashSet<string>();
             var orderedKeys = new List<string>();

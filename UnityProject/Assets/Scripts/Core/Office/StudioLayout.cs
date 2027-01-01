@@ -431,9 +431,7 @@ namespace SaaSGame.Core.Office
                 }
                 var f = Footprint(item);
                 var r = ServerRoomEnclosing(d, f);
-                var needsPortable = (r.area <= 0 && !item.GetBool("portable_floor", false));
-                var needsSupportChange = WallAc(item) && (WallAttached(item) != (r.area > 0 && f.Position.Y == r.Position.Y + r.Size.Y - 1));
-                if (needsPortable || needsSupportChange)
+                if (r.area <= 0 && !item.GetBool("portable_floor", false))
                 {
                     var converted = new Dictionary<string, object>(item);
                     SetupEquipment(d, converted, true, item);
@@ -452,6 +450,16 @@ namespace SaaSGame.Core.Office
             return new RectInt(Two(e.GetList("pos")), span);
         }
 
+        /// <summary>Wall pieces a window order is about: one "edge", or several "edges" for a wide window.</summary>
+        public static List<string> WindowEdges(Dictionary<string, object> a)
+        {
+            var edges = new List<string>();
+            if (a.ContainsKey("edges"))
+                foreach (var raw in a.GetList("edges")) edges.Add(raw?.ToString() ?? "");
+            else edges.Add(a.GetString("edge", ""));
+            return edges;
+        }
+
         public static readonly List<string> ACCESSORIES = new List<string> { "chair", "monitor", "headset", "lamp" };
         public static List<string> Accessories => ACCESSORIES;
 
@@ -462,23 +470,34 @@ namespace SaaSGame.Core.Office
 
         public static bool StationPurchase(string kind)
         {
-            return new List<string> { "desk", "plant", "floor_lamp", "wall_lamp", "sofa", "snack", "meeting", "project_board", "ops_kiosk" }.Contains(kind) || MountedKind(kind);
+            return new List<string> { "desk", "plant", "floor_lamp", "wall_lamp", "sofa", "snack", "meeting", "project_board", "ops_kiosk", "painting", "rug", "bookshelf", "kitchen", "toilet" }.Contains(kind) || MountedKind(kind);
         }
 
         /// <summary>Hangs on a wall and leaves the floor below free.</summary>
-        public static bool WallLamp(Dictionary<string, object> e)
+        public static bool WallPiece(Dictionary<string, object> e)
         {
-            return e.GetString("kind", "") == "wall_lamp";
+            var kind = e.GetString("kind", "");
+            return kind == "wall_lamp" || kind == "painting";
         }
+
+        /// <summary>Lies flat: people walk over it and other items stand on it.</summary>
+        public static bool FloorCovering(string kind) => kind == "rug" || kind == "decor_rug";
 
         public static bool WallAc(Dictionary<string, object> e)
         {
             return e.GetString("kind", "") == "ac" && (int)e.GetDouble("tier", 0) == 0;
         }
 
-        public static bool WallAttached(Dictionary<string, object> e)
+        private static bool HasWall(Dictionary<string, object> d, Dictionary<string, object> e)
         {
-            return WallAc(e) && !(bool)e.GetBool("open_support", false);
+            var side = EquipmentRules.WallSide(d, e);
+            return side.X != 0 || side.Y != 0;
+        }
+
+        /// <summary>Hangs on a wall: the floor below stays free and it cannot exist without that wall.</summary>
+        public static bool WallHung(Dictionary<string, object> e)
+        {
+            return WallAc(e) || WallPiece(e);
         }
 
         public static void SetupEquipment(Dictionary<string, object> d, Dictionary<string, object> e, bool freeform, Dictionary<string, object> prior = null)
@@ -492,20 +511,11 @@ namespace SaaSGame.Core.Office
                 return;
             }
             e["portable_floor"] = true;
-            var r = ServerRoomEnclosing(d, Footprint(e));
-            if (WallAc(e) && (r.area <= 0 || !r.Encloses(Footprint(e)) || Footprint(e).Position.Y != r.Position.Y + r.Size.Y - 1))
-            {
-                e["open_support"] = true;
-            }
-            else
-            {
-                e.Remove("open_support");
-            }
         }
 
         public static bool Solid(Dictionary<string, object> e)
         {
-            return !MountedKind(e.GetString("kind", "")) && !WallAttached(e) && !WallLamp(e) && e.GetString("kind", "") != "decor_rug";
+            return !MountedKind(e.GetString("kind", "")) && !WallHung(e) && !FloorCovering(e.GetString("kind", ""));
         }
 
         public static bool Owned(string id)
@@ -774,22 +784,14 @@ namespace SaaSGame.Core.Office
             }
             if (a.GetString("op", "") == "set_wall_window")
             {
-                var edgeKey = a.GetString("edge", "");
-                var existing = d.GetDict("walls").GetDict(edgeKey);
-                if (existing != null)
+                var want = a.GetBool("window", false);
+                var total = 0;
+                foreach (var edgeKey in WindowEdges(a))
                 {
-                    var want = (bool)a.GetOrDefault("window", false);
-                    var had = (bool)existing.GetOrDefault("window", false);
-                    if (want && !had)
-                    {
-                        return FreeformWalls.WindowCost;
-                    }
-                    if (!want && had)
-                    {
-                        return -FreeformWalls.WindowRefund;
-                    }
+                    if (d.GetDict("walls").GetDict(edgeKey).GetBool("window", false) == want) continue;
+                    total += want ? FreeformWalls.WindowCost : -FreeformWalls.WindowRefund;
                 }
-                return 0;
+                return total;
             }
             if (a.GetString("op", "") == "set_floors")
             {
@@ -1096,34 +1098,27 @@ namespace SaaSGame.Core.Office
                 }
                 return "";
             }
-            if (WallLamp(e))
+            if (WallPiece(e))
             {
                 var wall = EquipmentRules.WallSide(d, e);
                 if (wall.X == 0 && wall.Y == 0) return "needs_wall";
                 foreach (var kv in d.GetDict("items"))
                 {
                     var o = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
-                    if (kv.Key != id && (WallLamp(o) || WallAc(o)) && f.Intersects(Footprint(o))) return "occupied";
+                    if (kv.Key != id && (WallPiece(o) || WallAc(o)) && f.Intersects(Footprint(o))) return "occupied";
                 }
                 return "";
             }
-            if (isEmptyLot)
-            {
-                if (EquipmentRules.RequiresWallMount(e.GetString("kind", ""), e.GetInt("tier", 0)) && !EquipmentRules.HasAdjacentWall(d, f.Position, f.Size))
-                {
-                    return "needs_wall";
-                }
-            }
-            else
+            if (!isEmptyLot)
             {
                 if (new List<string> { "rack", "ac" }.Contains(e.GetString("kind", "")) && !e.GetBool("portable_floor", false) && srv.area <= 0)
                 {
                     return "needs_room";
                 }
-                if (WallAttached(e) && (srv.area <= 0 || f.Position.Y != srv.Position.Y + srv.Size.Y - 1))
-                {
-                    return "needs_wall";
-                }
+            }
+            if (WallAc(e) && !HasWall(d, e))
+            {
+                return "needs_wall";
             }
             foreach (var rm in AllRooms(d))
             {
@@ -1136,7 +1131,7 @@ namespace SaaSGame.Core.Office
                 {
                     return "wall_cross";
                 }
-                if (!WallAttached(e))
+                if (!WallAc(e) && !FloorCovering(e.GetString("kind", "")))
                 {
                     var opening = RoomDoor(rm);
                     var outside = RoomDoorOutside(rm);
@@ -1154,7 +1149,7 @@ namespace SaaSGame.Core.Office
                     continue;
                 }
                 var o = allItems.GetDict(k);
-                if (WallLamp(o))
+                if (WallPiece(o))
                 {
                     if (WallAc(e) && f.Intersects(Footprint(o))) return "occupied";
                     continue;
@@ -1163,13 +1158,9 @@ namespace SaaSGame.Core.Office
                 {
                     return "occupied";
                 }
-                if ((e.GetBool("open_support", false) || o.GetBool("open_support", false)) && f.Intersects(Footprint(o)))
+                if (!WallAc(e) && !WallAc(o) && !MountedKind(o.GetString("kind", "")) && f.Intersects(Footprint(o)))
                 {
-                    return "occupied";
-                }
-                if (!WallAttached(e) && !WallAttached(o) && !MountedKind(o.GetString("kind", "")) && f.Intersects(Footprint(o)))
-                {
-                    if (e.GetString("kind", "") != "decor_rug" && o.GetString("kind", "") != "decor_rug" || e.GetString("kind", "") == o.GetString("kind", ""))
+                    if (FloorCovering(e.GetString("kind", "")) == FloorCovering(o.GetString("kind", "")))
                     {
                         return "occupied";
                     }
@@ -1208,7 +1199,7 @@ namespace SaaSGame.Core.Office
                     continue;
                 }
                 var f = Footprint(item);
-                if ((!r.Encloses(f) && !item.GetBool("portable_floor", false)) || (WallAttached(item) && (!r.Encloses(f) || f.Position.Y != r.Position.Y + r.Size.Y - 1)))
+                if (!r.Encloses(f) && !item.GetBool("portable_floor", false))
                 {
                     var converted = new Dictionary<string, object>(item);
                     SetupEquipment(d, converted, true, item);
@@ -1371,7 +1362,7 @@ namespace SaaSGame.Core.Office
                     if (a.ContainsKey("freeform") && kind != "rack" && kind != "ac" && r.Intersects(Footprint(item)) && !oldRect.Encloses(Footprint(item)))
                         return "room_occupied";
                     var why = ItemReason(candidate, item, kv.Key);
-                    if (!string.IsNullOrEmpty(why)) return why;
+                    if (!string.IsNullOrEmpty(why)) return why == "needs_wall" ? "wall_item" : why;
                 }
             }
             else if (op == "add_room")
@@ -1408,7 +1399,7 @@ namespace SaaSGame.Core.Office
                     if (kind == "server" && ikind != "rack" && ikind != "ac" && r.Intersects(Footprint(item))) return "room_occupied";
                     if (kind == "office" && (ikind == "rack" || ikind == "ac") && r.Intersects(Footprint(item))) return "room_occupied";
                     var why = ItemReason(candidate, item, kv.Key);
-                    if (!string.IsNullOrEmpty(why)) return why;
+                    if (!string.IsNullOrEmpty(why)) return why == "needs_wall" ? "wall_item" : why;
                 }
             }
             else if (op == "resize_room")
@@ -1457,7 +1448,7 @@ namespace SaaSGame.Core.Office
                     if (kind == "server" && ikind != "rack" && ikind != "ac" && r.Intersects(fp) && !oldR.Encloses(fp)) return "room_occupied";
                     if (kind == "office" && (ikind == "rack" || ikind == "ac") && r.Intersects(fp) && !oldR.Encloses(fp)) return "room_occupied";
                     var why = ItemReason(candidate, item, kv.Key);
-                    if (!string.IsNullOrEmpty(why)) return why;
+                    if (!string.IsNullOrEmpty(why)) return why == "needs_wall" ? "wall_item" : why;
                 }
             }
             else if (op == "rotate_room_door")
@@ -1492,7 +1483,7 @@ namespace SaaSGame.Core.Office
                 {
                     var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
                     var why = ItemReason(candidate, item, kv.Key);
-                    if (!string.IsNullOrEmpty(why)) return why;
+                    if (!string.IsNullOrEmpty(why)) return why == "needs_wall" ? "wall_item" : why;
                 }
             }
             else if (op == "remove_room")
@@ -1516,7 +1507,7 @@ namespace SaaSGame.Core.Office
                 {
                     var item = kv.Value as Dictionary<string, object> ?? new Dictionary<string, object>();
                     var why = ItemReason(candidate, item, kv.Key);
-                    if (!string.IsNullOrEmpty(why)) return why;
+                    if (!string.IsNullOrEmpty(why)) return why == "needs_wall" ? "wall_item" : why;
                 }
             }
             else if (op == "add_wall")
@@ -1618,12 +1609,18 @@ namespace SaaSGame.Core.Office
             }
             else if (op == "set_wall_window")
             {
-                var edgeKey = a.GetString("edge", "");
                 if (a.GetOrDefault("window") is not bool winVal) return "unknown";
                 var wallsD = d.GetDict("walls");
-                if (!wallsD.TryGetValue(edgeKey, out var exRaw) || exRaw is not Dictionary<string, object> existing) return "unknown";
-                if (existing.GetBool("door", false)) return "occupied";
-                if (existing.GetBool("window", false) == winVal) return "same";
+                var edges = WindowEdges(a);
+                if (edges.Count == 0 || edges.Count > 24 || new HashSet<string>(edges).Count != edges.Count) return "unknown";
+                var changes = false;
+                foreach (var edgeKey in edges)
+                {
+                    if (!wallsD.TryGetValue(edgeKey, out var exRaw) || exRaw is not Dictionary<string, object> existing) return "unknown";
+                    if (existing.GetBool("door", false)) return "occupied";
+                    changes |= existing.GetBool("window", false) != winVal;
+                }
+                if (!changes) return "same";
             }
             else if (op == "set_floors")
             {
@@ -1689,11 +1686,7 @@ namespace SaaSGame.Core.Office
                     { "rot", a.GetOrDefault("rot") },
                     { "desk", a.GetString("desk", "") },
                 };
-                if (d.GetBool("empty_lot", false) && EquipmentRules.RequiresWallMount(kind, level))
-                {
-                    var ef = Footprint(entry);
-                    if (!EquipmentRules.HasAdjacentWall(d, ef.Position, ef.Size)) return "needs_wall";
-                }
+                if (EquipmentRules.RequiresWallMount(kind, level) && !HasWall(d, entry)) return "needs_wall";
                 var prior = items.TryGetValue(idStr, out var priorRaw) && priorRaw is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
                 SetupEquipment(d, entry, a.ContainsKey("freeform"), prior);
                 var why = ItemReason(d, entry, idStr);
@@ -1748,7 +1741,40 @@ namespace SaaSGame.Core.Office
             {
                 return "unknown";
             }
+            if (op == "remove_wall" || op == "remove_walls" || op == "set_wall_door" || op == "set_wall_window" || op == "bulldoze")
+            {
+                if (EquipmentRules.HangingItemLosesWall(d, _WithWallChange(d, a))) return "wall_item";
+            }
             return Amount(d, a) <= cash ? "" : "cash";
+        }
+
+        private static Dictionary<string, object> _WithWallChange(Dictionary<string, object> d, Dictionary<string, object> a)
+        {
+            var after = new Dictionary<string, object>(d);
+            var walls = DeepCopyDict(d.GetDict("walls"));
+            var items = new Dictionary<string, object>(d.GetDict("items"));
+            switch (a.GetString("op", ""))
+            {
+                case "remove_wall":
+                    walls.Remove(a.GetString("edge", ""));
+                    break;
+                case "remove_walls":
+                    foreach (var e in a.GetList("edges")) walls.Remove(e.ToString());
+                    break;
+                case "set_wall_door":
+                    walls.GetDict(a.GetString("edge", ""))["door"] = a.GetBool("door", false);
+                    break;
+                case "set_wall_window":
+                    foreach (var e in WindowEdges(a)) walls.GetDict(e)["window"] = a.GetBool("window", false);
+                    break;
+                case "bulldoze":
+                    foreach (var e in a.GetList("walls")) walls.Remove(e.ToString());
+                    foreach (var id in a.GetList("items")) items.Remove(id.ToString());
+                    break;
+            }
+            after["walls"] = walls;
+            after["items"] = items;
+            return after;
         }
 
         private static readonly HashSet<string> _hiringRoles = new HashSet<string> { "systems", "dev", "support", "network", "sales" };
@@ -2021,12 +2047,14 @@ namespace SaaSGame.Core.Office
                 }
                 case "set_wall_window":
                 {
-                    var edgeKey = a.GetString("edge", "");
                     var wallsMap = DeepCopyDict(d.GetDict("walls"));
-                    var entry = wallsMap.GetDict(edgeKey);
-                    if (a.GetBool("window", false)) entry["window"] = true;
-                    else entry.Remove("window");
-                    wallsMap[edgeKey] = entry;
+                    foreach (var edgeKey in WindowEdges(a))
+                    {
+                        var entry = wallsMap.GetDict(edgeKey);
+                        if (a.GetBool("window", false)) entry["window"] = true;
+                        else entry.Remove("window");
+                        wallsMap[edgeKey] = entry;
+                    }
                     d["walls"] = wallsMap;
                     break;
                 }
