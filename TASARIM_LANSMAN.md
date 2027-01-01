@@ -1,6 +1,6 @@
 # Tasarım: kendi ürünün ve lansman günü
 
-Durum: 1., 2., 3. ve 4. adım yapıldı; oyuncunun denemesi bekleniyor (02.01.2027). "Toparlanma sürümü" hedefi henüz yapılmadı.
+Durum: 1., 2., 3. ve 4. adım yapıldı; oyuncunun denemesi bekleniyor (02.01.2027). "Toparlanma sürümü" hedefi de yapıldı; sırada 5. adım var.
 
 ## Amaç
 Oyuncu "bir ürün açıldı" değil, "benim ürünüm yayına çıktı" desin. Ürün, ekip, sunucu ve para aynı anda sahneye çıksın.

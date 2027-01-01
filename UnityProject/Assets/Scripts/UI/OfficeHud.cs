@@ -1318,6 +1318,23 @@ namespace SaaSGame.UI
             if (v.GetBool("available", false)) ProductSummary(sc, card, v);
         }
 
+        /// <summary>A bad launch leaves a goal under the guide until it is reached or its days run out.</summary>
+        private static void ComebackCard(Menu080 sc)
+        {
+            if (sc.Building || sc.Stage != "play" || sc.Sim.Phase != 8 || !string.IsNullOrEmpty(sc.ConfirmAction) || sc.Data().GetDict("items").ContainsKey(sc.SelectedItem)) return;
+            var goal = Comeback.Urgent(sc.Sim.State);
+            if (!goal.HasValue) return;
+            var g = goal.Value;
+            var y = sc.Paper.Find("FounderGuide") is RectTransform guide ? Mathf.RoundToInt(-guide.anchoredPosition.y + guide.sizeDelta.y) + 8 : 68;
+            var card = GlassPanel(sc.Paper, 20, y, 328, 104, Glass, WarnEdge, "ComebackCard");
+            sc.ManagementMenu.BoardLine(sc, card, "ComebackTitle", string.Format(sc.Tx("Toparlanma: {0}", "Comeback: {0}"), ProductPortfolioPanel.NameOf(sc, g.Product)), 14, 7, 300, 24, 15, TextPri);
+            sc.ManagementMenu.BoardLine(sc, card, "ComebackText", string.Format(sc.Tx("Son puan {0}  ·  Hedef {1}  ·  {2}", "Last score {0}  ·  Goal {1}  ·  {2}"), g.Score, Comeback.Target,
+                g.DaysLeft == 0 ? sc.Tx("Son gün", "Last day") : string.Format(sc.Tx("{0} iş günü kaldı", "{0} working days left"), g.DaysLeft)), 14, 32, 300, 22, 13, WarnInk);
+            var pending = ProductStudio.HasPendingQa(sc.Sim.State);
+            var b = sc.Btn("ComebackGo", (pending ? sc.Tx("Yayın gününü gör", "See the release day") : sc.Tx("Yeni sürümü hazırla", "Prepare the new version")) + "   ›", () => ProductStudioPanel.OpenFor(sc, g.Product), 12, 62, 304, 32, true, card);
+            MenuStyle071.ApplyButtonColors(b, Head, MenuStyle071.Hex("#3D7FE0"), Head, Head, HeadLip, OnPrimary, OnPrimary, 13, true);
+        }
+
         private static void ProductSummary(Menu080 sc, RectTransform card, Dictionary<string, object> v)
         {
             if (card == null) return;
@@ -1363,6 +1380,7 @@ namespace SaaSGame.UI
                 MenuStyle071.ApplyButtonColors(ob, WarnBg, MenuStyle071.Hex("#EFE6CB"), WarnBg, WarnBg, WarnEdge, WarnInk, WarnInk, 13, true);
             }
             Onboarding(sc);
+            ComebackCard(sc);
             var closing = s.Office.GetDouble("minute", 540.0) >= OfficeClock.CloseFor(s.State) && (s.Phase == 0 || s.Phase == 1 || s.Phase == 2 || s.Phase == 8 || (s.Phase == 3 && !s.Product));
             if (s.Phase == 8 && closing && !sc.Quick.Active())
             {

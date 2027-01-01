@@ -553,6 +553,7 @@ namespace SaaSGame.UI
 
             var weak = LaunchDay.Moments.FirstOrDefault(m => !LaunchDay.Ready(s, m));
             Line("LaunchBonus", bonus ? sc.Tx("80 puanı geçtin: güven arttı, sonraki iş günü bir müşteri kendiliğinden başvuracak.", "Above 80: trust went up and one customer will apply on the next working day.")
+                : score < Comeback.Low ? string.Format(sc.Tx("Toparlanma hedefi açıldı: {0} iş günü içinde en az {1} puanlık bir sürüm çıkar, güven geri gelsin.", "Comeback goal: release a version worth {1} points within {0} working days and trust returns."), Comeback.Days, Comeback.Target)
                 : weak == null ? sc.Tx("80 puanın altında kaldı: bu kez ek başvuru yok. Güven arttıkça hazırlık puanın da artar.", "Below 80: no extra lead this time. Preparation grows with trust.")
                 : string.Format(sc.Tx("80 puanın altında kaldı: bu kez ek başvuru yok. Sonraki sürümden önce şunu güçlendir: {0}.", "Below 80: no extra lead this time. Before the next version, strengthen: {0}."), MomentName(sc, weak)),
                 28, 488, 724, 30, 16, bonus ? MenuStyle071.Lime : MenuStyle071.Gold);

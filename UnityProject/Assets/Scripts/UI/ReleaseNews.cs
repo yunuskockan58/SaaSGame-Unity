@@ -76,7 +76,9 @@ namespace SaaSGame.UI
             var score = r.GetInt("score", 0);
             var guard = UiHelpers.CreatePanel(Panel, sc.Paper, MenuStyle071.Hex("#1F243040"));
             MenuStyle071.Place(guard, 0, 0, 1280, 720);
-            var card = MenuStyle071.Surface(guard, 340, 372, 600, 290);
+            var recovered = r.GetDict("recovered");
+            var extra = recovered.Count > 0 || score < Comeback.Low ? 70 : 0;
+            var card = MenuStyle071.Surface(guard, 340, 372 - extra, 600, 290 + extra);
             card.name = "ReleaseNewsCard";
             TextMeshProUGUI Line(string id, string text, float x, float y, float w, float h, int size, Color color)
             {
@@ -109,10 +111,25 @@ namespace SaaSGame.UI
 
             var leads = r.GetInt("leads_added", 0);
             Line("NewsNumbers", string.Format(sc.Tx("Yeni başvuru +{0}   ·   Destek talebi +{1}   ·   Güven {2:+0;-0;0}", "New leads +{0}   ·   Support requests +{1}   ·   Trust {2:+0;-0;0}"),
-                leads, r.GetInt("queue_added", 0), r.GetInt("trust_delta", 0)), 24, 172, 552, 28, 16, MenuStyle071.Ink);
-            if (leads > 0) Line("NewsToday", sc.Tx("Başvuranlar bugün cevap bekliyor.", "The new leads expect an answer today."), 24, 198, 552, 24, 14, MenuStyle071.Gold);
-            sc.Btn("NewsClose", sc.Tx("Ofise dön", "Back to the office"), () => Close(sc), 24, 226, leads > 0 ? 264 : 552, 48, leads == 0, card);
-            if (leads > 0) sc.Btn("NewsLeads", sc.Tx("Başvurulara bak", "See the leads"), () => Close(sc, true), 300, 226, 276, 48, true, card);
+                leads, r.GetInt("queue_added", 0), r.GetInt("trust_delta", 0)), 24, 172 + extra, 552, 28, 16, MenuStyle071.Ink);
+            if (leads > 0) Line("NewsToday", sc.Tx("Başvuranlar bugün cevap bekliyor.", "The new leads expect an answer today."), 24, 198 + extra, 552, 24, 14, MenuStyle071.Gold);
+            if (extra > 0)
+            {
+                var won = recovered.Count > 0;
+                var strip = MenuStyle071.Surface(card, 24, 170, 552, 62, MenuStyle071.Hex(won ? "#E2F3E7" : "#FBEBD9"));
+                strip.name = "NewsComeback";
+                sc.ManagementMenu.BoardLine(sc, strip, "NewsComebackTitle", won
+                    ? string.Format(sc.Tx("Toparlandın!  {0} → {1}", "You made a comeback!  {0} → {1}"), recovered.GetInt("score", 0), score)
+                    : string.Format(sc.Tx("Toparlanma hedefi: {0} iş günü içinde en az {1} puan al", "Comeback goal: score at least {1} within {0} working days"), Comeback.Days, Comeback.Target), 16, 5, 520, 27, 16, won ? MenuStyle071.Lime : MenuStyle071.Gold).raycastTarget = false;
+                sc.ManagementMenu.BoardLine(sc, strip, "NewsComebackText", won
+                    ? string.Format(sc.Tx("Ek olarak güven +{0}, memnuniyet +{1}, {2} destek talebi kapandı.", "On top: trust +{0}, satisfaction +{1}, {2} support requests closed."), Comeback.Trust, Comeback.Satisfaction, recovered.GetInt("tickets", 0))
+                    : sc.Tx("Kızgın müşteriler kendileri arıyor: bu sürede görüşmeler saat harcamaz.", "Unhappy customers call you: talks cost no hours meanwhile."), 16, 32, 520, 24, 14, MenuStyle071.Ink).raycastTarget = false;
+            }
+            var failed = score < Comeback.Low;
+            var split = failed || leads > 0;
+            sc.Btn("NewsClose", sc.Tx("Ofise dön", "Back to the office"), () => Close(sc), 24, 226 + extra, split ? 264 : 552, 48, !split, card);
+            if (failed) sc.Btn("NewsRecover", sc.Tx("Toparlanmaya başla", "Start the comeback"), () => { _report = null; ProductStudioPanel.OpenFor(sc, pid); }, 300, 226 + extra, 276, 48, true, card);
+            else if (leads > 0) sc.Btn("NewsLeads", sc.Tx("Başvurulara bak", "See the leads"), () => Close(sc, true), 300, 226 + extra, 276, 48, true, card);
         }
     }
 }

@@ -404,6 +404,32 @@ public static class CaptureUnityScreens
             QaCompany.Click(menu, "NewsClose");
             menu.ManagementMenu.OpenRoute(menu, "studio");
             Shot("86_8_after");
+            menu.Sim.Time = 8;
+            menu.Sim.Cash = 6000;
+            menu.Sim.Queue = 5;
+            menu.Refresh();
+            foreach (var f in new[] { "live_reports", "open_api", "auto_scale" }) QaCompany.Click(menu, "StudioFeat_" + f);
+            while (QaCompany.Click(menu, "StudioLess_ux") && QaCompany.Click(menu, "StudioMore_efficiency")) { }
+            while (QaCompany.Click(menu, "StudioLess_security") && QaCompany.Click(menu, "StudioMore_efficiency")) { }
+            QaCompany.Click(menu, "StudioRelease");
+            Shot("87_1_bad");
+            menu.News.Close(menu);
+            menu.Nav("play");
+            menu.Refresh();
+            Shot("87_2_office");
+            QaCompany.Click(menu, "ComebackGo");
+            QaCompany.Click(menu, "StudioInterview");
+            Shot("87_3_goal");
+            QaCompany.PrepareRelease(menu, 3);
+            QaCompany.Click(menu, "StudioDay_3");
+            QaCompany.Click(menu, "StudioRelease");
+            menu.Nav("play");
+            menu.OnTick(0.05f);
+            for (var i = 0; i < 5 && ProductStudio.HasPendingQa(menu.Sim.State); i++) OfficeClock.NextDay(menu.Sim.State);
+            menu.OnTick(0.05f);
+            Shot("87_4_won");
+            menu.News.Close(menu);
+            menu.Nav("company");
             Debug.Log($"[CAPTURE_OK] tight texts: {tight.Count} of {_measured}\n" + string.Join("\n", tight));
             foreach (var t in tight) Debug.Log("[CAPTURE_TIGHT] " + t);
         }

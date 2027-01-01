@@ -527,17 +527,22 @@ namespace SaaSGame.Core.Sim
         }
 
         /// <summary>One hour with a customer uncovers the next clue about the coming release.</summary>
+        /// <summary>After a bad launch the unhappy customers call themselves.</summary>
+        public static int InterviewHours(Dictionary<string, object> s, string productId)
+            => Comeback.Open(s, productId).HasValue ? 0 : CustomerTaste.InterviewHours;
+
         public static Dictionary<string, object> Interview(Dictionary<string, object> s, string productId)
         {
             if (!ProductLive(s, productId)) return Answer(false, "inactive_product");
             if (HasPendingQa(s)) return Answer(false, "qa_busy");
             int known = CustomerTaste.Clues(s, productId);
             if (known >= CustomerTaste.ClueCount) return Answer(false, "all_known");
-            if (s.GetInt("time", 0) < CustomerTaste.InterviewHours) return Answer(false, "time");
+            int talk = InterviewHours(s, productId);
+            if (s.GetInt("time", 0) < talk) return Answer(false, "time");
             var st = Ensure(s);
             if (!st.ContainsKey("clues")) st["clues"] = new Dictionary<string, object>();
             st.GetDict("clues")[productId] = known + 1;
-            s["time"] = s.GetInt("time", 0) - CustomerTaste.InterviewHours;
+            s["time"] = s.GetInt("time", 0) - talk;
             return Answer(true);
         }
 
@@ -575,6 +580,7 @@ namespace SaaSGame.Core.Sim
         private static Dictionary<string, object> FinalizeRelease(Dictionary<string, object> s, Dictionary<string, object> st, string pid, Dictionary<string, object> w, List<object> feats, string decision, int cday, string cloudGen = "gen1", int startedDay = -1, string market = "", int days = -1)
         {
             var est = Estimate(pid, w, feats, decision, CloudModsForGen(cloudGen), market, days);
+            var comeback = Comeback.Open(s, pid);
             int sStarted = startedDay >= 1 ? startedDay : cday;
             int seq = st.GetInt("seq", 0) + 1;
             st["seq"] = seq;
@@ -586,6 +592,8 @@ namespace SaaSGame.Core.Sim
             if (tDelta != 0) s["trust"] = MathHelpers.Clampi(s.GetInt("trust", 0) + tDelta, 0, 100);
             int satDelta = est.GetInt("sat_delta", 0);
             if (satDelta != 0) ApplySatisfaction(s, pid, satDelta);
+            var recovered = Comeback.Settle(s, comeback, est.GetInt("score", 0));
+            if (recovered != null) ApplySatisfaction(s, pid, Comeback.Satisfaction);
             int demandBonus = est.GetInt("demand_bonus", 0);
             int leadsAdded = 0;
             int waiting = ReleasePlan.Waiting(s, pid);
@@ -633,6 +641,7 @@ namespace SaaSGame.Core.Sim
             if (cloudGen != "gen1") report["cloud_gen"] = cloudGen;
             if (market != "") report["market"] = market;
             if (days != -1) report["days"] = days;
+            if (recovered != null) report["recovered"] = recovered;
             if (waiting > 0)
             {
                 report["waiting"] = waiting;
@@ -955,7 +964,7 @@ namespace SaaSGame.Core.Sim
             {
                 if (itemObj is not Dictionary<string, object> item) return false;
                 bool hasCgen = item.ContainsKey("cloud_gen");
-                if (item.Count != hKeys.Length + Optional(item, "cloud_gen", "market", "days", "waiting", "wait_leads")) return false;
+                if (item.Count != hKeys.Length + Optional(item, "cloud_gen", "market", "days", "waiting", "wait_leads", "recovered")) return false;
                 if (item.ContainsKey("days") && !Whole(item["days"], 1, ReleasePlan.MaxDays)) return false;
                 foreach (var k in hKeys) if (!item.ContainsKey(k)) return false;
                 string hCgen = "gen1";
@@ -996,6 +1005,7 @@ namespace SaaSGame.Core.Sim
 
                 string hdk = item.GetInt("started_day").ToString();
                 expectedDays[hdk] = expectedDays.GetValueOrDefault(hdk, 0) + item.GetInt("cost");
+                if (!Comeback.Valid(item, history, history.IndexOf(itemObj), seq <= maxHist, state)) return false;
                 lastByProd[hProd] = item;
             }
 

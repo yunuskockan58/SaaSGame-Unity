@@ -100,6 +100,13 @@ namespace SaaSGame.UI
             sc.Refresh();
         }
 
+        /// <summary>Opens the page on the given product; a plan already started for it is kept.</summary>
+        public static void OpenFor(Menu080 sc, string pid)
+        {
+            if (EnsureDraft(sc).GetString("product", "booking") != pid) SelectProduct(sc, pid);
+            sc.ManagementMenu.OpenRoute(sc, "studio");
+        }
+
         private static void Move(Menu080 sc, string axis, int step)
         {
             var w = EnsureDraft(sc).GetDict("weights");
@@ -194,8 +201,9 @@ namespace SaaSGame.UI
             Line(sc, card, "StudioTalksTitle", sc.Tx("Müşteri ne istiyor?", "What do customers want?"), 14, 8, 240, 28, 16, MenuStyle071.Ink);
             var known = CustomerTaste.Clues(sc.Sim.State, pid);
             var market = CustomerTaste.Market(sc.Sim.State, pid);
+            var talk = ProductStudio.InterviewHours(sc.Sim.State, pid);
             if (known < CustomerTaste.ClueCount)
-                Btn(sc, card, "StudioInterview", sc.Tx("Müşteriyle görüş · 1 saat", "Talk to a customer · 1 h"), () => Interview(sc, pid), 232, 7, 192, 32, true).interactable = open && sc.Sim.Time >= CustomerTaste.InterviewHours;
+                Btn(sc, card, "StudioInterview", talk == 0 ? sc.Tx("Arayan müşteriyi dinle", "Take a customer's call") : sc.Tx("Müşteriyle görüş · 1 saat", "Talk to a customer · 1 h"), () => Interview(sc, pid), 232, 7, 192, 32, true).interactable = open && sc.Sim.Time >= talk;
             else Line(sc, card, "StudioTalksDone", sc.Tx("Herkesle görüştün", "You talked to everyone"), 232, 8, 192, 28, 14, MenuStyle071.Muted, TextAlignmentOptions.Right);
 
             var points = CustomerTaste.Points(pid, market);
@@ -348,6 +356,12 @@ namespace SaaSGame.UI
             var older = history.Take(history.Count - 1).Reverse().Take(4).Select(h => h.GetInt("score", 0).ToString()).ToList();
             if (older.Count > 0) Line(sc, card, "StudioReportOlder", sc.Tx("Önceki: ", "Before: ") + string.Join("  ", older), 244, 8, 180, 26, 14, MenuStyle071.Muted, TextAlignmentOptions.Right);
             Line(sc, card, "StudioReportWhy", Why(sc, pid, last), 14, 37, 412, 26, 14, MenuStyle071.Ink);
+            var goal = Comeback.Open(sc.Sim.State, pid);
+            if (goal.HasValue)
+            {
+                Line(sc, card, "StudioReportGoal", string.Format(sc.Tx("Toparlanma: {0} iş günü içinde en az {1} al, güven +{2}", "Comeback: reach {1} within {0} working days, trust +{2}"), goal.Value.DaysLeft, Comeback.Target, Comeback.Trust), 14, 66, 412, 24, 14, MenuStyle071.Gold);
+                return;
+            }
             Line(sc, card, "StudioReportEffect", string.Format(sc.Tx("Güven {0:+0;-0;0}  ·  Destek talebi +{1}  ·  Yeni başvuru +{2}", "Trust {0:+0;-0;0}  ·  Support requests +{1}  ·  New leads +{2}"),
                 last.GetInt("trust_delta", 0), last.GetInt("queue_added", 0), last.GetInt("leads_added", 0)), 14, 66, 412, 24, 14, MenuStyle071.Muted);
         }

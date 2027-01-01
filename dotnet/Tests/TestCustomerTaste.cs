@@ -91,6 +91,7 @@ namespace SaaSGame.Tests
             Assert.Equal(0, CustomerTaste.Clues(s.State, "booking"));
             Assert.Equal("corporate:clinic:1", CustomerTaste.Market(s.State, "booking"));
             s.Time = 0;
+            s.State["day"] = 3 + Comeback.Days; // no unhappy callers from the rushed version any more
             Assert.Equal("time", ProductStudio.Interview(s.State, "booking").GetString("reason"));
         }
 
@@ -203,6 +204,82 @@ namespace SaaSGame.Tests
             {
                 Directory.Delete(dir, true);
             }
+        }
+
+        private static void Release(Shift s, bool good)
+        {
+            s.Time = 20;
+            s.Cash = 9000;
+            var market = CustomerTaste.Market(s.State, "booking");
+            var w = good ? Weights(CustomerTaste.Points("booking", market)) : new Dictionary<string, object> { ["ux"] = 0, ["perf"] = 0, ["security"] = 0, ["efficiency"] = 100 };
+            var feats = good ? CustomerTaste.Wanted("booking", market).Cast<object>().ToList() : new List<object>();
+            Assert.True(ProductStudio.Launch(s.State, good ? "polish" : "ship_now", "booking", w, feats, good ? 2 : -1).GetBool("ok", false));
+            for (var i = 0; good && i < 2; i++) ProductStudio.AdvanceDay(s.State, 3 + i + s.Office.GetInt("day") - 2);
+        }
+
+        [Fact]
+        public void AGoodVersionWinsBackWhatABadLaunchLost()
+        {
+            var s = Live("small");
+            Assert.Null(Comeback.Urgent(s.State));
+            var trust = s.Trust;
+            Release(s, false);
+            Assert.True(s.Trust < trust);
+            var goal = Comeback.Open(s.State, "booking");
+            Assert.True(goal.HasValue && goal.Value.DaysLeft == Comeback.Days && goal.Value.Score < Comeback.Low);
+            Assert.Null(Comeback.Open(s.State, "logpulse"));
+            s.Time = 0;
+            Assert.True(ProductStudio.Interview(s.State, "booking").GetBool("ok", false)); // they call themselves
+            s.Queue = 6;
+            s.Office["day"] = 3;
+            s.State["day"] = 3;
+            trust = s.Trust;
+            var bad = goal.Value.Score;
+            Release(s, true);
+            var report = ProductStudio.Snapshot(s.State).GetDict("latest");
+            Assert.True(report.GetInt("score") >= Comeback.Target);
+            Assert.Equal(bad, report.GetDict("recovered").GetInt("score", -1));
+            Assert.Equal(trust + report.GetInt("trust_delta") + Comeback.Trust, s.Trust);
+            Assert.Equal(6 - Comeback.Tickets + report.GetInt("queue_added"), s.Queue);
+            Assert.Null(Comeback.Urgent(s.State));
+            s.Office["day"] = 6;
+            Assert.True(ProductStudio.ValidSave(s.ProductStudioBook, s.State));
+            var row = (Dictionary<string, object>)s.ProductStudioBook.GetList("history")[1];
+            row.GetDict("recovered")["score"] = bad + 1;
+            Assert.False(ProductStudio.ValidSave(s.ProductStudioBook, s.State));
+            row.GetDict("recovered")["score"] = bad;
+            ((Dictionary<string, object>)s.ProductStudioBook.GetList("history")[0])["recovered"] = new Dictionary<string, object> { ["score"] = 20, ["tickets"] = 0 };
+            Assert.False(ProductStudio.ValidSave(s.ProductStudioBook, s.State));
+            ((Dictionary<string, object>)s.ProductStudioBook.GetList("history")[0]).Remove("recovered");
+
+            Release(s, false); // failing again on the same day opens a new goal
+            Assert.True(Comeback.Open(s.State, "booking").HasValue);
+        }
+
+        [Fact]
+        public void TheGoalRunsOutAndBigLaunchesCountOnceFinished()
+        {
+            var s = Live("growing");
+            Release(s, false);
+            s.State["day"] = 2 + Comeback.Days;
+            Assert.Equal(0, Comeback.Open(s.State, "booking")?.DaysLeft);
+            s.State["day"] = 3 + Comeback.Days;
+            Assert.Null(Comeback.Urgent(s.State));
+
+            s = Live("growing");
+            var pending = new List<object> { "booking:v1.5" };
+            s.Subscribers["product_portfolio"] = new Dictionary<string, object>
+            {
+                ["pending_ids"] = pending,
+                ["reports"] = new Dictionary<string, object>
+                {
+                    ["booking:v1.0"] = new Dictionary<string, object> { ["product"] = "booking", ["version"] = "v1.0", ["score"] = 30, ["day"] = 1 },
+                    ["booking:v1.5"] = new Dictionary<string, object> { ["product"] = "booking", ["version"] = "v1.5", ["score"] = 40, ["day"] = 2 },
+                },
+            };
+            Assert.Null(Comeback.Urgent(s.State));
+            pending.Clear();
+            Assert.Equal(40, Comeback.Urgent(s.State)?.Score);
         }
 
         [Fact]

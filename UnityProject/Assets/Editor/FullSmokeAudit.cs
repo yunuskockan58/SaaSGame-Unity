@@ -650,6 +650,40 @@ public static class FullSmokeAudit
                     Check(!menu.LaunchPending() && menu.Stage == "company", "The card leads to the leads");
                 });
 
+            // 13f. A bad launch opens a goal and a good version closes it
+            SafeStep("Comeback", () =>
+            {
+                menu.Nav("title");
+                QaCompany.Open(menu, profile);
+                var sim = menu.Sim;
+                ProductIdentity.Set(sim.State, "Makasla", 0, 0, "salon", "small");
+                sim.Cash = 9000;
+                menu.Nav("play");
+                Check(menu.Paper.Find("ComebackCard") == null, "No goal without a bad launch");
+                ProductStudioPanel.OpenFor(menu, "booking");
+                foreach (var axis in new[] { "ux", "perf", "security" })
+                    while (QaCompany.Click(menu, "StudioLess_" + axis)) QaCompany.Click(menu, "StudioMore_efficiency");
+                Check(QaCompany.Click(menu, "StudioRelease") && Comeback.Urgent(sim.State).HasValue, "A bad version opens the goal");
+                Check(QaCompany.Click(menu, "NewsRecover") && !menu.LaunchPending() && menu.Paper.Find(ReleaseNews.Panel) == null, "The card leads to the preparation page");
+                var time = sim.Time;
+                Check(QaCompany.Click(menu, "StudioInterview") && sim.Time == time, "Unhappy customers cost no hours");
+                menu.Nav("play");
+                Check(menu.Paper.Find("ComebackCard") != null && QaCompany.Click(menu, "ComebackGo"), "The goal is on the office screen");
+                Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Game can be saved with an open goal");
+                sim.Queue = 5;
+                QaCompany.PrepareRelease(menu, 3);
+                Check(QaCompany.Click(menu, "StudioDay_2") && QaCompany.Click(menu, "StudioRelease"), "The next version is planned");
+                menu.Nav("play");
+                menu.OnTick(0.05f);
+                for (var i = 0; i < 2; i++) OfficeClock.NextDay(sim.State);
+                menu.OnTick(0.05f);
+                var latest = ProductStudio.Snapshot(sim.State).GetDict("latest");
+                Check(menu.News.Active && latest.ContainsKey("recovered") && !Comeback.Urgent(sim.State).HasValue, "A good version reaches the goal", $"score={latest.GetInt("score", 0)}");
+                menu.News.Close(menu);
+                Check(menu.Paper.Find("ComebackCard") == null, "The goal leaves the screen");
+                Check(ChapterSave.ReadPath(SavedCopy(sim.State)).Count > 0, "Game can be saved after the comeback");
+            });
+
             // 14. Pause & Settings & Slots & Return to Title
             SafeStep("Nav('pause')", () => menu.Nav("pause"));
             Check(menu.Stage == "pause", "Stage == pause");
